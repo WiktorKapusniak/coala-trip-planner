@@ -1,7 +1,7 @@
 import { checkedAt, day, money, nights, plural } from "@/lib/format";
 import type { Idea, Ideas } from "@/lib/types";
 import { Button } from "./button";
-import { Scene } from "./scene";
+import { differentPictures, Scene, type Picture } from "./scene";
 
 type Props = {
   ideas: Ideas;
@@ -11,6 +11,7 @@ type Props = {
 
 /** Places to go with rough prices. On a phone the cards lie in one row to swipe. */
 export function DestinationList({ ideas, chosen, onChoose }: Props) {
+  const pictures = differentPictures(ideas.cards.map((card) => card.name));
   return (
     <section aria-label="Pomysły na kierunek" className="flex flex-col gap-4">
       <ul className="swipe -mx-4 grid scroll-px-4 auto-cols-[min(84%,21rem)] grid-flow-col gap-4 px-4 py-1 sm:-mx-5 sm:scroll-px-5 sm:px-5 lg:auto-cols-[minmax(0,26rem)]">
@@ -18,7 +19,7 @@ export function DestinationList({ ideas, chosen, onChoose }: Props) {
           <Destination
             key={idea.name}
             idea={idea}
-            picture={sameCountry(ideas.cards.slice(0, index), idea)}
+            picture={pictures[index]}
             chosen={idea.name === chosen}
             onChoose={onChoose}
           />
@@ -35,8 +36,7 @@ export function DestinationList({ ideas, chosen, onChoose }: Props) {
 
 type CardProps = {
   idea: Idea;
-  /** Which of the country's pictures to show. */
-  picture: number;
+  picture: Picture;
   chosen: boolean;
   onChoose?: (name: string) => void;
 };
@@ -51,7 +51,7 @@ function Destination({ idea, picture, chosen, onChoose }: CardProps) {
     >
       <Scene
         place={idea.name}
-        index={picture}
+        picture={picture}
         className="absolute inset-x-0 top-0 aspect-4/3 min-h-72 w-full mask-b-from-75%"
       />
       <div className="glass-panel relative flex flex-1 flex-col gap-2.5 rounded-[1.625rem] p-4.5">
@@ -89,10 +89,6 @@ function Destination({ idea, picture, chosen, onChoose }: CardProps) {
     </li>
   );
 }
-
-/** Two cities in one country should not look the same. */
-const sameCountry = (cards: Idea[], idea: Idea) =>
-  cards.filter((card) => card.name.split(", ")[1] === idea.name.split(", ")[1]).length;
 
 /** A rough price should not look exact: 1337 -> 1340 zł. */
 const rough = (price: string) => money(Math.round(Number(price) / 10) * 10);

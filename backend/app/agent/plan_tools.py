@@ -27,6 +27,7 @@ LANDING_TIME = timedelta(minutes=45)
 AIRPORT_TIME = timedelta(hours=2)
 MAX_RANGE = timedelta(days=62)
 MATCH_WORD = re.compile(r"\b(mecz|match)", re.IGNORECASE)
+AIRPORT_WORD = re.compile(r"lotnisk|airport|a[eé]rop(or|uer)t|flughafen", re.IGNORECASE)
 NOT_CONFIRMED = "hour not confirmed, the day may still move by a day or two"
 
 
@@ -159,6 +160,7 @@ async def save_day_plan(days: list[PlanDay], runtime: Runtime) -> Command:
         first, last = _time_there(flight, stay)
         try:
             if flight:
+                days = without_airports(days)
                 first, last = first + LANDING_TIME, last - AIRPORT_TIME
             check_days(days, first, last, matches)
         except ValueError as error:
@@ -198,6 +200,17 @@ def _time_there(flight: FlightOffer | None, stay: StayOffer) -> tuple[datetime, 
             datetime.combine(stay.check_out, time.max),
         )
     return flight.outbound[-1].arrival, flight.inbound[0].departure
+
+
+def without_airports(days: list[PlanDay]) -> list[PlanDay]:
+    """Code adds the flights itself, so the model's own "be at the airport" would come twice."""
+    ends = (days[0].day, days[-1].day) if days else ()
+    return [
+        day.model_copy(update={"items": [i for i in day.items if not AIRPORT_WORD.search(i.place)]})
+        if day.day in ends
+        else day
+        for day in days
+    ]
 
 
 def check_days(
