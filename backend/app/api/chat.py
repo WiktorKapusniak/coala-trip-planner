@@ -4,7 +4,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.sse import EventSourceResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import exists, func, select, update
@@ -46,6 +46,11 @@ async def own_conversation(
 
 
 ConversationId = Annotated[uuid.UUID, Depends(own_conversation)]
+
+
+def send_at_once(response: Response) -> None:
+    """The website compresses what it passes on, and would hold an answer back until it is whole."""
+    response.headers["Cache-Control"] = "no-transform"
 
 
 class NewMessage(BaseModel):
@@ -143,7 +148,11 @@ async def read_conversation(conversation_id: ConversationId, chat: Chat) -> Chat
     return await chat.view(conversation_id)
 
 
-@router.post("/conversations/{conversation_id}/messages", response_class=EventSourceResponse)
+@router.post(
+    "/conversations/{conversation_id}/messages",
+    response_class=EventSourceResponse,
+    dependencies=[Depends(send_at_once)],
+)
 async def send_message(
     conversation_id: ConversationId,
     message: NewMessage,
@@ -159,7 +168,11 @@ async def send_message(
         yield event
 
 
-@router.post("/conversations/{conversation_id}/retry", response_class=EventSourceResponse)
+@router.post(
+    "/conversations/{conversation_id}/retry",
+    response_class=EventSourceResponse,
+    dependencies=[Depends(send_at_once)],
+)
 async def retry_answer(
     conversation_id: ConversationId, chat: Chat, session: Session, user_key: UserKey
 ) -> AsyncIterator[Event]:
