@@ -117,7 +117,8 @@ class TripBrief(BaseModel):
         fresh = changes.model_dump(exclude={"forget", "reject"}, exclude_none=True)
         kept = {k: v for k, v in self.model_dump().items() if k not in changes.forget}
         note = type(self).model_validate(kept | fresh)
-        note.rejected += changes.reject or []
+        known = {plain(r.place) for r in note.rejected}
+        note.rejected += [r for r in changes.reject or [] if plain(r.place) not in known]
         if note.group_and_dates() != self.group_and_dates():
             note.tour = None
         if note.destination and note.has_rejected(note.destination):
@@ -224,6 +225,8 @@ class CoalaState(AgentState):
     # Tours found so far, by number (T1), and the numbers of the day tours the user added.
     tours: NotRequired[dict[str, Any]]
     outings: NotRequired[list[str]]
+    # A variant is chosen, so what is left is the plan of the days.
+    chosen: NotRequired[bool]
 
 
 def brief_of(state: dict[str, Any]) -> TripBrief:

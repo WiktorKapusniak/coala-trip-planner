@@ -90,6 +90,10 @@ class Talk:
         lines = response.text.splitlines()
         return [json.loads(line[6:]) for line in lines if line.startswith("data: ")]
 
+    async def state(self) -> dict:
+        config = {"configurable": {"thread_id": self.id}}
+        return (await self.service._agent.aget_state(config)).values
+
     async def entries(self) -> list[dict]:
         return (await self.client.get(f"/api/conversations/{self.id}")).json()["entries"]
 
@@ -410,7 +414,9 @@ async def test_button_saves_the_choice_and_a_new_city_hides_it(talk):
     view = (await chat.say("Wybieram ten", choice="sensible"))[-1]["view"]
     assert view["chosen"]["kind"] == "sensible"
     assert "Saved: sensible" in model.seen[-1][-1].text
+    assert (await chat.state())["chosen"] is True
     assert (await chat.say("jednak Rzym"))[-1]["view"]["chosen"] is None
+    assert (await chat.state())["chosen"] is False
 
 
 async def test_choice_on_flexible_dates_survives_new_questions(talk):

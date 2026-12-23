@@ -189,6 +189,7 @@ class ChatService:
                 return {
                     "messages": [_user_message(text, brief, saved, outings_of(state))],
                     "brief": brief.model_dump(mode="json"),
+                    "chosen": True,
                 }
             if destination and (idea := latest_idea(state, destination)):
                 before, brief = brief, with_destination(brief, idea)
@@ -198,6 +199,7 @@ class ChatService:
                     "brief": brief.model_dump(mode="json"),
                     "found": {},
                     **forget_tours(before, brief),
+                    "chosen": False,
                 }
             if tour or drop_tour:
                 if tour:

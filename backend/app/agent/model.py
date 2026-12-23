@@ -13,6 +13,9 @@ CHEAPEST = {
     "openai": "openai:gpt-6-luna",
     "google_genai": "google_genai:gemini-3.5-flash-lite",
 }
+# Without it OpenAI thinks at "medium": a whole conversation took 75 s instead of 32 s.
+DEFAULT_EFFORT = {"openai": "low"}
+PLAN_EFFORT = {"openai": "medium"}
 
 
 def choose_model(config: Settings) -> str:
@@ -40,8 +43,8 @@ def build_model(name: str, config: Settings) -> BaseChatModel:
         # Only for the start of an answer. Guard repeats the ones broken in the middle.
         "max_retries": 2,
     }
-    if config.ai_effort:
-        options["reasoning_effort"] = config.ai_effort
+    if effort := config.ai_effort or DEFAULT_EFFORT.get(provider):
+        options["reasoning_effort"] = effort
     if provider == "openai":
         # The Responses API is the one that lets reasoning models use tools.
         options |= {"use_responses_api": True, "store": False}

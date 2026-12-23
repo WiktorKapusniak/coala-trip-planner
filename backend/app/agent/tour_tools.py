@@ -198,7 +198,7 @@ def _add_long(card: TourCard, brief: TripBrief) -> tuple[str, dict[str, Any]]:
         "so the offers have to be found again. "
         + (f"Ask about: {', '.join(missing)}." if missing else "Call search_offers.")
     )
-    return text, {"brief": brief.model_dump(mode="json"), "found": {}}
+    return text, {"brief": brief.model_dump(mode="json"), "found": {}, "chosen": False}
 
 
 def remove_from_trip(state: dict[str, Any], number: str) -> tuple[str, dict[str, Any]]:
@@ -206,7 +206,7 @@ def remove_from_trip(state: dict[str, Any], number: str) -> tuple[str, dict[str,
     if brief.tour and brief.tour.number == number:
         brief.tour = None
         text = f"Removed {number}. The nights change, so call search_offers if nothing is missing."
-        return text, {"brief": brief.model_dump(mode="json"), "found": {}}
+        return text, {"brief": brief.model_dump(mode="json"), "found": {}, "chosen": False}
     if number not in numbers:
         return f"{number} is not in the trip.", {}
     numbers.remove(number)

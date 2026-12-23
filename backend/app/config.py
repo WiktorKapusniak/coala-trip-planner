@@ -40,6 +40,8 @@ class Settings(BaseSettings):
 
     # "provider:model". Left empty, the first provider with a key is used at its cheapest model.
     ai_model: str | None = None
+    # How long the model thinks before it writes. Left empty, OpenAI gets "low" for the talk and
+    # "medium" once a variant is chosen, because the plan of the days is worth the wait.
     ai_effort: str | None = None
     anthropic_api_key: SecretStr | None = None
     openai_api_key: SecretStr | None = None
