@@ -35,8 +35,12 @@ export type FlightOffer = Offer & {
   tickets: { route: string; total_price: string; url: string }[];
 };
 
+export type StayType = "hotel" | "aparthotel" | "apartment" | "guesthouse" | "hostel" | "resort";
+
 export type StayOffer = Offer & {
   name: string;
+  /** Missing in offers saved before this field, null when the source does not say. */
+  stay_type?: StayType | null;
   check_in: string;
   check_out: string;
   stars: number | null;

@@ -5,7 +5,7 @@ import pytest
 
 from app.search.places import Place
 from app.search.providers.base import PlaceError, ProviderError
-from app.search.providers.trivago import MAX_ROUNDS, TrivagoStays, parse_price
+from app.search.providers.trivago import MAX_ROUNDS, TrivagoStays, parse_price, read_type
 from app.search.schemas import StayQuery
 from tests.conftest import BARCELONA, FakeTool, load
 
@@ -32,7 +32,7 @@ def hotel(key: str, price: int) -> dict:
 
 
 async def test_picks_the_cheapest_deal_not_the_first():
-    tool = FakeTool(load("trivago_barcelona.json"), NOTHING, NOTHING)
+    tool = FakeTool(load("trivago_barcelona.json"), *[NOTHING] * 4)
     offers, confirmed = await TrivagoStays(tool).search(query(), BARCELONA)
     offer = next(o for o in offers if o.name == "SM Hotel Teatre Auditori")
     assert (offer.seller, offer.total_price) == ("lastminute.com", Decimal(5451))
@@ -43,13 +43,14 @@ async def test_picks_the_cheapest_deal_not_the_first():
 async def test_keeps_asking_for_cheaper_until_there_is_nothing():
     tool = FakeTool(
         {"accommodations": [hotel("a", 5451)]},
-        NOTHING,
+        *[NOTHING] * 3,
         {"accommodations": [hotel("b", 2669)]},
         NOTHING,
     )
     offers, confirmed = await TrivagoStays(tool).search(query(), BARCELONA)
     assert [c.get("price_range", {}).get("maxPrice") for c in tool.calls] == [
-        *(None, 2100),  # together: any price, and a guess for two people and seven nights
+        # Together: any price and a guess for two people and seven nights, both also about flats.
+        *(None, None, 2100, 2100),
         *(5450, 2668),
     ]
     assert min(o.total_price for o in offers) == 2669
@@ -59,13 +60,13 @@ async def test_keeps_asking_for_cheaper_until_there_is_nothing():
 async def test_stops_after_a_few_rounds_and_says_so():
     tool = FakeTool(*({"accommodations": [hotel(str(i), 900 - i * 10)]} for i in range(20)))
     _, confirmed = await TrivagoStays(tool).search(query(), BARCELONA)
-    assert len(tool.calls) == MAX_ROUNDS + 1
+    assert len(tool.calls) == MAX_ROUNDS + 3
     assert not confirmed
 
 
 async def test_other_errors_are_not_taken_for_an_empty_answer():
     with pytest.raises(ProviderError):
-        await TrivagoStays(FakeTool({"error": "Internal error"}, NOTHING)).search(
+        await TrivagoStays(FakeTool({"error": "Internal error"}, *[NOTHING] * 3)).search(
             query(), BARCELONA
         )
 
@@ -97,13 +98,51 @@ def test_unreadable_price_is_an_error():
 async def test_skips_places_for_one_sex_only():
     tool = FakeTool(
         {"accommodations": [hotel("Rest House (Male Only)", 100), hotel("b", 300)]},
-        *(NOTHING, NOTHING),
+        *[NOTHING] * 4,
     )
     offers, _ = await TrivagoStays(tool).search(query(), BARCELONA)
     assert [o.name for o in offers] == ["b"]
 
 
 async def test_stars_filter_covers_every_higher_class():
-    tool = FakeTool(NOTHING, NOTHING)
+    tool = FakeTool(*[NOTHING] * 4)
     await TrivagoStays(tool).search(query(min_stars=4), BARCELONA)
     assert tool.calls[0]["hotel_rating"] == {"4star": True, "5star": True}
+
+
+async def test_adds_flats_from_the_question_about_kitchens():
+    tool = FakeTool(
+        {"accommodations": [hotel("a", 900)]},
+        {"accommodations": [hotel("flat", 700), hotel("a", 950)]},
+        *[NOTHING] * 3,
+    )
+    offers, _ = await TrivagoStays(tool).search(query(), BARCELONA)
+    assert [c.get("filters") for c in tool.calls[:4]] == [
+        *(None, {"kitchen": True}),
+        *(None, {"kitchen": True}),
+    ]
+    assert {o.name: o.total_price for o in offers} == {"a": 900, "flat": 700}
+    assert tool.calls[4]["price_range"]["maxPrice"] == 699
+
+
+async def test_flats_only_add_so_their_failure_changes_nothing():
+    down = ProviderError("Trivago is down")
+    tool = FakeTool({"accommodations": [hotel("a", 900)]}, down, down, down, NOTHING)
+    offers, confirmed = await TrivagoStays(tool).search(query(), BARCELONA)
+    assert [o.name for o in offers] == ["a"]
+    assert confirmed
+
+
+@pytest.mark.parametrize(
+    ("slug", "kind"),
+    [
+        ("ca%C5%82y-dom-apartament-casa-del-mar-mombasa", "apartment"),
+        ("hostel-schronisko-tamni-bangkok", "hostel"),
+        ("aparthotel-lux-11-berlin-mitte", "aparthotel"),
+        ("pensjonat-b-b-sacconi-palace-suite-roma-mentana", "guesthouse"),
+        ("hotel-lotus-mombasa", "hotel"),
+        ("cityblue-creekside-hotel-suites-mombasa", None),
+    ],
+)
+def test_reads_the_kind_of_stay_from_the_link(slug, kind):
+    assert read_type(f"https://www.trivago.pl/pl/lm/{slug}?cip=1") == kind

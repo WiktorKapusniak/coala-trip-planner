@@ -184,9 +184,14 @@ class FlightOffer(OfferBase):
         return first_night, back
 
 
+StayType = Literal["hotel", "aparthotel", "apartment", "guesthouse", "hostel", "resort"]
+
+
 class StayOffer(OfferBase):
     kind: Literal["stay"] = "stay"
     name: str
+    # None when the source does not say.
+    stay_type: StayType | None = None
     check_in: date
     check_out: date
     stars: int | None = None

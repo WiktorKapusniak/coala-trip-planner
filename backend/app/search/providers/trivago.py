@@ -1,11 +1,13 @@
 import asyncio
+import logging
 import re
 from decimal import Decimal
 from typing import Any
+from urllib.parse import unquote, urlsplit
 
 from app.search.places import Place
 from app.search.providers.base import PlaceError, ProviderError, ToolCaller
-from app.search.schemas import PriceSource, StayOffer, StayQuery
+from app.search.schemas import PriceSource, StayOffer, StayQuery, StayType
 
 NAME = "trivago"
 MAX_ROUNDS = 6
@@ -13,6 +15,20 @@ MAX_ROUNDS = 6
 LOW_PRICE = 150
 # Capsule hotels and dormitories that a mixed group cannot book.
 SINGLE_SEX = re.compile(r"\b(fe)?male only\b|\b(wo)?men only\b", re.IGNORECASE)
+# Popular hotels fill the answer. With this filter it is full of flats, also those from Airbnb.
+FLATS = {"filters": {"kitchen": True}}
+# The kind of a stay is only in its link: ".../lm/hostel-schronisko-tamni-bangkok?cip=...".
+TYPES: dict[str, StayType] = {
+    "cały-dom-apartament": "apartment",
+    "aparthotel": "aparthotel",
+    "hostel": "hostel",
+    "hostal": "guesthouse",
+    "pensjonat": "guesthouse",
+    "ośrodek-wypoczynkowy": "resort",
+    "hotel": "hotel",
+}
+
+log = logging.getLogger(__name__)
 
 
 class TrivagoStays:
@@ -29,17 +45,21 @@ class TrivagoStays:
 
         For a city and dates nobody has asked about lately, Trivago collects prices for about
         eight seconds. Questions asked during that time wait together, and the later ones take
-        one or two. That is why a guess at a low price goes out together with the first question.
+        one or two. That is why a guess at a low price and the same questions about flats go out
+        together with the first question. They only add to it, so they may fail.
         """
         if place.latitude is None or place.longitude is None:
             raise PlaceError("Do szukania noclegów potrzebna jest nazwa miasta, a nie kod lotniska")
         offers: dict[str, StayOffer] = {}
         limit = query.max_total
         people = query.adults + len(query.children_ages)
-        guess = [] if limit else [self._ask(query, place, LOW_PRICE * people * query.nights)]
+        low = LOW_PRICE * people * query.nights
+        extras = [self._ask_more(query, place, limit, FLATS)]
+        if not limit:
+            extras += [self._ask_more(query, place, low), self._ask_more(query, place, low, FLATS)]
         for _ in range(MAX_ROUNDS):
-            answers = await asyncio.gather(self._ask(query, place, limit), *guess)
-            guess = []
+            answers = await asyncio.gather(self._ask(query, place, limit), *extras)
+            extras = []
             found = [pair for answer in answers for pair in answer.items()]
             for key, offer in found:
                 if key not in offers or offer.total_price < offers[key].total_price:
@@ -53,10 +73,20 @@ class TrivagoStays:
             limit = next_limit
         return list(offers.values()), False
 
-    async def _ask(self, query: StayQuery, place: Place, limit: int | None) -> dict[str, StayOffer]:
+    async def _ask_more(self, *question: Any) -> dict[str, StayOffer]:
+        try:
+            return await self._ask(*question)
+        except ProviderError as error:
+            log.warning("An additional question about stays failed: %s", error)
+            return {}
+
+    async def _ask(
+        self, query: StayQuery, place: Place, limit: int | None, more: dict[str, Any] | None = None
+    ) -> dict[str, StayOffer]:
         """One request: up to 25 stays below the limit, by their number at Trivago."""
         data = await self._call(
-            "trivago-accommodation-radius-search", build_arguments(query, place, limit)
+            "trivago-accommodation-radius-search",
+            build_arguments(query, place, limit) | (more or {}),
         )
         items = data.get("accommodations")
         if items is None:
@@ -115,6 +145,7 @@ def parse(item: dict[str, Any], query: StayQuery) -> StayOffer | None:
             for d in others
         ],
         name=item["accommodation_name"],
+        stay_type=read_type(best["deal_url"]),
         check_in=query.check_in,
         check_out=query.check_out,
         stars=item.get("hotel_rating") or None,
@@ -127,6 +158,11 @@ def parse(item: dict[str, Any], query: StayQuery) -> StayOffer | None:
         amenities=[a.strip() for a in (item.get("top_amenities") or "").split(",") if a.strip()],
         conditions=[a["name"] for a in best.get("price_attributes") or []],
     )
+
+
+def read_type(url: str) -> StayType | None:
+    slug = unquote(urlsplit(url).path).rsplit("/", 1)[-1]
+    return next((kind for start, kind in TYPES.items() if slug.startswith(f"{start}-")), None)
 
 
 def parse_price(text: str) -> Decimal:
