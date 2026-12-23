@@ -13,7 +13,7 @@ from app.search.engine import SearchEngine
 from app.search.providers.base import ProviderError
 from app.search.schemas import CityFlight, StayOffer
 
-# Pricing the stays in one city takes from one to nine seconds, all cities at the same time.
+# Pricing the stays in one city takes about ten seconds, all cities at the same time.
 MAX_CITIES = 6
 # A few more, because some of them will turn out to be rejected or unknown.
 MAX_CANDIDATES = 12
@@ -21,7 +21,6 @@ RATING = "8.0"
 MIN_REVIEWS = 50
 # A slow source must not hold back the answer: the rest is enough to choose from.
 PATIENCE = 20
-LOW_PRICE = 150  # PLN for a person and a night
 
 
 class Area(BaseModel):
@@ -96,12 +95,7 @@ async def _with_stay(
     flight = place.flight
     check_in, check_out = flight.dates if flight else (trip.departure_date, trip.return_date)
     query = trip.model_copy(update={"destination": name}).stay_query(check_in, check_out, RATING)
-    # Trivago answers a question about any price in up to nine seconds, but about a low one in one.
-    people = query.adults + len(query.children_ages)
-    low = query.model_copy(update={"max_total": LOW_PRICE * people * query.nights})
-    stay = _typical((await engine.stays(low)).offers) or _typical(
-        (await engine.stays(query)).offers
-    )
+    stay = _typical((await engine.stays(query)).offers)
     if stay is None:
         return None
     if flight is None:

@@ -24,26 +24,31 @@ from app.search.providers.skiplagged import SkiplaggedFlights
 from app.search.providers.trivago import TrivagoStays
 
 
-def build_engine(config: Settings, client: httpx.AsyncClient) -> SearchEngine:
+@asynccontextmanager
+async def open_engine(config: Settings, client: httpx.AsyncClient) -> AsyncIterator[SearchEngine]:
     timeout = config.provider_timeout_seconds
     google = SerpApiFlights(client, config.serpapi_api_key) if config.serpapi_api_key else None
-    skiplagged = None
-    if config.use_skiplagged:
-        skiplagged = SkiplaggedFlights(McpToolCaller(config.skiplagged_mcp_url, timeout))
-    return SearchEngine(
-        places=PlaceResolver(client),
-        kiwi=KiwiFlights(McpToolCaller(config.kiwi_mcp_url, timeout)),
-        trivago=TrivagoStays(McpToolCaller(config.trivago_mcp_url, timeout)),
-        google=google,
-        skiplagged=skiplagged,
-    )
+    async with (
+        McpToolCaller(config.kiwi_mcp_url, timeout) as kiwi,
+        McpToolCaller(config.trivago_mcp_url, timeout) as trivago,
+        McpToolCaller(config.skiplagged_mcp_url, timeout) as skiplagged,
+    ):
+        yield SearchEngine(
+            places=PlaceResolver(client),
+            kiwi=KiwiFlights(kiwi),
+            trivago=TrivagoStays(trivago),
+            google=google,
+            skiplagged=SkiplaggedFlights(skiplagged) if config.use_skiplagged else None,
+        )
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     get_login()  # stops here when nobody decided how people log in
-    async with httpx.AsyncClient(timeout=settings.provider_timeout_seconds) as client:
-        engine = build_engine(settings, client)
+    async with (
+        httpx.AsyncClient(timeout=settings.provider_timeout_seconds) as client,
+        open_engine(settings, client) as engine,
+    ):
         model_name = choose_model(settings)
         async with open_memory(settings.database_url) as memory:
             agent = build_agent(build_model(model_name, settings), model_name, settings, memory)

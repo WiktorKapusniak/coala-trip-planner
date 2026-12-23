@@ -24,7 +24,7 @@ KEEP_SECONDS = 15 * 60
 WAIT_SECONDS = 15
 # More questions at once and the server says "busy, try again in 2 seconds".
 AT_ONCE = 4
-TRIES = 3
+TRIES = 5
 BUSY = re.compile(r"busy.*?try again in (\d) second", re.IGNORECASE | re.DOTALL)
 
 

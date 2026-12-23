@@ -1,3 +1,4 @@
+import asyncio
 import re
 from decimal import Decimal
 from typing import Any
@@ -8,6 +9,8 @@ from app.search.schemas import PriceSource, StayOffer, StayQuery
 
 NAME = "trivago"
 MAX_ROUNDS = 6
+# For a person and a night. Most cheap stays cost less, in złoty, euro or pounds.
+LOW_PRICE = 150
 # Capsule hotels and dormitories that a mixed group cannot book.
 SINGLE_SEX = re.compile(r"\b(fe)?male only\b|\b(wo)?men only\b", re.IGNORECASE)
 
@@ -23,22 +26,22 @@ class TrivagoStays:
 
         One request returns about 25 popular hotels, not the cheapest ones. So we ask again
         "anything below the best price so far?" until the answer is no.
+
+        For a city and dates nobody has asked about lately, Trivago collects prices for about
+        eight seconds. Questions asked during that time wait together, and the later ones take
+        one or two. That is why a guess at a low price goes out together with the first question.
         """
         if place.latitude is None or place.longitude is None:
             raise PlaceError("Do szukania noclegów potrzebna jest nazwa miasta, a nie kod lotniska")
         offers: dict[str, StayOffer] = {}
         limit = query.max_total
+        people = query.adults + len(query.children_ages)
+        guess = [] if limit else [self._ask(query, place, LOW_PRICE * people * query.nights)]
         for _ in range(MAX_ROUNDS):
-            data = await self._call(
-                "trivago-accommodation-radius-search", build_arguments(query, place, limit)
-            )
-            items = data.get("accommodations")
-            if items is None:
-                if "No accommodations" in str(data.get("error")):
-                    return list(offers.values()), True
-                raise ProviderError(f"Trivago: {data.get('error', 'nieoczekiwana odpowiedź')}")
-            found = {i["accommodation_id"]: o for i in items if (o := parse(i, query))}
-            for key, offer in found.items():
+            answers = await asyncio.gather(self._ask(query, place, limit), *guess)
+            guess = []
+            found = [pair for answer in answers for pair in answer.items()]
+            for key, offer in found:
                 if key not in offers or offer.total_price < offers[key].total_price:
                     offers[key] = offer
             if not found:
@@ -49,6 +52,18 @@ class TrivagoStays:
                 break
             limit = next_limit
         return list(offers.values()), False
+
+    async def _ask(self, query: StayQuery, place: Place, limit: int | None) -> dict[str, StayOffer]:
+        """One request: up to 25 stays below the limit, by their number at Trivago."""
+        data = await self._call(
+            "trivago-accommodation-radius-search", build_arguments(query, place, limit)
+        )
+        items = data.get("accommodations")
+        if items is None:
+            if "No accommodations" in str(data.get("error")):
+                return {}
+            raise ProviderError(f"Trivago: {data.get('error', 'nieoczekiwana odpowiedź')}")
+        return {i["accommodation_id"]: o for i in items if (o := parse(i, query))}
 
 
 def build_arguments(query: StayQuery, place: Place, limit: int | None) -> dict[str, Any]:

@@ -6,6 +6,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import date, time
 from decimal import Decimal
+from typing import Self
 
 from app.agent.state import TripBrief
 from app.search.engine import SearchEngine, cheapest_per_dates, is_direct
@@ -31,6 +32,8 @@ SHARED = re.compile(
 )
 
 Dates = tuple[date, date]
+# Dates, the lowest rating and the lowest number of stars.
+Wish = tuple[Dates, str | None, int | None]
 Report = Callable[[str], None]
 
 
@@ -56,7 +59,44 @@ class Found:
     warnings: list[str] = field(default_factory=list)
 
 
+class _Stays:
+    """Asks every question about stays once, so it can go out before its answer is needed."""
+
+    def __init__(self, engine: SearchEngine, brief: TripBrief) -> None:
+        self._engine, self._brief = engine, brief
+        self._asked: dict[Wish, asyncio.Task[StayResults]] = {}
+
+    def ask(self, wish: Wish) -> asyncio.Task[StayResults]:
+        if wish not in self._asked:
+            dates, rating, stars = wish
+            query = self._brief.stay_query(*dates, rating, stars)
+            self._asked[wish] = asyncio.create_task(self._engine.stays(query))
+        return self._asked[wish]
+
+    async def __aenter__(self) -> Self:
+        return self
+
+    async def __aexit__(self, *_: object) -> None:
+        """Drops the questions that turned out to be about the wrong dates."""
+        for task in self._asked.values():
+            task.cancel()
+        await asyncio.gather(*self._asked.values(), return_exceptions=True)
+
+
 async def find_offers(engine: SearchEngine, brief: TripBrief, report: Report) -> Found:
+    async with _Stays(engine, brief) as stays:
+        if brief.transport == "own" or not brief.flex_days:
+            # Trivago needs about eight seconds for a new city and dates, whatever we ask. The
+            # flights almost always keep the dates from the note, so do not wait for them.
+            dates = (brief.departure_date, brief.return_date)
+            for wish in [(dates, None, None), *_better(dates)]:
+                stays.ask(wish)
+        return await _find_offers(engine, brief, stays, report)
+
+
+async def _find_offers(
+    engine: SearchEngine, brief: TripBrief, asked: _Stays, report: Report
+) -> Found:
     flights: list[FlightOffer] = []
     nearby: list[FlightOffer] = []
     warnings: list[str] = []
@@ -71,7 +111,7 @@ async def find_offers(engine: SearchEngine, brief: TripBrief, report: Report) ->
         dates = [(brief.departure_date, brief.return_date)]
 
     report("Szukam najtańszych noclegów")
-    stays, airbnb_url, problems = await _stays(engine, brief, [(d, None, None) for d in dates])
+    stays, airbnb_url, problems = await _stays(asked, [(d, None, None) for d in dates])
     warnings += problems
     pairs = pair_up(flights, stays, brief)
     if not pairs:
@@ -85,9 +125,7 @@ async def find_offers(engine: SearchEngine, brief: TripBrief, report: Report) ->
     report("Sprawdzam noclegi z najlepszymi ocenami")
     cheapest = min(pairs, key=lambda p: p.total)
     best = (cheapest.stay.check_in, cheapest.stay.check_out)
-    better, _, problems = await _stays(
-        engine, brief, [(best, "8.0", None), (best, "8.5", 4)], required=False
-    )
+    better, _, problems = await _stays(asked, _better(best), required=False)
     warnings += problems
     stays = unique_stays([*stays, *better])
     suggestions = suggest(pair_up(flights, stays, brief))
@@ -99,6 +137,11 @@ async def find_offers(engine: SearchEngine, brief: TripBrief, report: Report) ->
         airbnb_url=airbnb_url,
         warnings=list(dict.fromkeys(warnings)),
     )
+
+
+def _better(dates: Dates) -> list[Wish]:
+    """Stays for the sensible and the comfortable variant."""
+    return [(dates, "8.0", None), (dates, "8.5", 4)]
 
 
 async def _flights(
@@ -177,15 +220,9 @@ def kiwi_price(flight: FlightOffer) -> Decimal | None:
 
 
 async def _stays(
-    engine: SearchEngine,
-    brief: TripBrief,
-    searches: list[tuple[Dates, str | None, int | None]],
-    required: bool = True,
+    asked: _Stays, wishes: list[Wish], required: bool = True
 ) -> tuple[list[StayOffer], str | None, list[str]]:
-    answers = await asyncio.gather(
-        *(engine.stays(brief.stay_query(*dates, *wishes)) for dates, *wishes in searches),
-        return_exceptions=True,
-    )
+    answers = await asyncio.gather(*map(asked.ask, wishes), return_exceptions=True)
     offers: list[StayOffer] = []
     warnings: list[str] = []
     url = None
