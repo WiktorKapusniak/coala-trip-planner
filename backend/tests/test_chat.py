@@ -84,6 +84,7 @@ class Talk:
         url = f"/api/conversations/{self.id}/{action}"
         response = await self.client.post(url, json=body)
         assert response.status_code == 200, response.text
+        assert "no-transform" in response.headers["cache-control"]
         lines = response.text.splitlines()
         return [json.loads(line[6:]) for line in lines if line.startswith("data: ")]
 
