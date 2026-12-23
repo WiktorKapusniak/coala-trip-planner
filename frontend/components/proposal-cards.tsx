@@ -1,5 +1,6 @@
 import { checkedAt, day, duration, money, nights, plural, safeUrl, time } from "@/lib/format";
 import type { Kind, Proposal, Segment, StayOffer, Variant, Wait } from "@/lib/types";
+import { Button } from "./button";
 
 const NAMES = { cheapest: "Najtańszy", sensible: "Rozsądny", comfortable: "Wygodny" };
 
@@ -12,8 +13,9 @@ type Props = {
 export function ProposalCards({ proposal, chosen, onChoose }: Props) {
   const airbnb = safeUrl(proposal.airbnb_url);
   return (
-    <section aria-label="Propozycje podróży" className="flex flex-col gap-3">
-      <div className="grid gap-4 md:grid-cols-3">
+    <section aria-label="Propozycje podróży" className="flex flex-col gap-4">
+      {/* One sheet of glass. The shared rows keep the same facts next to each other. */}
+      <div className="glass-panel swipe grid w-fit max-w-full scroll-px-2.5 auto-cols-[min(88%,21rem)] grid-flow-col grid-rows-[repeat(4,auto)] rounded-[2.25rem] p-2.5 lg:auto-cols-[minmax(0,24rem)]">
         {proposal.variants.map((variant) => (
           <VariantCard
             key={variant.kind}
@@ -23,7 +25,7 @@ export function ProposalCards({ proposal, chosen, onChoose }: Props) {
           />
         ))}
       </div>
-      <div className="text-sm text-muted">
+      <div className="max-w-prose text-[0.9375rem] text-pretty text-muted">
         <p>
           Ceny za wszystkich razem, sprawdzone {checkedAt(proposal.checked_at)}. U sprzedawcy mogą
           się zmienić.
@@ -32,7 +34,7 @@ export function ProposalCards({ proposal, chosen, onChoose }: Props) {
           <p key={warning}>{warning}.</p>
         ))}
         {airbnb && (
-          <a href={airbnb} target="_blank" rel="noreferrer" className="underline">
+          <a href={airbnb} target="_blank" rel="noreferrer" className="inline-block py-2 text-ink underline decoration-1 underline-offset-4">
             Porównaj z Airbnb na te same daty
           </a>
         )}
@@ -47,69 +49,76 @@ function VariantCard({ variant, chosen, onChoose }: CardProps) {
   const { flight, stay } = variant;
   return (
     <article
-      className={`flex flex-col overflow-hidden rounded-3xl border bg-white ${
-        chosen ? "border-ink ring-1 ring-ink" : "border-line"
-      }`}
+      className={`row-span-full grid grid-rows-subgrid rounded-[1.75rem] px-4 pt-5 pb-4 ring-ink sm:px-5.5 ${
+        variant.kind === "sensible" ? "bg-white shadow-[0_26px_44px_-28px_rgb(84_66_0/0.45)]" : ""
+      } ${chosen ? "ring-2" : ""}`}
     >
-      <StayPhoto stay={stay} />
-      <div className="flex flex-1 flex-col gap-4 p-5">
-        <header>
-          <h2 className="font-medium">{NAMES[variant.kind]}</h2>
-          <p className="text-3xl font-semibold tracking-tight tabular-nums">
-            {money(variant.total_price, variant.currency)}
+      <header className="pb-4">
+        <h2 className="text-[1.6875rem] leading-[1.1] font-semibold tracking-[-0.03em]">
+          {NAMES[variant.kind]}
+        </h2>
+        <p className="mt-1 text-[2.625rem] leading-[1.1] font-semibold tracking-[-0.04em] tabular-nums">
+          {money(variant.total_price, variant.currency)}
+        </p>
+        {variant.over_budget && (
+          <p className="mt-1.5 w-fit rounded-lg bg-sun-soft px-2 py-0.5 text-[0.9375rem] font-medium">
+            {money(variant.over_budget, variant.currency)} ponad budżet
           </p>
-          {variant.over_budget && (
-            <p className="text-sm">
-              {money(variant.over_budget, variant.currency)} ponad budżet
-            </p>
-          )}
-          <p className="mt-2 text-sm text-pretty text-muted">{variant.why}</p>
-        </header>
+        )}
+        <p className="mt-2.5 text-[0.9375rem] text-pretty">{variant.why}</p>
+      </header>
 
+      {/* Stays empty without a flight, so that the rows below still match. */}
+      <div className={flight ? "flex flex-col gap-3 border-t border-line py-4" : ""}>
         {flight && (
-          <div className="flex flex-col gap-2 border-t border-line pt-4 text-sm">
+          <>
             <Leg segments={flight.outbound} waits={flight.outbound_waits} />
             {flight.inbound.length > 0 && (
               <Leg segments={flight.inbound} waits={flight.inbound_waits} />
             )}
             <AirlineLinks links={variant.airline_links} />
-          </div>
+          </>
         )}
+      </div>
 
-        <div className="border-t border-line pt-4 text-sm">
-          <h3 className="text-base font-medium">{stay.name}</h3>
-          <p className="text-muted">
-            {day(stay.check_in)} – {day(stay.check_out)}, {nights(stay.check_in, stay.check_out)}
-          </p>
-          <p className="text-muted">{[rating(stay), stay.location_hint].filter(Boolean).join(", ")}</p>
-        </div>
+      <div className="border-t border-line py-4">
+        <StayPhoto kind={variant.kind} stay={stay} />
+        <h3 className="font-medium text-pretty">{stay.name}</h3>
+        <p className="text-[0.9375rem] text-muted">
+          {day(stay.check_in)} – {day(stay.check_out)}, {nights(stay.check_in, stay.check_out)}
+        </p>
+        <p className="text-[0.9375rem] text-muted">
+          {[rating(stay), stay.location_hint].filter(Boolean).join(", ")}
+        </p>
+      </div>
 
-        <div className="mt-auto flex flex-col gap-2">
-          {flight &&
-            (flight.tickets.length ? (
-              flight.tickets.map((ticket) => (
-                <OfferLink
-                  key={ticket.route}
-                  label={`Bilet ${ticket.route}`}
-                  offer={{ ...ticket, seller: flight.seller, currency: flight.currency }}
-                />
-              ))
-            ) : (
-              <OfferLink label="Zobacz lot" offer={flight} />
-            ))}
-          <OfferLink label="Zobacz nocleg" offer={stay} />
+      <div className="flex flex-col">
+        {flight &&
+          (flight.tickets.length ? (
+            flight.tickets.map((ticket) => (
+              <OfferLink
+                key={ticket.route}
+                label={`Bilet ${ticket.route}`}
+                offer={{ ...ticket, seller: flight.seller, currency: flight.currency }}
+              />
+            ))
+          ) : (
+            <OfferLink label="Zobacz lot" offer={flight} />
+          ))}
+        <OfferLink label="Zobacz nocleg" offer={stay} />
+        <div className="mt-auto flex flex-col pt-3">
           {chosen ? (
-            <p className="py-3 text-center text-sm font-semibold">Wybrany wariant</p>
+            <p className="py-3 text-center font-semibold">Wybrany wariant</p>
           ) : (
             onChoose && (
-              <button
+              <Button
+                plain={variant.kind !== "sensible"}
                 onClick={() =>
                   onChoose(`Wybieram wariant ${NAMES[variant.kind].toLowerCase()}`, variant.kind)
                 }
-                className="rounded-2xl bg-sun px-4 py-3 text-sm font-semibold hover:bg-[#ffcc00]"
               >
                 Wybieram
-              </button>
+              </Button>
             )
           )}
         </div>
@@ -118,10 +127,14 @@ function VariantCard({ variant, chosen, onChoose }: CardProps) {
   );
 }
 
-function StayPhoto({ stay }: { stay: StayOffer }) {
+/** A drawn house stands in when the seller sent no photo. */
+function StayPhoto({ kind, stay }: { kind: Kind; stay: StayOffer }) {
   const source = safeUrl(stay.image_url);
   return (
-    <div className="h-36 bg-sun-soft">
+    <div
+      className="mb-3 h-36 overflow-hidden rounded-[1.125rem] bg-mist bg-cover bg-center"
+      style={source ? undefined : { backgroundImage: `url(/scenes/stay-${kind}.svg)` }}
+    >
       {source && (
         // A plain img: the photos live on the booking site and next/image would copy them here.
         // eslint-disable-next-line @next/next/no-img-element
@@ -141,7 +154,7 @@ function StayPhoto({ stay }: { stay: StayOffer }) {
 function AirlineLinks({ links }: { links: Variant["airline_links"] }) {
   if (!links.length) return null;
   return (
-    <p className="text-muted">
+    <p className="text-[0.9375rem] text-muted">
       Porównaj u przewoźnika:{" "}
       {links.map((link, index) => (
         <span key={index}>
@@ -150,7 +163,7 @@ function AirlineLinks({ links }: { links: Variant["airline_links"] }) {
             href={safeUrl(link.url)}
             target="_blank"
             rel="noreferrer"
-            className="whitespace-nowrap underline"
+            className="inline-block whitespace-nowrap underline decoration-1 underline-offset-4"
           >
             {link.airline} {link.route}
           </a>
@@ -171,14 +184,17 @@ function Leg({ segments, waits }: { segments: Segment[]; waits: Wait[] }) {
       <p className="font-medium tabular-nums">
         {day(first.departure)}, {time(first.departure)} {first.from_airport} – {time(last.arrival)}{" "}
         {last.to_airport}
-        {nextDay && <span className="font-normal text-muted"> ({day(last.arrival)})</span>}
+        {nextDay && <>
+            {" "}
+            <span className="font-normal whitespace-nowrap text-muted">({day(last.arrival)})</span>
+          </>}
       </p>
-      <p className="text-muted">
+      <p className="text-[0.9375rem] text-muted">
         {stops ? plural(stops, "przesiadka", "przesiadki", "przesiadek") : "Bez przesiadek"},{" "}
         {carriers}
       </p>
       {waits.map((wait, index) => (
-        <p key={index} className={isTiring(wait) ? "font-medium" : "text-muted"}>
+        <p key={index} className={`text-[0.9375rem] ${isTiring(wait) ? "font-medium" : "text-muted"}`}>
           {describeWait(wait)}
         </p>
       ))}
@@ -211,10 +227,11 @@ function OfferLink({ label, offer }: { label: string; offer: Linked }) {
       href={safeUrl(offer.url)}
       target="_blank"
       rel="noreferrer"
-      className="flex items-baseline justify-between gap-3 rounded-2xl bg-mist px-4 py-3 text-sm hover:bg-line"
+      className="-mx-2 flex min-h-11 items-center justify-between gap-3 rounded-xl px-2 py-1.5 hover:bg-ink/5"
     >
       <span>
-        <span className="font-semibold">{label}</span> {offer.seller}
+        <span className="font-medium underline decoration-1 underline-offset-4">{label}</span>{" "}
+        <span className="text-[0.9375rem] text-muted">{offer.seller}</span>
       </span>
       <span className="shrink-0 tabular-nums">{money(offer.total_price, offer.currency)}</span>
     </a>
