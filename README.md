@@ -10,7 +10,7 @@ model never states a price from memory; it points to an offer saved in the datab
 ```text
 Next.js  ──►  FastAPI  ──►  agent (LangChain)  ──►  search engine  ──►  Kiwi (MCP): flights
    │             │                                   compares, sorts     Trivago (MCP): stays
-Google login     └──►  PostgreSQL: trips, chats, offers                  SerpApi: second flight price
+Google login     └──►  PostgreSQL: trips, chats, offers                  Skiplagged, SerpApi: flights
 (Supabase)                                                               Airbnb: a ready search link
                                                                          openfootball: match dates
 ```
@@ -147,12 +147,19 @@ Example body for `/api/search/trips`:
 }
 ```
 
-**Second flight source (optional, recommended).** Get a key at [serpapi.com](https://serpapi.com)
-and put `SERPAPI_API_KEY=...` in `.env`. A return search uses two of the 250 free requests a month,
-and the answers are remembered for three hours. When the best flight is with low-cost airlines, the
-two ways are priced as separate tickets, otherwise as one return ticket. It shows Ryanair and Wizz
-Air too, often 7–8% cheaper than Kiwi. The cards also link to the same
-flight on the airline's own site: the airlines forbid checking their prices automatically.
+**More flight sources.** Every search compares Kiwi with two others:
+
+- [Skiplagged](https://skiplagged.github.io/mcp/), without a key. It gives prices of direct flights
+  close to Google Flights, converted from dollars. "Hidden city" tickets, where you leave the plane
+  at the change, are never shown. It is skipped when the trip has bags, because its prices do not
+  include them. `USE_SKIPLAGGED=false` in `.env` switches it off.
+- Google Flights through [SerpApi](https://serpapi.com), optional: put `SERPAPI_API_KEY=...` in
+  `.env`. A return search uses two of the 250 free requests a month, and the answers are remembered
+  for three hours. It is not asked when the best flight is a direct one of a low-cost airline and
+  Skiplagged has already priced those dates. The link opens the chosen flight, not the search.
+
+When Kiwi or Skiplagged does not answer, the search goes on without it. The cards also link to the
+same flight on the airline's own site: the airlines forbid checking their prices automatically.
 
 ## How the search finds low prices
 
@@ -163,6 +170,8 @@ flight on the airline's own site: the airlines forbid checking their prices auto
   instead.
 - **Dates**: `flex_days` moves the whole trip and keeps its length. The exact dates are always
   asked about as well.
+- **Two one-way tickets** are compared with one return ticket. For the very same flights they must
+  be at least 3% cheaper, because they mean two purchases.
 - **Bags** are part of the question, because the cheapest flight with a bag is often another one.
 - **Stays**: one Trivago request returns popular hotels, not the cheapest. The engine keeps asking
   for "anything cheaper" until there is nothing left. `price_floor_confirmed` says if it got there.

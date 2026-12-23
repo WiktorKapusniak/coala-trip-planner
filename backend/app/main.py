@@ -20,6 +20,7 @@ from app.search.providers.kiwi import KiwiFlights
 from app.search.providers.mcp_tools import McpToolCaller
 from app.search.providers.openfootball import Fixtures
 from app.search.providers.serpapi import SerpApiFlights
+from app.search.providers.skiplagged import SkiplaggedFlights
 from app.search.providers.trivago import TrivagoStays
 
 
@@ -30,12 +31,14 @@ async def open_engine(config: Settings, client: httpx.AsyncClient) -> AsyncItera
     async with (
         McpToolCaller(config.kiwi_mcp_url, timeout) as kiwi,
         McpToolCaller(config.trivago_mcp_url, timeout) as trivago,
+        McpToolCaller(config.skiplagged_mcp_url, timeout) as skiplagged,
     ):
         yield SearchEngine(
             places=PlaceResolver(client),
             kiwi=KiwiFlights(kiwi),
             trivago=TrivagoStays(trivago),
             google=google,
+            skiplagged=SkiplaggedFlights(skiplagged) if config.use_skiplagged else None,
         )
 
 
