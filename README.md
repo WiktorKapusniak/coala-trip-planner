@@ -86,15 +86,21 @@ not start.
 ## How the agent works
 
 1. `update_trip_brief` writes what you say in the trip note: from, to, dates, people, budget.
-2. `search_offers` runs the search engine for that note and gives every offer a short number.
-3. `propose_trip` shows three variants. Code picks the cheapest. The model points to the other two
+2. `check_destinations` helps people who do not know where to go. The model names four to six places
+   that suit them, such as Sicily or the whole of Europe. Code finds the cheapest easy flight to each
+   city there and the cheapest stay rated 8.0 or more. That takes 6–8 seconds and uses no SerpApi
+   requests. `show_destinations` shows three or four of them with rough prices. Rejected places are
+   kept in the trip note with the reason, and code never offers them again.
+3. `search_offers` runs the search engine once the note has a destination, and gives every offer a
+   short number.
+4. `propose_trip` shows three variants. Code picks the cheapest. The model points to the other two
    by number, and the prices and links on the cards come from the database. Code refuses a pair that
    is weaker than the one it suggested, unless the user ruled that one out or it breaks the budget.
-4. The "Wybieram" button saves the choice in the `trips` table without the model. `choose_variant`
+5. The "Wybieram" button saves the choice in the `trips` table without the model. `choose_variant`
    does it for a choice made in words, and the model has to quote them.
-5. `find_matches` reads the league schedule. There is no source for concerts and cups yet, so the
+6. `find_matches` reads the league schedule. There is no source for concerts and cups yet, so the
    agent has to say that it does not know.
-6. `save_day_plan` takes a plan written by the model. Code checks that it covers every day from
+7. `save_day_plan` takes a plan written by the model. Code checks that it covers every day from
    landing to the flight home, adds the flights and matches with their real hours, and makes the
    map links.
 
@@ -147,8 +153,9 @@ flight on the airline's own site: the airlines forbid checking their prices auto
 
 - **Place names** are translated first. Kiwi reads the Polish "Rzym" as Tobago, so it gets "Rome",
   and offers to a wrong city, or with a return from another city, are dropped. Airports have their
-  Polish names too: "Modlin" is WMI. Countries, big islands and continents are refused, because the
-  middle of Crete is not a place to look for a hotel.
+  Polish names too: "Modlin" is WMI. The exact search refuses countries, big islands and continents,
+  because the middle of Crete is not a place to look for a hotel. The agent offers cities there
+  instead.
 - **Dates**: `flex_days` moves the whole trip and keeps its length. The exact dates are always
   asked about as well.
 - **Bags** are part of the question, because the cheapest flight with a bag is often another one.
@@ -181,6 +188,7 @@ uv run python -m scripts.check_routes      # ten real searches with live prices
 | --- | --- |
 | `app/agent/graph.py` | Puts the agent together: model, tools, limits, memory |
 | `app/agent/tools.py` | Trip note, search and cards |
+| `app/agent/idea_tools.py`, `explorer.py` | Destinations with rough prices |
 | `app/agent/plan_tools.py` | Matches, the chosen variant and the plan of the days |
 | `app/agent/finder.py` | Searches for a trip note and builds the three variants |
 | `app/agent/guard.py`, `costs.py` | Limits, asking again after a failure, prices of the models |

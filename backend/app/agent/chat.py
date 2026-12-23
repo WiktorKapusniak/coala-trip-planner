@@ -15,9 +15,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agent.context import AgentContext
+from app.agent.explorer import Idea
 from app.agent.failures import explain
 from app.agent.plan_tools import Kind, is_outdated, save_choice
-from app.agent.state import TripBrief, brief_of
+from app.agent.state import BriefChanges, TripBrief, brief_of
 from app.models import Proposal, Trip
 from app.search.airlines import AirlineLink, airline_links
 from app.search.engine import SearchEngine
@@ -70,9 +71,20 @@ class PlanView(BaseModel):
     days: list[PlanDayView]
 
 
+class IdeaCard(Idea):
+    why: str
+    over_budget: bool
+
+
+class IdeasView(BaseModel):
+    people: int
+    cards: list[IdeaCard]
+
+
 class Entry(BaseModel):
-    role: Literal["user", "assistant", "proposal", "plan"]
+    role: Literal["user", "assistant", "ideas", "proposal", "plan"]
     text: str = ""
+    ideas: IdeasView | None = None
     proposal: ProposalView | None = None
     plan: PlanView | None = None
 
@@ -132,15 +144,31 @@ class ChatService:
         return view
 
     async def send(
-        self, conversation_id: uuid.UUID, user_key: str, text: str, choice: Kind | None = None
+        self,
+        conversation_id: uuid.UUID,
+        user_key: str,
+        text: str,
+        choice: Kind | None = None,
+        destination: str | None = None,
     ) -> AsyncIterator[Event]:
-        """Answers a message. `choice` comes from the button on a card, so no model guesses it."""
+        """Answers a message. `choice` and `destination` come from the buttons on the cards."""
 
         async def prepare(context: AgentContext, config: dict[str, Any]) -> dict[str, Any]:
             await self._close_open_calls(config)
-            brief = brief_of((await self._agent.aget_state(config)).values)
-            chosen = await save_choice(context, brief, choice) if choice else None
-            return {"messages": [_user_message(text, brief, chosen)]}
+            state = (await self._agent.aget_state(config)).values
+            brief = brief_of(state)
+            if choice:
+                saved = await save_choice(context, brief, choice)
+                return {"messages": [_user_message(text, brief, saved)]}
+            if destination and (idea := _latest_idea(state, destination)):
+                brief = _with_destination(brief, idea)
+                message = _user_message(text, brief, _next_step(brief))
+                return {
+                    "messages": [message],
+                    "brief": brief.model_dump(mode="json"),
+                    "found": {},
+                }
+            return {"messages": [_user_message(text, brief)]}
 
         async for event in self._answer(conversation_id, user_key, prepare):
             yield event
@@ -236,6 +264,8 @@ class ChatService:
                 entries.append(Entry(role="assistant", text=message.text.strip()))
             elif proposal := proposals.get(_proposal_id(message)):
                 entries.append(Entry(role="proposal", proposal=proposal))
+            elif ideas := _artifact(message).get("ideas"):
+                entries.append(Entry(role="ideas", ideas=ideas))
             elif plan := _artifact(message).get("plan"):
                 entries.append(Entry(role="plan", plan=plan))
         brief = brief_of(state)
@@ -272,11 +302,30 @@ def _config(conversation_id: uuid.UUID) -> dict[str, Any]:
     return {"configurable": {"thread_id": str(conversation_id)}}
 
 
-def _user_message(text: str, brief: TripBrief, chosen: str | None) -> HumanMessage:
+def _latest_idea(state: dict[str, Any], name: str) -> Idea | None:
+    ideas = [Idea.model_validate(i) for i in (state.get("ideas") or {}).values()]
+    return next((i for i in reversed(ideas) if i.name == name), None)
+
+
+def _next_step(brief: TripBrief) -> str:
+    if missing := brief.missing():
+        return f"The destination is in the note now. Ask about: {', '.join(missing)}."
+    return "The destination is in the note now and nothing is missing. Call search_offers."
+
+
+def _with_destination(brief: TripBrief, idea: Idea) -> TripBrief:
+    changes = BriefChanges(destination=idea.name)
+    if not (brief.departure_date and brief.return_date):
+        # The card showed these dates, so choosing it means agreeing to them.
+        changes.departure_date, changes.return_date = idea.departure, idea.back
+    return brief.updated(changes)
+
+
+def _user_message(text: str, brief: TripBrief, pressed: str | None = None) -> HumanMessage:
     note = brief.model_dump_json(exclude_defaults=True)
     context = f"Today is {date.today():%A, %Y-%m-%d}. Trip note: {note}"
-    if chosen:
-        context += f"\nThe user pressed the button on a card. {chosen}"
+    if pressed:
+        context += f"\nThe user pressed the button on a card. {pressed}"
     context = f"<context>{context}</context>"
     return HumanMessage([{"type": "text", "text": context}, {"type": "text", "text": text}])
 

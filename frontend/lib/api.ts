@@ -1,5 +1,5 @@
 import { authHeaders } from "./auth";
-import type { AiStatus, ChatEvent, ChatView, Kind, Me, TripSummary } from "./types";
+import type { AiStatus, ChatEvent, ChatView, Me, Pressed, TripSummary } from "./types";
 
 export class ApiError extends Error {
   constructor(path: string, readonly status: number) {
@@ -26,9 +26,8 @@ export const readAiStatus = () => json<AiStatus>("/api/ai");
 export const readChat = (id: string) => json<ChatView>(`/api/conversations/${id}`);
 export const startChat = () => json<ChatView>("/api/conversations", { method: "POST" });
 
-/** Sends a message. `choice` is the variant when the message comes from a button on a card. */
-export const sendMessage = (id: string, text: string, choice?: Kind) =>
-  listen(id, "messages", { text, choice });
+export const sendMessage = (id: string, text: string, pressed?: Pressed) =>
+  listen(id, "messages", { text, ...pressed });
 
 /** Asks to finish an answer that broke off. What was found before is not searched again. */
 export const retryAnswer = (id: string) => listen(id, "retry");

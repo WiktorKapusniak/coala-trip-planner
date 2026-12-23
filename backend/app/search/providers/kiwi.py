@@ -1,18 +1,12 @@
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-from app.search.places import Place
+from app.search.places import Place, country_key
 from app.search.providers.base import ProviderError, ToolCaller
-from app.search.schemas import FlightOffer, FlightQuery, Segment, shifted
+from app.search.schemas import CityFlight, FlightOffer, FlightQuery, Segment, shifted
 
 NAME = "kiwi"
 CENT = Decimal("0.01")
-# Kiwi and the place lookup name a few countries differently.
-COUNTRY_ALIASES = {
-    "czech republic": "czechia",
-    "turkey": "türkiye",
-    "the netherlands": "netherlands",
-}
 
 
 class KiwiFlights:
@@ -36,6 +30,33 @@ class KiwiFlights:
                 f"odrzucone oferty: {len(items) - len(right)}"
             )
         return [parse(item, query) for item in right if comes_back(item)], warnings
+
+    async def explore(self, query: FlightQuery, origin: Place, area: str) -> list[CityFlight]:
+        """The cheapest easy flight to each city of a country, an island or a continent."""
+        arguments = build_arguments(query, origin, Place(name=area)) | {
+            "one_for_city": True,
+            "allow_overnight_stopovers": False,
+            "allow_diff_airport_connection": False,
+        }
+        items = []
+        # Far places have no flights with one stop, so ask again without this condition.
+        for limit in [{"max_sector_stopovers": 1}, {}] if query.max_stops is None else [{}]:
+            data = await self._call("search-flight", arguments | limit)
+            if data.get("error"):
+                raise ProviderError(f"Kiwi: {data['error']}")
+            if items := [i for i in data.get("itineraries") or [] if comes_back(i)]:
+                break
+        flights = []
+        for item in items:
+            first, last = item["outbound"]["segments"][0], item["outbound"]["segments"][-1]
+            found = CityFlight(
+                city=last["toCity"],
+                country=last["toCountry"],
+                from_country=first["fromCountry"],
+                flight=parse(item, query),
+            )
+            flights.append(found)
+        return flights
 
 
 def build_arguments(query: FlightQuery, origin: Place, destination: Place) -> dict[str, Any]:
@@ -96,12 +117,7 @@ def comes_back(item: dict[str, Any]) -> bool:
 def _is_place(city: str | None, country: str | None, place: Place) -> bool:
     if place.country is None:
         return True
-    return _country(country) == _country(place.country) or city == place.name
-
-
-def _country(name: str | None) -> str:
-    key = (name or "").casefold()
-    return COUNTRY_ALIASES.get(key, key)
+    return country_key(country) == country_key(place.country) or city == place.name
 
 
 def parse(item: dict[str, Any], query: FlightQuery) -> FlightOffer:

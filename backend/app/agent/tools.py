@@ -17,6 +17,7 @@ from app.agent.finder import (
     pair_up,
     strengths,
 )
+from app.agent.idea_tools import IDEA_TOOLS
 from app.agent.plan_tools import PLAN_TOOLS, searched_part
 from app.agent.state import BriefChanges, TripBrief, brief_of
 from app.models import Proposal
@@ -167,7 +168,7 @@ Nothing about the price or budget.
     return answer(runtime, text, artifact={"proposal_id": str(proposal.id)})
 
 
-TOOLS = [update_trip_brief, search_offers, propose_trip, *PLAN_TOOLS]
+TOOLS = [update_trip_brief, *IDEA_TOOLS, search_offers, propose_trip, *PLAN_TOOLS]
 
 
 def _pair(choice: Choice, offers: dict[str, FlightOffer | StayOffer], brief: TripBrief) -> Pair:
