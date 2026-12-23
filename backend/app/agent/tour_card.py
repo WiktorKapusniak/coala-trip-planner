@@ -8,6 +8,7 @@ from typing import Any, Self
 
 from pydantic import BaseModel
 
+from app.agent.state import TripBrief
 from app.search.schemas import TourOffer
 
 GOOD_RATING = 4.0
@@ -82,6 +83,12 @@ def outings_of(state: dict[str, Any]) -> list[TourCard]:
     """The day tours the user added to the trip."""
     known = state.get("tours") or {}
     return [TourCard.model_validate(known[number]) for number in state.get("outings") or []]
+
+
+def forget_tours(before: TripBrief, after: TripBrief) -> dict[str, Any]:
+    """Tours were found for one place, those days and that group. For others they are useless."""
+    same = before.group_and_dates() == after.group_and_dates()
+    return {} if same else {"tours": {}, "outings": []}
 
 
 def cost_of(cards: Iterable[TourCard]) -> Decimal:

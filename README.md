@@ -10,9 +10,10 @@ model never states a price from memory; it points to an offer saved in the datab
 ```text
 Next.js  ──►  FastAPI  ──►  agent (LangChain)  ──►  search engine  ──►  Kiwi (MCP): flights
    │             │                                   compares, sorts     Trivago (MCP): stays
-Google login     └──►  PostgreSQL: trips, chats, offers                  SerpApi: second flight price
+Google login     └──►  PostgreSQL: trips, chats, offers                  Skiplagged, SerpApi: flights
 (Supabase)                                                               Airbnb: a ready search link
                                                                          openfootball: match dates
+                                                                         Viator, TourRadar: tours
 ```
 
 ## Status
@@ -89,7 +90,7 @@ not start.
 1. `update_trip_brief` writes what you say in the trip note: from, to, dates, people, budget.
 2. `check_destinations` helps people who do not know where to go. The model names four to six places
    that suit them, such as Sicily or the whole of Europe. Code finds the cheapest easy flight to each
-   city there and the cheapest stay rated 8.0 or more. That takes 6–8 seconds and uses no SerpApi
+   city there and the cheapest stay rated 8.0 or more. That takes about 13 seconds and uses no SerpApi
    requests. `show_destinations` shows three or four of them with rough prices. Rejected places are
    kept in the trip note with the reason, and code never offers them again.
 3. `search_offers` runs the search engine once the note has a destination, and gives every offer a
@@ -101,11 +102,20 @@ not start.
    does it for a choice made in words, and the model has to quote them.
 6. `find_matches` reads the league schedule. There is no source for concerts and cups yet, so the
    agent has to say that it does not know.
-7. `save_day_plan` takes a plan written by the model. Code checks that it covers every day from
+7. `search_tours` finds tours and activities for any destination: a guided visit in Rome, a day
+   trip from Barcelona, a safari in Kenya. `show_tours` shows up to four cards. The model writes a
+   short Polish name, a reason and what is not included. Code refuses a card that hides an entrance
+   fee named by the organiser, or that names an amount the organiser did not give. The button "Dodaj
+   do podróży" adds a tour without the model, `add_tour` needs a quote of the user.
+   - A **day tour** joins the cost of the chosen variant and gets its hours in the plan.
+   - A **tour of a few days** replaces some nights. `search_offers` then looks for two stays, before
+     and after it, and compares the earliest start with the latest. One night at the destination
+     always comes before the tour and one after it.
+8. `save_day_plan` takes a plan written by the model. Code checks that it covers every day from
    landing to the flight home, adds the flights and matches with their real hours, and makes the
    map links.
 
-8. "Pobierz PDF" downloads the chosen variant: tickets, stay, costs, links and the plan of the days.
+9. "Pobierz PDF" downloads the chosen variant: tickets, stay, costs, links and the plan of the days.
    No model takes part. The server reads the saved offers, fills the template in `backend/app/pdf/`
    and WeasyPrint turns it into pages. Only the owner of the trip can download it.
 
@@ -147,12 +157,19 @@ Example body for `/api/search/trips`:
 }
 ```
 
-**Second flight source (optional, recommended).** Get a key at [serpapi.com](https://serpapi.com)
-and put `SERPAPI_API_KEY=...` in `.env`. A return search uses two of the 250 free requests a month,
-and the answers are remembered for three hours. When the best flight is with low-cost airlines, the
-two ways are priced as separate tickets, otherwise as one return ticket. It shows Ryanair and Wizz
-Air too, often 7–8% cheaper than Kiwi. The cards also link to the same
-flight on the airline's own site: the airlines forbid checking their prices automatically.
+**More flight sources.** Every search compares Kiwi with two others:
+
+- [Skiplagged](https://skiplagged.github.io/mcp/), without a key. It gives prices of direct flights
+  close to Google Flights, converted from dollars. "Hidden city" tickets, where you leave the plane
+  at the change, are never shown. It is skipped when the trip has bags, because its prices do not
+  include them. `USE_SKIPLAGGED=false` in `.env` switches it off.
+- Google Flights through [SerpApi](https://serpapi.com), optional: put `SERPAPI_API_KEY=...` in
+  `.env`. A return search uses two of the 250 free requests a month, and the answers are remembered
+  for three hours. It is not asked when the best flight is a direct one of a low-cost airline and
+  Skiplagged has already priced those dates. The link opens the chosen flight, not the search.
+
+When Kiwi or Skiplagged does not answer, the search goes on without it. The cards also link to the
+same flight on the airline's own site: the airlines forbid checking their prices automatically.
 
 ## How the search finds low prices
 
@@ -163,10 +180,24 @@ flight on the airline's own site: the airlines forbid checking their prices auto
   instead.
 - **Dates**: `flex_days` moves the whole trip and keeps its length. The exact dates are always
   asked about as well.
+- **Two one-way tickets** are compared with one return ticket. For the very same flights they must
+  be at least 3% cheaper, because they mean two purchases.
 - **Bags** are part of the question, because the cheapest flight with a bag is often another one.
 - **Stays**: one Trivago request returns popular hotels, not the cheapest. The engine keeps asking
   for "anything cheaper" until there is nothing left. `price_floor_confirmed` says if it got there.
+  The same first question goes out also with the "kitchen" filter, which brings whole flats and
+  Airbnb offers. `stay_type` tells a hotel from a flat or a hostel.
+- **Time**: Trivago needs about eight seconds for a city and dates it was not asked about lately,
+  and one or two for each later question. So when the dates are fixed, the stays are asked about
+  together with the flights, and a guess at a low price together with the first question. An exact
+  search takes 9–14 seconds. Connections to Kiwi and Trivago stay open between questions.
 - **Trips** compare sums: the cheapest flight can force a more expensive stay.
+- **Tours**: [Viator](https://www.viator.com) has trips from an hour long, TourRadar only from two
+  days. Neither needs a key, and only their reading tools are used. Prices are "from": Viator has no
+  prices for single dates and TourRadar has. TourRadar does not know PLN, so its euros are changed
+  at the rate of the Polish central bank. Answers are remembered for an hour. When a source fails,
+  only its tours are missing. For a private tour nobody says if the price is for one person or for
+  the group, so the card warns about it and code counts the higher sum.
 - **Not included yet**: the ride from the airport, city tax and meals.
 
 "Cheapest" means the lowest price in the sources checked at the time in `checked_at`.
@@ -194,10 +225,12 @@ uv run python -m scripts.check_routes      # ten real searches with live prices
 | `app/agent/graph.py` | Puts the agent together: model, tools, limits, memory |
 | `app/agent/tools.py` | Trip note, search and cards |
 | `app/agent/idea_tools.py`, `explorer.py` | Destinations with rough prices |
+| `app/agent/tour_tools.py`, `tour_card.py` | Tours: search, cards, adding and removing |
 | `app/agent/plan_tools.py` | Matches, the chosen variant and the plan of the days |
 | `app/agent/finder.py` | Searches for a trip note and builds the three variants |
 | `app/agent/guard.py`, `costs.py` | Limits, asking again after a failure, prices of the models |
 | `app/search/engine.py` | Asks the sources, compares, sorts |
+| `app/search/tours.py` | Asks the sources of tours and keeps the ones that start in the city |
 | `app/search/airlines.py` | Links to Ryanair and Wizz Air |
 | `app/search/providers/` | One file per source, so each can be replaced |
 | `app/search/schemas.py` | What a question and an offer look like |

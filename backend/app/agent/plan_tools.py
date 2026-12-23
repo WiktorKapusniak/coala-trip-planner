@@ -29,6 +29,8 @@ Clock = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
 LANDING_TIME = timedelta(minutes=45)
 AIRPORT_TIME = timedelta(hours=2)
 MAX_RANGE = timedelta(days=62)
+# None of the leagues we know plays between these days, whatever the year.
+BREAK = ((6, 10), (7, 28))
 MATCH_WORD = re.compile(r"\b(mecz|match)", re.IGNORECASE)
 AIRPORT_WORD = re.compile(r"lotnisk|airport|a[eé]rop(or|uer)t|flughafen", re.IGNORECASE)
 MEALS = {"breakfast": "śniadanie", "lunch": "obiad", "dinner": "kolacja"}
@@ -72,6 +74,12 @@ async def find_matches(
     start, end = start or brief.departure_date, end or brief.return_date
     if not start or not end or not timedelta() <= end - start <= MAX_RANGE:
         return answer(runtime, "Give start and end, at most two months apart.")
+    if BREAK[0] <= (start.month, start.day) and (end.month, end.day) <= BREAK[1]:
+        text = (
+            "The leagues have their summer break then, so there is certainly no league match. A "
+            "tour of the stadium is possible instead. Friendly matches are not in this source."
+        )
+        return answer(runtime, text)
     runtime.stream_writer({"status": "Sprawdzam terminarz meczów"})
     try:
         found = await runtime.context.fixtures.search(league, team, start, end)
@@ -107,7 +115,8 @@ async def choose_variant(kind: Kind, words: str, runtime: Runtime) -> Command:
     if not was_said(words, runtime.state["messages"]):
         text = "Not saved. The user did not write that. Ask which variant they choose."
         return answer(runtime, text)
-    return answer(runtime, await save_choice(runtime.context, brief_of(runtime.state), kind))
+    text, brief = await save_choice(runtime.context, brief_of(runtime.state), kind)
+    return answer(runtime, text, brief=brief.model_dump(mode="json"))
 
 
 def was_said(words: str, messages: list[AnyMessage]) -> bool:
@@ -117,8 +126,11 @@ def was_said(words: str, messages: list[AnyMessage]) -> bool:
     return bool(quote) and quote in said
 
 
-async def save_choice(context: AgentContext, brief: TripBrief, kind: Kind) -> str:
-    """Saves the choice and returns what the model should know about it."""
+async def save_choice(context: AgentContext, brief: TripBrief, kind: Kind) -> tuple[str, TripBrief]:
+    """Saves the choice. Returns what the model should know about it and the note with its dates.
+
+    With flexible dates the variant is often on other days than the note said so far.
+    """
     async with context.sessions() as session:
         proposal = await session.scalar(
             select(Proposal)
@@ -127,11 +139,11 @@ async def save_choice(context: AgentContext, brief: TripBrief, kind: Kind) -> st
             .limit(1)
         )
         if proposal is None:
-            return "Nothing to choose from yet. Show variants with propose_trip."
+            return "Nothing to choose from yet. Show variants with propose_trip.", brief
         if kind not in {variant["kind"] for variant in proposal.variants}:
-            return f"The latest cards have no {kind} variant."
-        if is_outdated(proposal, brief):
-            return "The trip note changed after these cards. Search again first."
+            return f"The latest cards have no {kind} variant.", brief
+        if is_outdated(proposal, brief, kind):
+            return "The trip note changed after these cards. Search again first.", brief
         # A new choice replaces the old one. Its plan goes too, because the hours may differ.
         await session.merge(
             Trip(
@@ -153,7 +165,8 @@ async def save_choice(context: AgentContext, brief: TripBrief, kind: Kind) -> st
         )
     if chosen.flight:
         lines.append(f"They land {first:%Y-%m-%d %H:%M} and fly home {last:%Y-%m-%d %H:%M}.")
-    return "\n".join(lines)
+    dates = {"departure_date": chosen.dates[0], "return_date": chosen.dates[1], "flex_days": 0}
+    return "\n".join(lines), brief.model_copy(update=dates)
 
 
 @tool
@@ -165,7 +178,7 @@ async def save_day_plan(days: list[PlanDay], runtime: Runtime) -> Command:
         if trip is None:
             return answer(runtime, "Not saved. The user has to choose a variant first.")
         proposal = await session.get_one(Proposal, trip.proposal_id)
-        if is_outdated(proposal, brief_of(runtime.state)):
+        if is_outdated(proposal, brief_of(runtime.state), trip.kind):
             text = "Not saved. The trip note changed after the choice. Search and ask to choose."
             return answer(runtime, text)
         chosen = await _chosen_offers(session, proposal, trip.kind)
@@ -196,8 +209,15 @@ def searched_part(brief: TripBrief) -> dict[str, Any]:
     return brief.model_dump(exclude={"budget", "budget_per_person", "style", "rejected"})
 
 
-def is_outdated(proposal: Proposal, brief: TripBrief) -> bool:
-    return searched_part(TripBrief.model_validate(proposal.brief)) != searched_part(brief)
+def is_outdated(proposal: Proposal, brief: TripBrief, kind: str) -> bool:
+    """Whether the note asks for something else than the cards show. Dates of the variant are fine:
+    the note takes them over once the user chooses it."""
+    then, now = searched_part(TripBrief.model_validate(proposal.brief)), searched_part(brief)
+    variant = next((v for v in proposal.variants if v["kind"] == kind), {})
+    if [str(brief.departure_date), str(brief.return_date)] == variant.get("dates"):
+        for name in ("departure_date", "return_date", "flex_days"):
+            then.pop(name), now.pop(name)
+    return then != now
 
 
 async def _chosen_offers(session: AsyncSession, proposal: Proposal, kind: str) -> Pair:
@@ -211,7 +231,7 @@ async def chosen_cost(context: AgentContext, brief: TripBrief) -> Decimal | None
         trip = await session.get(Trip, context.conversation_id)
         if trip is None:
             return None
-        if is_outdated(await session.get_one(Proposal, trip.proposal_id), brief):
+        if is_outdated(await session.get_one(Proposal, trip.proposal_id), brief, trip.kind):
             return None
         return await cost_of_trip(session, trip)
 

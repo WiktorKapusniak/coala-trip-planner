@@ -1,9 +1,12 @@
+import asyncio
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-from app.search.places import Place, country_key
+from app.search.airports import is_near
+from app.search.places import Place
 from app.search.providers.base import ProviderError, ToolCaller
 from app.search.schemas import CityFlight, FlightOffer, FlightQuery, Segment, shifted
+from app.search.tickets import pair_ways
 
 NAME = "kiwi"
 CENT = Decimal("0.01")
@@ -31,12 +34,43 @@ class KiwiFlights:
             )
         return [parse(item, query) for item in right if comes_back(item)], warnings
 
+    async def search_separately(
+        self, query: FlightQuery, origin: Place, destination: Place
+    ) -> list[FlightOffer]:
+        """A return trip on the exact dates as two one-way tickets.
+
+        Kiwi answers with only the 15 cheapest return trips, so good pairs are often missing.
+        """
+        if query.return_date is None:
+            return []
+        one_way = {"return_date": None, "flex_days": 0, "nights_tolerance": 0}
+        there = query.model_copy(update=one_way)
+        back = there.model_copy(update={"departure_date": query.return_date})
+        answers = await asyncio.gather(
+            self._call("search-flight", build_arguments(there, origin, destination)),
+            self._call("search-flight", build_arguments(back, destination, origin)),
+        )
+        # Home and back between the same two cities, see comes_back.
+        ways: dict[tuple[str, str], tuple[list[FlightOffer], list[FlightOffer]]] = {}
+        for way, data in enumerate(answers):
+            if data.get("error"):
+                raise ProviderError(f"Kiwi: {data['error']}")
+            start, end = (destination, origin) if way else (origin, destination)
+            for item in data.get("itineraries") or []:
+                if goes_between(item, start, end):
+                    segments = item["outbound"]["segments"]
+                    cities = segments[0]["fromCity"], segments[-1]["toCity"]
+                    key = cities[::-1] if way else cities
+                    ways.setdefault(key, ([], []))[way].append(parse(item, query))
+        return [pair for there_and_back in ways.values() for pair in pair_ways(*there_and_back)]
+
     async def explore(self, query: FlightQuery, origin: Place, area: str) -> list[CityFlight]:
         """The cheapest easy flight to each city of a country, an island or a continent."""
         arguments = build_arguments(query, origin, Place(name=area)) | {
             "one_for_city": True,
             "allow_overnight_stopovers": False,
             "allow_diff_airport_connection": False,
+            "locale": "en",
         }
         items = []
         # Far places have no flights with one stop, so ask again without this condition.
@@ -68,7 +102,8 @@ def build_arguments(query: FlightQuery, origin: Place, destination: Place) -> di
         "adults": query.adults,
         "children": query.children,
         "currency": query.currency,
-        "locale": "en",
+        # The link opens in this language, but the names of cities come in it too.
+        "locale": "pl",
         "sort": "price",
     }
     if query.return_date and query.nights:
@@ -100,10 +135,7 @@ def spread_bags(bags: int, adults: int) -> list[int]:
 
 def goes_between(item: dict[str, Any], origin: Place, destination: Place) -> bool:
     segments = item["outbound"]["segments"]
-    first, last = segments[0], segments[-1]
-    return _is_place(first["fromCity"], first["fromCountry"], origin) and _is_place(
-        last["toCity"], last["toCountry"], destination
-    )
+    return is_near(segments[0]["from"], origin) and is_near(segments[-1]["to"], destination)
 
 
 def comes_back(item: dict[str, Any]) -> bool:
@@ -112,12 +144,6 @@ def comes_back(item: dict[str, Any]) -> bool:
         return True
     there, back = item["outbound"]["segments"], item["inbound"]["segments"]
     return (there[0]["fromCity"], there[-1]["toCity"]) == (back[-1]["toCity"], back[0]["fromCity"])
-
-
-def _is_place(city: str | None, country: str | None, place: Place) -> bool:
-    if place.country is None:
-        return True
-    return country_key(country) == country_key(place.country) or city == place.name
 
 
 def parse(item: dict[str, Any], query: FlightQuery) -> FlightOffer:

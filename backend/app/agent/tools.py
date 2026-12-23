@@ -15,13 +15,17 @@ from app.agent.finder import (
     best_left,
     find_offers,
     is_direct,
+    is_shared,
+    kiwi_price,
     pair_up,
+    returns_elsewhere,
     splits,
     strengths,
 )
-from app.agent.idea_tools import IDEA_TOOLS
+from app.agent.idea_tools import IDEA_TOOLS, latest_idea, with_destination
 from app.agent.plan_tools import PLAN_TOOLS, searched_part
 from app.agent.state import BriefChanges, TripBrief, brief_of
+from app.agent.tour_card import forget_tours
 from app.agent.tour_tools import TOUR_TOOLS
 from app.models import Proposal
 from app.search.engine import SearchEngine
@@ -46,8 +50,11 @@ class Choice(BaseModel):
 async def update_trip_brief(changes: BriefChanges, runtime: Runtime) -> Command:
     """Write what the user said in the trip note. Send only the fields that change."""
     before = brief_of(runtime.state)
+    card = latest_idea(runtime.state, changes.destination) if changes.destination else None
     try:
         after = before.updated(changes)
+        if card:
+            after = with_destination(after, card)
         after.check()
     except ValueError as error:
         details = error.errors() if isinstance(error, ValidationError) else []
@@ -61,11 +68,11 @@ async def update_trip_brief(changes: BriefChanges, runtime: Runtime) -> Command:
     if searched_part(before) != searched_part(after):
         # Old offers answer an old question, so their numbers stop working.
         update["found"] = {}
-    if before.group_and_dates() != after.group_and_dates():
-        # The same goes for tours: they were found for that place, those days and that group.
-        update |= {"tours": {}, "outings": []}
-        if runtime.state.get("outings") or before.tour:
-            places.append("The tours are gone from the trip. Offer to look for them again.")
+    update |= (gone := forget_tours(before, after))
+    if gone and (runtime.state.get("outings") or before.tour):
+        places.append("The tours are gone from the trip. Offer to look for them again.")
+    if card and (before.departure_date is None and changes.departure_date is None):
+        places.append("The dates come from the card of this place. Tell the user which they are.")
     note = after.model_dump_json(exclude_defaults=True)
     missing = after.missing()
     if missing:
@@ -297,7 +304,8 @@ async def _read_places(engine: SearchEngine, before: TripBrief, after: TripBrief
 
 
 def _variant(kind: str, pair: Pair, why: str) -> dict[str, Any]:
-    return {"kind": kind, **pair.ids, "why": why}
+    dates = [day.isoformat() for day in pair.dates]
+    return {"kind": kind, **pair.ids, "why": why, "dates": dates}
 
 
 def _budget_note(kind: str, pair: Pair, brief: TripBrief) -> str | None:
@@ -333,6 +341,7 @@ def describe(found: Found, numbers: dict[str, str], brief: TripBrief) -> str:
         lines += [
             f"{n} | {_stay_line(s)}" for n, s in stays.items() if (s.check_in, s.check_out) == dates
         ]
+    lines += _dates_compared(found)
     lines.append("== Suggested pairs ==")
     for kind, pair in found.suggestions.items():
         ids = [str(o.id) for o in (pair.flight, *pair.stays) if o]
@@ -343,6 +352,22 @@ def describe(found: Found, numbers: dict[str, str], brief: TripBrief) -> str:
     lines += [f"Warning: {w}" for w in found.warnings]
     lines += _nearby_lines(found)
     return "\n".join(lines)
+
+
+def _dates_compared(found: Found) -> list[str]:
+    """Only the best dates get a second opinion on flights and a full list of stays."""
+    prices: dict[Any, list[str]] = {}
+    for flight in found.flights:
+        if price := kiwi_price(flight):
+            prices.setdefault(flight.dates, []).append(f"{price:.0f}")
+    if len(prices) < 2:
+        return []
+    listed = "; ".join(f"{d[0]} to {d[1]}: {min(p, key=int)} PLN" for d, p in prices.items())
+    return [
+        "== To compare the dates ==",
+        f"Cheapest flight on each, from one source: {listed}. Do not compare the other prices "
+        "between dates. Good stays were checked only on the dates of the suggested pairs.",
+    ]
 
 
 def _nearby_lines(found: Found) -> list[str]:
@@ -362,7 +387,10 @@ def _flight_line(offer: FlightOffer) -> str:
     carriers = ", ".join(sorted({s.carrier for s in [*offer.outbound, *offer.inbound]}))
     waits = [_wait(w) for w in [*offer.outbound_waits, *offer.inbound_waits]]
     kind = "direct" if is_direct(offer) else "; ".join(waits)
-    return f"{offer.total_price} PLN | {legs} | {kind} | {_plain(carriers)}"
+    line = f"{offer.total_price} PLN | {legs} | {kind} | {_plain(carriers)}"
+    if returns_elsewhere(offer):
+        line += f" | HOME TO ANOTHER AIRPORT: {offer.inbound[-1].to_airport}"
+    return line
 
 
 def _wait(wait: Wait) -> str:
@@ -388,8 +416,10 @@ def _stay_line(offer: StayOffer) -> str:
         _plain(offer.name),
         f"rating {offer.rating} ({offer.reviews or 0} reviews)" if offer.rating else "no rating",
         f"{offer.stars} stars" if offer.stars else None,
+        "SHARED FLAT OR HOSTEL" if is_shared(offer) else None,
         _plain(offer.location_hint) if offer.location_hint else None,
         _plain(", ".join(offer.amenities[:4])) if offer.amenities else None,
+        _plain(", ".join(offer.conditions)) if offer.conditions else None,
     ]
     return " | ".join(filter(None, parts))
 

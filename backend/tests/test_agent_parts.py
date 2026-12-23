@@ -8,15 +8,17 @@ from decimal import Decimal
 import pytest
 
 from app.agent.costs import STAND_IN, cost_usd
-from app.agent.finder import find_offers, pair_up, suggest
+from app.agent.finder import Found, best_left, find_offers, is_shared, pair_up, suggest
 from app.agent.model import build_model, choose_model
 from app.agent.stand_in import read_trip
 from app.agent.state import BriefChanges, TripBrief
+from app.agent.tools import describe
 from app.config import Settings
 from app.search.providers.base import PlaceError, ProviderError
 from app.search.schemas import (
     FlightOffer,
     FlightResults,
+    PriceSource,
     Segment,
     StayOffer,
     StayResults,
@@ -159,6 +161,23 @@ async def test_own_transport_asks_only_about_stays():
     assert found.suggestions["cheapest"].flight is None
 
 
+async def test_stays_are_asked_about_before_the_flights_are_known():
+    class Slow(FakeEngine):
+        asked_about_stays = asyncio.Event()
+
+        async def flights(self, query, compare=True):
+            await asyncio.wait_for(self.asked_about_stays.wait(), 1)
+            return await super().flights(query, compare)
+
+        async def stays(self, query):
+            self.asked_about_stays.set()
+            return await super().stays(query)
+
+    engine = Slow(FLIGHTS, STAYS)
+    assert (await find_offers(engine, BRIEF, print)).suggestions
+    assert len(engine.stay_queries) == 3  # asked once, although needed twice
+
+
 async def test_failed_stays_are_an_error_not_an_empty_answer():
     engine = FakeEngine(FLIGHTS, ProviderError("Trivago is down"))
     with pytest.raises(ProviderError, match="Trivago is down"):
@@ -238,3 +257,61 @@ def test_landing_after_midnight_still_needs_a_bed_that_night():
 def test_budget_for_each_person_is_multiplied():
     each = BRIEF.model_copy(update={"budget_per_person": True, "children_ages": [5]})
     assert (BRIEF.total_budget(), each.total_budget()) == (5000, 15000)
+
+
+def test_dawn_and_another_airport_lose_to_an_easy_flight():
+    dawn, elsewhere, easy = flight(500, hour=6), flight(550), flight(800, hour=22)
+    elsewhere.inbound[-1].to_airport = "WMI"  # `easy` lands at 23:00, which is still fine
+    pairs = pair_up([dawn, elsewhere, easy], [stay(1000, 8.6, stars=4)], BRIEF)
+    assert best_left("sensible", pairs, []).flight is easy
+    assert best_left("comfortable", pairs, []).flight is easy
+
+
+def test_comfortable_variant_shows_another_hotel():
+    flights = [flight(400), flight(500)]
+    pairs = pair_up(flights, [stay(1000, 5), stay(1500, 8.6, 4), stay(2500, 9.4, 0)], BRIEF)
+    hotels = {kind: pair.stay.name for kind, pair in suggest(pairs).items()}
+    assert hotels == {
+        "cheapest": "Hotel 1000",
+        "sensible": "Hotel 1500",
+        "comfortable": "Hotel 2500",
+    }
+
+
+@pytest.mark.parametrize(
+    ("name", "shared"),
+    [
+        ("Habitación en piso compartido", True),
+        ("Purple Nest Hostel", True),
+        ("Stanza in appartamento condiviso", True),
+        ("Hostal Bisbal", False),  # a small Spanish hotel
+        ("Hotel Dormero", False),
+    ],
+)
+def test_shared_places_are_recognised(name, shared):
+    offer = stay(1000, 9).model_copy(update={"name": name})
+    assert is_shared(offer) is shared
+    assert (
+        not shared
+        or suggest(pair_up([flight(1), flight(2)], [offer, stay(1200, 8.1)], BRIEF))[
+            "sensible"
+        ].stay.name
+        == "Hotel 1200"
+    )
+
+
+def test_hostel_is_recognised_by_its_kind():
+    assert is_shared(stay(1000, 9).model_copy(update={"stay_type": "hostel"}))
+
+
+def test_dates_are_compared_by_prices_from_one_source():
+    later = {"start": date(2027, 5, 9), "end": date(2027, 5, 16)}
+    checked, other = flight(500), flight(620, **later)
+    checked.provider = "google_flights"
+    checked.other_prices = [
+        PriceSource(provider="kiwi", seller="Kiwi.com", total_price=Decimal(600), url="x")
+    ]
+    offers = [checked, other, stay(1000, 8), stay(1000, 8, **later)]
+    numbers = {str(o.id): f"N{i}" for i, o in enumerate(offers)}
+    text = describe(Found(flights=offers[:2], stays=offers[2:]), numbers, BRIEF)
+    assert "2027-05-08 to 2027-05-15: 600 PLN; 2027-05-09 to 2027-05-16: 620 PLN" in text

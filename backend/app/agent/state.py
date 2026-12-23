@@ -165,13 +165,18 @@ class BriefChanges(BaseModel):
     )
     departure_date: date | None = Field(
         None,
-        description="Only when the user gave a day. Leave out if they named just a month or season",
+        description="A day the user gave. For a loose time, such as the third week of July, only "
+        "once the destination is known: the middle of that time, together with flex_days",
     )
     return_date: date | None = Field(
         None, description="From the user, or the departure date plus the length of stay they gave"
     )
     flex_days: int | None = Field(
-        None, ge=0, le=7, description="How many days the whole trip may move either way"
+        None,
+        ge=0,
+        le=7,
+        description="How many days the whole trip may move either way. Never past the time the "
+        "user named: 3 for one week, 7 for two weeks or a month",
     )
     adults: int | None = Field(None, ge=1, le=8)
     children_ages: list[Age] | None = Field(None, max_length=7)

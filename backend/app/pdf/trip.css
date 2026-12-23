@@ -17,7 +17,7 @@
 
 @page {
   size: A4;
-  margin: 20mm 20mm 22mm;
+  margin: 20mm 20mm 18mm;
 
   @top-left {
     content: element(running);
@@ -29,7 +29,7 @@
   }
 }
 @page :first {
-  margin-top: 13mm;
+  margin-top: 12mm;
 
   @top-left {
     content: none;
@@ -70,7 +70,7 @@ h1.long {
   font-size: 32pt;
 }
 h2 {
-  margin: 7.5mm 0 2.5mm;
+  margin: 5.5mm 0 2mm;
   font-size: 21pt;
   font-weight: 600;
   line-height: 1.15;
@@ -99,7 +99,7 @@ h3 {
 
 /* First page */
 .brand {
-  margin-bottom: 6mm;
+  margin-bottom: 4.5mm;
   font-size: 13pt;
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -113,8 +113,8 @@ h3 {
   font-size: 14pt;
 }
 .scene {
-  height: 29mm;
-  margin: 5mm -20mm 0;
+  height: 25mm;
+  margin: 4mm -20mm 0;
   background: url(horizon.svg) 46% 100% / auto 100% no-repeat;
 }
 .cost {

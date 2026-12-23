@@ -11,7 +11,7 @@ from datetime import date, timedelta
 import httpx
 
 from app.config import settings
-from app.main import build_engine
+from app.main import open_engine
 from app.search.engine import SearchEngine
 from app.search.providers.base import ProviderError
 from app.search.schemas import FlightQuery, TripQuery
@@ -69,8 +69,10 @@ async def main() -> None:
     start = date.today() + timedelta(days=136)
     limit = asyncio.Semaphore(3)
 
-    async with httpx.AsyncClient(timeout=settings.provider_timeout_seconds) as client:
-        engine = build_engine(settings, client)
+    async with (
+        httpx.AsyncClient(timeout=settings.provider_timeout_seconds) as client,
+        open_engine(settings, client) as engine,
+    ):
 
         async def guarded(route: tuple[str, str]) -> None:
             async with limit:

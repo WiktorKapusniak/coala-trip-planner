@@ -1,16 +1,19 @@
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
 import httpx
 import pytest
 
 from app.search.engine import SearchEngine, airbnb_url
+from app.search.google_link import google_link
 from app.search.providers.base import ProviderError
 from app.search.providers.kiwi import KiwiFlights
 from app.search.providers.serpapi import SerpApiFlights
+from app.search.providers.skiplagged import SkiplaggedFlights
 from app.search.providers.trivago import TrivagoStays
-from app.search.schemas import FlightQuery, StayQuery, TripQuery
+from app.search.schemas import FlightOffer, FlightQuery, Segment, StayQuery, TripQuery
 from tests.conftest import BARCELONA, FakePlaces, FakeTool, load
+from tests.test_skiplagged import direct
 from tests.test_trivago import NOTHING, hotel
 
 FLIGHT = FlightQuery.model_construct(
@@ -46,9 +49,35 @@ def itinerary(price: int, there: str = "2027-05-08", back: str = "2027-05-15") -
     }
 
 
-def engine(kiwi: FakeTool, trivago: FakeTool | None = None, google=None) -> SearchEngine:
+class OneWays:
+    """Answers about one-way tickets apart from the return trips, which FakeTool gives in order."""
+
+    def __init__(self, returns: FakeTool, there: list[dict] = (), back: list[dict] = ()) -> None:
+        self.returns, self.ways = returns, {"Warsaw": list(there), "Barcelona": list(back)}
+
+    async def __call__(self, tool: str, arguments: dict) -> dict:
+        if "returnDate" in arguments:
+            return await self.returns(tool, arguments)
+        return {"itineraries": self.ways[arguments["flyFrom"]]}
+
+
+def one_way(price: int, number: str, start: str, end: str, day: str) -> dict:
+    return {
+        "price": price,
+        "bookingUrl": f"https://kiwi.com/u/{number}",
+        "outbound": {"segments": [segment(number, start, end, day)]},
+    }
+
+
+def engine(
+    kiwi, trivago: FakeTool | None = None, google=None, skiplagged: FakeTool | None = None
+) -> SearchEngine:
     return SearchEngine(
-        FakePlaces(), KiwiFlights(kiwi), TrivagoStays(trivago or FakeTool()), google
+        FakePlaces(),
+        KiwiFlights(OneWays(kiwi) if isinstance(kiwi, FakeTool) else kiwi),
+        TrivagoStays(trivago or FakeTool()),
+        google,
+        SkiplaggedFlights(skiplagged) if skiplagged else None,
     )
 
 
@@ -130,9 +159,7 @@ async def test_trip_compares_sums_not_flights():
             return {"accommodations": [hotel("h", price)]}
 
     query = TripQuery.model_construct(flight=FLIGHT, children_ages=[], rooms=1, min_rating=None)
-    results = await SearchEngine(FakePlaces(), KiwiFlights(kiwi), TrivagoStays(Trivago())).trips(
-        query
-    )
+    results = await engine(kiwi, Trivago()).trips(query)
     assert [o.total_price for o in results.options] == [2500, 3400]
     assert results.options[0].flight.total_price == 500
     assert results.options[0].stay.check_in == date(2027, 5, 8)
@@ -158,3 +185,110 @@ async def test_flexible_search_also_asks_about_the_exact_dates():
     )
     results = await engine(kiwi).flights(FLIGHT.model_copy(update={"flex_days": 3}))
     assert [o.total_price for o in results.offers] == [800, 900]
+
+
+THERE = {"flights": [direct("FR4083", "WMI", "BCN", "2027-05-08", 631.27)]}
+BACK = {"flights": [direct("FR4084", "BCN", "WMI", "2027-05-15", 585.59)]}
+
+
+async def test_skiplagged_answers_instead_of_google():
+    """The same low-cost flight in both sources, so the monthly limit of SerpApi stays unused."""
+
+    def answer(_: httpx.Request) -> httpx.Response:
+        raise AssertionError("Google should not be asked")
+
+    kiwi = FakeTool({"itineraries": [itinerary(1309)]})
+    results = await engine(kiwi, google=google(answer), skiplagged=FakeTool(THERE, BACK)).flights(
+        FLIGHT
+    )
+    [offer] = results.offers
+    assert (offer.provider, offer.total_price) == ("skiplagged", Decimal("1216.86"))
+    assert [t.route for t in offer.tickets] == ["WMI–BCN", "BCN–WMI"]
+    assert [(p.provider, p.total_price) for p in offer.other_prices] == [("kiwi", Decimal(1309))]
+    assert results.warnings == []
+
+
+async def test_skiplagged_failure_brings_google_back():
+    asked = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(request)
+        return httpx.Response(200, json={"search_metadata": {}})
+
+    results = await engine(
+        FakeTool({"itineraries": [itinerary(1309)]}),
+        google=google(answer),
+        skiplagged=FakeTool(ProviderError("too many questions"), BACK),
+    ).flights(FLIGHT)
+    assert results.offers[0].total_price == 1309
+    assert len(asked) == 2
+    assert results.warnings == []
+
+
+async def test_flights_survive_a_failure_of_kiwi():
+    kiwi = FakeTool(ProviderError("Kiwi is down"))
+    results = await engine(kiwi, skiplagged=FakeTool(THERE, BACK)).flights(FLIGHT)
+    assert [o.provider for o in results.offers] == ["skiplagged"]
+    assert "Kiwi is down" in results.warnings[0]
+
+
+async def test_bags_are_never_priced_without_them():
+    skiplagged = FakeTool()
+    query = FLIGHT.model_copy(update={"cabin_bags": 1})
+    results = await engine(
+        FakeTool({"itineraries": [itinerary(1309)]}), skiplagged=skiplagged
+    ).flights(query)
+    assert skiplagged.calls == []
+    assert "tylko z Kiwi" in results.warnings[0]
+
+
+async def test_two_one_way_tickets_from_kiwi():
+    there = [
+        one_way(680, "FR4083", "WMI", "BCN", "2027-05-08"),
+        one_way(300, "W61379", "WMI", "BCN", "2027-05-08"),
+    ]
+    back = [one_way(625, "FR4084", "BCN", "WMI", "2027-05-15")]
+    kiwi = OneWays(FakeTool({"itineraries": [itinerary(1309)]}), there, back)
+    results = await engine(kiwi).flights(FLIGHT)
+    # 1305 against 1309 for the same flights is not worth two purchases.
+    assert [(o.total_price, len(o.tickets)) for o in results.offers] == [(925, 2), (1309, 0)]
+
+
+async def test_pairs_leave_room_for_other_dates():
+    there = [one_way(100 + i, f"FR{i}", "WMI", "BCN", "2027-05-08") for i in range(8)]
+    back = [one_way(100 + i, f"FR{i + 50}", "BCN", "WMI", "2027-05-15") for i in range(8)]
+    other = itinerary(900, "2027-05-06", "2027-05-13")
+    returns = FakeTool({"itineraries": [other]}, {"itineraries": []})
+    query = FLIGHT.model_copy(update={"flex_days": 3})
+    results = await engine(OneWays(returns, there, back)).flights(query)
+    assert results.offers[-1].total_price == 900
+
+
+def test_google_link_opens_the_chosen_flight():
+    """Compared with a link that was opened in a browser and showed these two flights."""
+    ways = [("FR7012", "KTW", "AGP", 8), ("FR7011", "AGP", "KTW", 15)]
+    outbound, inbound = [
+        Segment(
+            carrier="Ryanair",
+            flight_number=number,
+            from_airport=start,
+            to_airport=end,
+            departure=datetime(2027, 5, day, 10),
+            arrival=datetime(2027, 5, day, 13),
+        )
+        for number, start, end, day in ways
+    ]
+    flight = FlightOffer(
+        provider="google_flights",
+        seller="Google Flights",
+        total_price=2031,
+        currency="PLN",
+        url="",
+        outbound=[outbound],
+        inbound=[inbound],
+    )
+    assert google_link(flight, FLIGHT.model_copy(update={"adults": 2})) == (
+        "https://www.google.com/travel/flights/booking?tfs=CBwQAhpAEgoyMDI3LTA1LTA4IiAKA0tUVxIKMjAy"
+        "Ny0wNS0wOBoDQUdQKgJGUjIENzAxMmoHCAESA0tUV3IHCAESA0FHUBpAEgoyMDI3LTA1LTE1IiAKA0FHUBIKMjAyNy0w"
+        "NS0xNRoDS1RXKgJGUjIENzAxMWoHCAESA0FHUHIHCAESA0tUV0ABQAFIAXABmAEB&hl=pl&gl=pl&curr=PLN"
+    )

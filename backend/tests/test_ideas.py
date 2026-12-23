@@ -163,3 +163,24 @@ async def test_polish_name_resolves_to_the_same_city():
     assert label == "Palma de Mallorca, Hiszpania"
     place = await places.resolve(label)
     assert (place.name, place.country) == ("Palma, Majorca", "Spain")
+
+
+async def test_place_chosen_in_words_takes_its_dates_from_the_card(talk):  # noqa: F811
+    look = {"start": "2027-05-08", "end": "2027-05-15"}
+    model = Script(
+        lines=[
+            call("update_trip_brief", changes={"origins": ["Warszawa"], "adults": 2}),
+            call("check_destinations", areas=[{"name": "Sicily", "country": "Italy"}], **look),
+            call("show_destinations", picks=[{"number": "D1", "why": "Etna"}]),
+            AIMessage("Co wybierasz?"),
+            call("update_trip_brief", changes={"destination": "Katania"}),
+            AIMessage("Szukam"),
+        ]
+    )
+    chat = talk(model, monthly_limit_per_user_usd=100, monthly_limit_usd=100)
+    chat.service._engine = Explorer(FLIGHTS, STAYS)
+    await chat.say("gdzieś, gdzie ciepło, w maju")
+    brief = (await chat.say("niech będzie Katania"))[-1]["view"]["brief"]
+    assert brief["destination"] == "Katania, Włochy"
+    assert (brief["departure_date"], brief["return_date"]) == (look["start"], look["end"])
+    assert "The dates come from the card" in model.seen[-1][-1].text

@@ -21,34 +21,42 @@ from app.search.providers.mcp_tools import McpToolCaller
 from app.search.providers.nbp import Rates
 from app.search.providers.openfootball import Fixtures
 from app.search.providers.serpapi import SerpApiFlights
+from app.search.providers.skiplagged import SkiplaggedFlights
 from app.search.providers.tourradar import TourRadarTours
 from app.search.providers.trivago import TrivagoStays
 from app.search.providers.viator import ViatorTours
 from app.search.tours import TourSearch
 
 
-def build_engine(config: Settings, client: httpx.AsyncClient) -> SearchEngine:
+@asynccontextmanager
+async def open_engine(config: Settings, client: httpx.AsyncClient) -> AsyncIterator[SearchEngine]:
     timeout = config.provider_timeout_seconds
     google = SerpApiFlights(client, config.serpapi_api_key) if config.serpapi_api_key else None
     places = PlaceResolver(client)
-    return SearchEngine(
-        places=places,
-        kiwi=KiwiFlights(McpToolCaller(config.kiwi_mcp_url, timeout)),
-        trivago=TrivagoStays(McpToolCaller(config.trivago_mcp_url, timeout)),
-        google=google,
-        tours=TourSearch(
-            places,
-            ViatorTours(McpToolCaller(config.viator_mcp_url, timeout)),
-            TourRadarTours(McpToolCaller(config.tourradar_mcp_url, timeout), Rates(client)),
-        ),
-    )
+    async with (
+        McpToolCaller(config.kiwi_mcp_url, timeout) as kiwi,
+        McpToolCaller(config.trivago_mcp_url, timeout) as trivago,
+        McpToolCaller(config.skiplagged_mcp_url, timeout) as skiplagged,
+        McpToolCaller(config.viator_mcp_url, timeout) as viator,
+        McpToolCaller(config.tourradar_mcp_url, timeout) as tourradar,
+    ):
+        yield SearchEngine(
+            places=places,
+            kiwi=KiwiFlights(kiwi),
+            trivago=TrivagoStays(trivago),
+            google=google,
+            skiplagged=SkiplaggedFlights(skiplagged) if config.use_skiplagged else None,
+            tours=TourSearch(places, ViatorTours(viator), TourRadarTours(tourradar, Rates(client))),
+        )
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     get_login()  # stops here when nobody decided how people log in
-    async with httpx.AsyncClient(timeout=settings.provider_timeout_seconds) as client:
-        engine = build_engine(settings, client)
+    async with (
+        httpx.AsyncClient(timeout=settings.provider_timeout_seconds) as client,
+        open_engine(settings, client) as engine,
+    ):
         model_name = choose_model(settings)
         async with open_memory(settings.database_url) as memory:
             agent = build_agent(build_model(model_name, settings), model_name, settings, memory)

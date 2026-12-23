@@ -1,5 +1,14 @@
 import { checkedAt, day, duration, money, nights, plural, safeUrl, time } from "@/lib/format";
-import type { ChatView, Kind, Proposal, Segment, StayOffer, Variant, Wait } from "@/lib/types";
+import type {
+  ChatView,
+  FlightOffer,
+  Kind,
+  Proposal,
+  Segment,
+  StayOffer,
+  Variant,
+  Wait,
+} from "@/lib/types";
 import { Button } from "./button";
 import { OfferLink } from "./offer-link";
 import { PdfButton } from "./pdf-button";
@@ -90,6 +99,7 @@ function VariantCard({ trip, variant, chosen, outings, onChoose }: CardProps) {
             {flight.inbound.length > 0 && (
               <Leg segments={flight.inbound} waits={flight.inbound_waits} />
             )}
+            <OtherAirport flight={flight} />
             <AirlineLinks links={variant.airline_links} />
           </>
         )}
@@ -184,6 +194,9 @@ function Stay({ stay }: { stay: StayOffer }) {
       <p className="text-[0.9375rem] text-muted">
         {[rating(stay), stay.location_hint].filter(Boolean).join(", ")}
       </p>
+      {stay.conditions.length > 0 && (
+        <p className="text-[0.9375rem] text-muted">{sentence(stay.conditions)}</p>
+      )}
     </>
   );
 }
@@ -263,6 +276,18 @@ function Leg({ segments, waits }: { segments: Segment[]; waits: Wait[] }) {
   );
 }
 
+/** Somebody who leaves a car at the first airport has to know this before choosing. */
+function OtherAirport({ flight }: { flight: FlightOffer }) {
+  const start = flight.outbound[0].from_airport;
+  const end = flight.inbound.at(-1)?.to_airport;
+  if (!end || end === start) return null;
+  return (
+    <p className="text-[0.9375rem] font-medium">
+      Wylot z {start}, a powrót na {end}
+    </p>
+  );
+}
+
 const isTiring = (wait: Wait) => wait.overnight || wait.airport !== wait.next_airport;
 
 function describeWait(wait: Wait): string {
@@ -276,6 +301,11 @@ function describeWait(wait: Wait): string {
 function rating(stay: StayOffer): string {
   const parts = [];
   if (stay.stars) parts.push(plural(stay.stars, "gwiazdka", "gwiazdki", "gwiazdek"));
-  if (stay.rating) parts.push(`ocena ${stay.rating.toLocaleString("pl-PL")}`);
+  parts.push(stay.rating ? `ocena ${stay.rating.toLocaleString("pl-PL")}` : "bez ocen gości");
   return parts.join(", ");
+}
+
+/** "Bez śniadania" and "Oferta bezzwrotna" become "Bez śniadania, oferta bezzwrotna". */
+function sentence(parts: string[]): string {
+  return parts.map((p, i) => (i ? p[0].toLowerCase() + p.slice(1) : p)).join(", ");
 }

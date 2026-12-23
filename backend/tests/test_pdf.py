@@ -49,7 +49,7 @@ def segment(number: str, start: str, end: str, departure: str, arrival: str) -> 
     )
 
 
-def trip(**stay) -> Variant:
+def trip(back_to: str = "WMI", **stay) -> Variant:
     """Made-up offers: two separate tickets, one with a night at the airport."""
     flight = FlightOffer(
         provider="kiwi",
@@ -61,7 +61,7 @@ def trip(**stay) -> Variant:
         outbound=[segment("FR1234", "WMI", "CTA", "2027-05-08T06:10", "2027-05-08T09:05")],
         inbound=[
             segment("XX210", "CTA", "BGY", "2027-05-15T21:40", "2027-05-15T23:35"),
-            segment("XX877", "BGY", "WMI", "2027-05-16T06:20", "2027-05-16T08:25"),
+            segment("XX877", "BGY", back_to, "2027-05-16T06:20", "2027-05-16T08:25"),
         ],
         tickets=[
             Ticket(route="WMI–CTA", total_price=Decimal(912), url="https://example.com/tam"),
@@ -83,6 +83,7 @@ def trip(**stay) -> Variant:
         "check_out": FIRST + timedelta(days=7),
         "stars": 3,
         "rating": 8.7,
+        "conditions": ["Bez śniadania", "Oferta bezzwrotna"],
         "location_hint": "0,6 km do: Centrum miasta",
     }
     return Variant(
@@ -141,6 +142,7 @@ def test_everything_from_the_offers_is_there():
         "W cenie: 2 torby kabinowe",
         "Pensjonat Żółta Łódź",
         "8–15 maja 2027, 7 nocy",
+        "Bez śniadania, oferta bezzwrotna",
         "bakłażan, pomidory i słona ricotta",
     ):
         assert part in text
@@ -238,10 +240,21 @@ def test_only_own_files_are_loaded():
 def test_going_by_car_without_a_plan():
     own = trip()
     own = own.model_copy(update={"flight": None, "total_price": own.stay.total_price})
-    _, text = read(render_trip(BRIEF, own, None))
+    reader, text = read(render_trip(BRIEF, own, None))
+    assert len(reader.pages) == 1
     assert "8–15 maja 2027" in text
     assert "Loty" not in text
-    assert "Tego planu jeszcze nie ma" in text
+    assert "Planu dni jeszcze nie ma" in text
+
+
+def test_everything_to_book_fits_on_the_first_page():
+    for back_to in ("WMI", "WAW"):
+        for days in (plan(), None):
+            reader, _ = read(render_trip(BRIEF, trip(back_to), days))
+            first = reader.pages[0].extract_text()
+            assert "oferta bezzwrotna" in first
+            assert ("Wylot z WMI, a powrót na WAW" in first) is (back_to == "WAW")
+            assert len(reader.pages) == (3 if days else 1)
 
 
 @pytest.mark.parametrize(
