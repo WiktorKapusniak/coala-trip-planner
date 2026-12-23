@@ -385,6 +385,39 @@ async def test_button_saves_the_choice_and_a_new_city_hides_it(talk):
     assert (await chat.say("jednak Rzym"))[-1]["view"]["chosen"] is None
 
 
+async def test_choice_on_flexible_dates_survives_new_questions(talk):
+    """The cards may show other days than the note, and the choice moves the note to them."""
+    note = NOTE | {"departure_date": "2027-05-10", "return_date": "2027-05-17", "flex_days": 7}
+    dates = {"departure_date": "2027-05-08", "return_date": "2027-05-15"}
+    model = Script(
+        lines=[
+            call("update_trip_brief", changes=note),
+            *CARDS[1:],
+            AIMessage("Zapisane"),
+            call("update_trip_brief", changes=dates | {"style": "mecz"}),
+            AIMessage("ok"),
+            call("update_trip_brief", changes={"departure_date": "2027-05-09"}),
+            AIMessage("Szukam"),
+        ]
+    )
+    chat = talk(model, monthly_limit_per_user_usd=100, monthly_limit_usd=100)
+    await chat.say("hej")
+    view = (await chat.say("Wybieram ten", choice="sensible"))[-1]["view"]
+    assert {k: view["brief"][k] for k in dates} == dates
+    assert view["brief"]["flex_days"] == 0
+    assert (await chat.say("a jest mecz?"))[-1]["view"]["chosen"]["kind"] == "sensible"
+    assert (await chat.say("jednak dzień później"))[-1]["view"]["chosen"] is None
+
+
+async def test_summer_break_has_no_matches(talk):
+    july = {"start": "2027-07-02", "end": "2027-07-09"}
+    model = Script(
+        lines=[call("find_matches", league="de.1", team="Bayern", **july), AIMessage("ok")]
+    )
+    await talk(model).say("jest mecz?")
+    assert "summer break" in model.seen[-1][-1].text
+
+
 async def test_model_cannot_choose_for_the_user(talk):
     choose = call("choose_variant", kind="sensible", words="biorę rozsądny")
     model = Script(lines=[*CARDS, choose, AIMessage("ok")])

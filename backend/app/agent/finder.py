@@ -1,9 +1,10 @@
 """Finds offers for a trip note and prepares three variants. Plain code, no language model."""
 
 import asyncio
+import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, time
 from decimal import Decimal
 from typing import Self
 
@@ -15,10 +16,20 @@ from app.search.schemas import FlightOffer, FlightResults, Segment, StayOffer, S
 DATE_OPTIONS = 3
 GOOD_RATING = 8.0
 GREAT_RATING = 8.5
+# As good as four stars. Flats have no stars at all, however good they are.
+TOP_RATING = 9.0
 MIN_REVIEWS = 50
 # Other dates are worth mentioning when they are at least this much cheaper.
 NEARBY_DAYS = 2
 NEARBY_PRICE = Decimal("0.9")
+
+# Leaving earlier means a night without sleep, and after midnight there is no way home.
+EARLIEST = time(7)
+LATEST = time(23, 30)
+SHARED = re.compile(
+    r"compartid|condivis|partagé|shared|współdziel|hostel|\blitera\b|\bbunk|\bdorms?\b|\bdormitor|capsule",
+    re.IGNORECASE,
+)
 
 Dates = tuple[date, date]
 # Dates, the lowest rating and the lowest number of stars.
@@ -194,11 +205,18 @@ def _hardship(wait: Wait) -> str:
 
 def _better_nearby(offers: list[FlightOffer], others: list[FlightOffer]) -> list[FlightOffer]:
     known = {o.dates for o in offers}
-    best = min((o.total_price for o in offers if not o.tiring), default=None)
+    # `others` come only from Kiwi, so they are compared with what Kiwi wants for the first ones.
+    best = min((p for o in offers if not o.tiring and (p := kiwi_price(o))), default=None)
     options = cheapest_per_dates([o for o in others if not o.tiring and o.dates not in known])
     return [o for o in options if best is None or o.total_price <= best * NEARBY_PRICE][
         :DATE_OPTIONS
     ]
+
+
+def kiwi_price(flight: FlightOffer) -> Decimal | None:
+    """Only one pair of dates is checked in Google as well, so just this price is comparable."""
+    prices = {p.provider: p.total_price for p in [flight, *flight.other_prices]}
+    return prices.get("kiwi")
 
 
 async def _stays(
@@ -257,10 +275,18 @@ def suggest(pairs: list[Pair]) -> dict[str, Pair]:
 
 
 def best_left(kind: str, pairs: Iterable[Pair], taken: Iterable[Pair]) -> Pair | None:
-    """The cheapest of the pairs that meet the most wishes of this variant."""
+    """The cheapest of the pairs that meet the most wishes of this variant.
+
+    A hotel that is already on another card comes last: three cards should be three choices.
+    """
     taken = list(taken)
+    hotels = {p.stay.name for p in taken}
     left = [p for p in pairs if p not in taken and not (p.flight and p.flight.tiring)]
-    return min(left, key=lambda p: (-len(strengths(kind, p)), p.total), default=None)
+    return min(
+        left,
+        key=lambda p: (-len(strengths(kind, p)), p.stay.name in hotels, p.total),
+        default=None,
+    )
 
 
 def strengths(kind: str, pair: Pair) -> list[str]:
@@ -272,16 +298,37 @@ def is_direct(flight: FlightOffer) -> bool:
     return len(flight.outbound) == 1 and len(flight.inbound) <= 1
 
 
+def is_shared(stay: StayOffer) -> bool:
+    """A room in somebody's flat or a hostel. The name says it, or the kind of the stay that
+    Trivago puts in its link: many hostels do not call themselves one."""
+    return bool(SHARED.search(stay.name)) or "/hostel-schronisko-" in stay.url
+
+
+def returns_elsewhere(flight: FlightOffer) -> bool:
+    """Home to another airport than they left from: a car left there would be a problem."""
+    return bool(flight.inbound) and (
+        flight.outbound[0].from_airport != flight.inbound[-1].to_airport
+    )
+
+
+def _is_rated(stay: StayOffer, rating: float) -> bool:
+    return (stay.rating or 0) >= rating and (stay.reviews or 0) >= MIN_REVIEWS
+
+
 def _has_good_stay(pair: Pair) -> bool:
-    return (pair.stay.rating or 0) >= GOOD_RATING and (pair.stay.reviews or 0) >= MIN_REVIEWS
+    return _is_rated(pair.stay, GOOD_RATING) and not is_shared(pair.stay)
 
 
 def _has_great_stay(pair: Pair) -> bool:
-    return (pair.stay.rating or 0) >= GREAT_RATING and (pair.stay.reviews or 0) >= MIN_REVIEWS
+    return _is_rated(pair.stay, GREAT_RATING) and not is_shared(pair.stay)
 
 
-def _has_stars(pair: Pair) -> bool:
-    return (pair.stay.stars or 0) >= 4
+def _has_high_standard(pair: Pair) -> bool:
+    return (pair.stay.stars or 0) >= 4 or _is_rated(pair.stay, TOP_RATING)
+
+
+def _has_same_airport(pair: Pair) -> bool:
+    return pair.flight is None or not returns_elsewhere(pair.flight)
 
 
 def _has_direct_flight(pair: Pair) -> bool:
@@ -289,12 +336,14 @@ def _has_direct_flight(pair: Pair) -> bool:
 
 
 def _has_easy_flight(pair: Pair) -> bool:
-    """At most one stop with a safe wait, no leaving before 6 and no landing after 23."""
+    """At most one stop with a safe wait, no leaving at dawn and no landing at night."""
     if pair.flight is None:
         return True
     legs = [leg for leg in (pair.flight.outbound, pair.flight.inbound) if leg]
     return all(
-        len(leg) <= 2 and leg[0].departure.hour >= 6 and 6 <= leg[-1].arrival.hour < 23
+        len(leg) <= 2
+        and leg[0].departure.time() >= EARLIEST
+        and time(6) <= leg[-1].arrival.time() <= LATEST
         for leg in legs
     ) and all(_is_safe_wait(leg) for leg in legs if len(leg) == 2)
 
@@ -325,7 +374,7 @@ def _short_stays(
     picked = [p.stay for p in suggestions.values()]
     picked += same_dates[:3]
     picked += [p.stay for p in pairs if _has_good_stay(p)][:4]
-    picked += [p.stay for p in pairs if _has_great_stay(p) and _has_stars(p)][:3]
+    picked += [p.stay for p in pairs if _has_great_stay(p) and _has_high_standard(p)][:3]
     others: dict[Dates, StayOffer] = {}
     for stay in stays:
         others.setdefault((stay.check_in, stay.check_out), stay)
@@ -340,11 +389,13 @@ WISHES: dict[str, dict[str, Callable[[Pair], bool]]] = {
     "sensible": {
         "stay rated 8.0 or more": _has_good_stay,
         "easy flight hours": _has_easy_flight,
+        "home to the same airport": _has_same_airport,
     },
     "comfortable": {
         "stay rated 8.5 or more": _has_great_stay,
         "direct flight": _has_direct_flight,
         "easy flight hours": _has_easy_flight,
-        "4 stars or more": _has_stars,
+        "home to the same airport": _has_same_airport,
+        "4 stars or a rating of 9": _has_high_standard,
     },
 }
