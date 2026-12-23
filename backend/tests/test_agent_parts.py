@@ -293,10 +293,8 @@ def test_shared_places_are_recognised(name, shared):
     )
 
 
-def test_hostel_is_recognised_by_the_link():
-    offer = stay(1000, 9)
-    offer.url = "https://www.trivago.pl/pl/lm/hostel-schronisko-generator-berlin?cip=1"
-    assert is_shared(offer)
+def test_hostel_is_recognised_by_its_kind():
+    assert is_shared(stay(1000, 9).model_copy(update={"stay_type": "hostel"}))
 
 
 def test_dates_are_compared_by_prices_from_one_source():

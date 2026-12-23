@@ -9,7 +9,7 @@ from decimal import Decimal
 from typing import Self
 
 from app.agent.state import TripBrief
-from app.search.engine import SearchEngine, cheapest_per_dates
+from app.search.engine import SearchEngine, cheapest_per_dates, is_direct
 from app.search.providers.base import ProviderError
 from app.search.schemas import FlightOffer, FlightResults, Segment, StayOffer, StayResults, Wait
 
@@ -294,14 +294,10 @@ def strengths(kind: str, pair: Pair) -> list[str]:
     return [name for name, test in WISHES[kind].items() if test(pair)]
 
 
-def is_direct(flight: FlightOffer) -> bool:
-    return len(flight.outbound) == 1 and len(flight.inbound) <= 1
-
-
 def is_shared(stay: StayOffer) -> bool:
-    """A room in somebody's flat or a hostel. The name says it, or the kind of the stay that
-    Trivago puts in its link: many hostels do not call themselves one."""
-    return bool(SHARED.search(stay.name)) or "/hostel-schronisko-" in stay.url
+    """A room in somebody's flat or a hostel. The name says it, or the kind of the stay: many
+    hostels do not call themselves one."""
+    return stay.stay_type == "hostel" or bool(SHARED.search(stay.name))
 
 
 def returns_elsewhere(flight: FlightOffer) -> bool:

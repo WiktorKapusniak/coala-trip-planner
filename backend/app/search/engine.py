@@ -1,10 +1,15 @@
 import asyncio
+import logging
+from decimal import Decimal
 from urllib.parse import quote, urlencode
 
+from app.search.airports import airports_of
 from app.search.places import Place, PlaceResolver, country_key
 from app.search.providers.base import ProviderError
 from app.search.providers.kiwi import KiwiFlights
 from app.search.providers.serpapi import SerpApiFlights, only_low_cost
+from app.search.providers.skiplagged import NAME as SKIPLAGGED
+from app.search.providers.skiplagged import SkiplaggedFlights
 from app.search.providers.trivago import TrivagoStays
 from app.search.schemas import (
     CityFlight,
@@ -21,9 +26,15 @@ from app.search.schemas import (
 )
 
 MAX_FLIGHTS = 20
-MAX_STAYS = 30
+# The cheapest first, so a short list would lose the good ones behind the cheap flats.
+MAX_STAYS = 60
+MAX_DATES = 5
 TRIP_DATE_OPTIONS = 3
 STAYS_PER_DATE = 3
+# Two purchases instead of one have to be worth it.
+SEPARATE_PRICE = Decimal("0.97")
+
+log = logging.getLogger(__name__)
 
 
 class SearchEngine:
@@ -38,11 +49,13 @@ class SearchEngine:
         kiwi: KiwiFlights,
         trivago: TrivagoStays,
         google: SerpApiFlights | None = None,
+        skiplagged: SkiplaggedFlights | None = None,
     ) -> None:
         self._places = places
         self._kiwi = kiwi
         self._trivago = trivago
         self._google = google
+        self._skiplagged = skiplagged
 
     async def check_place(self, text: str) -> str:
         """How the sources will read this name. Raises PlaceError when it is not one city."""
@@ -83,9 +96,13 @@ class SearchEngine:
         return sorted(cities.values(), key=lambda c: c.flight.total_price)
 
     async def flights(self, query: FlightQuery, compare: bool = True) -> FlightResults:
-        """With compare=False only Kiwi is asked, which saves the monthly limit of SerpApi."""
+        """With compare=False only Kiwi is asked, once, which is quicker and saves the limits."""
         offers, warnings = await self._compare_flights(query, compare)
-        return FlightResults(offers=offers[:MAX_FLIGHTS], warnings=warnings)
+        shown = offers[:MAX_FLIGHTS]
+        # Pairs of one-way tickets are many and all on the same dates. Without this they could
+        # push every other date out of the list.
+        shown += [o for o in cheapest_per_dates(offers)[:MAX_DATES] if o not in shown]
+        return FlightResults(offers=shown, warnings=warnings)
 
     async def _compare_flights(
         self, query: FlightQuery, compare: bool = True
@@ -94,6 +111,41 @@ class SearchEngine:
             self._places.resolve(query.destination),
             *(self._places.resolve(o) for o in query.origins),
         )
+        if not compare:
+            offers, warnings = await self._ask_kiwi(query, origins, destination)
+            return merge_flights(offers), warnings
+        kiwi, pairs, direct = await asyncio.gather(
+            self._ask_kiwi(query, origins, destination),
+            self._kiwi_pairs(query, origins, destination),
+            self._ask_skiplagged(query, origins, destination),
+            return_exceptions=True,
+        )
+        for answer in (kiwi, pairs, direct):
+            if isinstance(answer, BaseException) and not isinstance(answer, ProviderError):
+                raise answer
+        # These two only add to Kiwi, so their failure is worth a line in the log, not a warning.
+        extra: list[FlightOffer] = []
+        for answer in (pairs, direct):
+            if isinstance(answer, ProviderError):
+                log.warning("A flight source failed: %s", answer)
+            else:
+                extra += answer
+        if isinstance(kiwi, ProviderError):
+            if not extra:
+                raise kiwi
+            offers, warnings = [], [f"{kiwi}. Pokazuję loty z innych źródeł"]
+        else:
+            offers, warnings = kiwi
+        offers = merge_flights([*offers, *worth_two_tickets(extra, offers)])
+        if offers:
+            more, problem = await self._second_opinion(query, offers)
+            offers = merge_flights([*offers, *more])
+            warnings += problem
+        return offers, warnings
+
+    async def _ask_kiwi(
+        self, query: FlightQuery, origins: list[Place], destination: Place
+    ) -> tuple[list[FlightOffer], list[str]]:
         # Flexible dates return only the 15 cheapest flights, so the dates the user gave are
         # asked about separately and can never lose to a missing answer.
         variants = [query]
@@ -120,21 +172,41 @@ class SearchEngine:
                 offers += answer[0]
                 warnings += [w for w in answer[1] if w not in warnings]
         if failures == len(answers):
-            raise ProviderError("; ".join(warnings))
-        if offers and compare:
-            more, problem = await self._second_opinion(query, offers)
-            offers += more
-            warnings += problem
-        return merge_flights(offers), warnings
+            raise ProviderError("; ".join(dict.fromkeys(warnings)))
+        return offers, warnings
+
+    async def _kiwi_pairs(
+        self, query: FlightQuery, origins: list[Place], destination: Place
+    ) -> list[FlightOffer]:
+        found = await asyncio.gather(
+            *(self._kiwi.search_separately(query, origin, destination) for origin in origins)
+        )
+        return [offer for offers in found for offer in offers]
+
+    async def _ask_skiplagged(
+        self, query: FlightQuery, origins: list[Place], destination: Place
+    ) -> list[FlightOffer]:
+        # Its prices never include bags, so they would look cheaper than they are.
+        if self._skiplagged is None or query.cabin_bags or query.checked_bags:
+            return []
+        start = list(dict.fromkeys(code for origin in origins for code in airports_of(origin)))
+        end = airports_of(destination)
+        return await self._skiplagged.search(query, start, end) if start and end else []
 
     async def _second_opinion(
         self, query: FlightQuery, offers: list[FlightOffer]
     ) -> tuple[list[FlightOffer], list[str]]:
+        """Google Flights through SerpApi, unless Skiplagged has already answered the same."""
+        compared = [o for o in offers if o.provider == SKIPLAGGED]
+        best = min(offers, key=lambda o: (o.tiring, o.total_price))
+        same_dates = any(o.dates == best.dates for o in compared)
+        if same_dates and is_direct(best) and only_low_cost(best):
+            return [], []
         if self._google is None:
-            return [], ["Ceny lotów pochodzą tylko z Kiwi, bez porównania z Google Flights"]
+            only_kiwi = "Ceny lotów pochodzą tylko z Kiwi, bez porównania z Google Flights"
+            return [], [] if compared else [only_kiwi]
         if query.checked_bags:
             return [], ["Ceny lotów pochodzą tylko z Kiwi: Google Flights nie liczy dużych bagaży"]
-        best = min(offers, key=lambda o: (o.tiring, o.total_price))
         try:
             found = await self._google.search(
                 query,
@@ -221,6 +293,22 @@ def merge_flights(offers: list[FlightOffer]) -> list[FlightOffer]:
                     )
                 )
     return list(best.values())
+
+
+def worth_two_tickets(pairs: list[FlightOffer], returns: list[FlightOffer]) -> list[FlightOffer]:
+    """Drops pairs that save next to nothing on the very same flights in one ticket."""
+    prices = {o.flight_key: o.total_price for o in returns}
+    return [
+        pair
+        for pair in pairs
+        if not pair.tickets
+        or pair.flight_key not in prices
+        or pair.total_price < prices[pair.flight_key] * SEPARATE_PRICE
+    ]
+
+
+def is_direct(flight: FlightOffer) -> bool:
+    return len(flight.outbound) == 1 and len(flight.inbound) <= 1
 
 
 def cheapest_per_dates(offers: list[FlightOffer]) -> list[FlightOffer]:
