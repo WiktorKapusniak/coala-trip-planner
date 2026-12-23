@@ -1,0 +1,30 @@
+# Local development only: ports are open on this computer, not on the network.
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: coala
+      POSTGRES_PASSWORD: coala
+      POSTGRES_DB: coala
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U coala"]
+      interval: 3s
+      retries: 20
+
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://coala:coala@db:5432/coala
+      SERPAPI_API_KEY: ${SERPAPI_API_KEY:-}
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:

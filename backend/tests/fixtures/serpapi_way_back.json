@@ -1,0 +1,16 @@
+{
+  "search_metadata": {"google_flights_url": "https://www.google.com/travel/flights?back"},
+  "other_flights": [
+    {
+      "flights": [
+        {
+          "departure_airport": {"name": "Barcelona", "id": "BCN", "time": "2027-05-15 05:50"},
+          "arrival_airport": {"name": "Warsaw Modlin", "id": "WMI", "time": "2027-05-15 08:55"},
+          "airline": "Ryanair",
+          "flight_number": "FR 4084"
+        }
+      ],
+      "price": 640
+    }
+  ]
+}

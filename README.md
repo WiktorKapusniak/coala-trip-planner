@@ -1,401 +1,105 @@
-# Coala — AI Travel Planning System
+# Coala — AI travel planner
 
-Coala is an AI-powered travel planning system for creating personalized trips through a conversational interface.
+Coala plans trips in a chat: you say where you live, when you can go and what you can spend, and it
+proposes flights, a place to stay and a plan for each day, with links to book. It is a private app
+for invited people.
 
-It is designed as an AI orchestration platform, not just a chatbot.
-
-AI is responsible for:
-
-- understanding user intent,
-- reasoning about travel decisions,
-- selecting tools,
-- combining external API data,
-- generating personalized itineraries.
-
-External APIs remain the source of truth for:
-
-- flights,
-- hotels,
-- prices,
-- availability,
-- travel-related data.
-
-## Core Philosophy
-
-LLMs should not invent flight prices, hotel availability, schedules, or travel offers.
-
-The model should act as a reasoning and orchestration layer, while external APIs provide verified travel data.
-
-This approach makes the system:
-
-- more reliable,
-- more scalable,
-- production-ready,
-- easier to maintain.
-
-## High-Level Architecture
+**The core rule:** the language model talks and plans, ordinary code finds and compares prices. The
+model never states a price from memory; it points to an offer saved in the database.
 
 ```text
-User
-	↓
-Frontend Chat UI (Next.js)
-	↓
-Backend API (FastAPI)
-	↓
-AI Orchestrator
-	↓
-External Tools / APIs
-		├── Flights API
-		├── Hotels API
-		├── Places API
-		├── Weather API
-		└── Maps API
+Next.js  ──►  FastAPI  ──►  agent (LangChain)  ──►  search engine  ──►  Kiwi (MCP): flights
+   │             │                                   compares, sorts     Trivago (MCP): stays
+Google login     └──►  PostgreSQL: trips, chats, offers                  SerpApi: second flight price
+(Supabase)                                                               Airbnb: a ready search link
 ```
-
-## Repository Structure
-
-```text
-/coala-trip-planner
-	/frontend
-	/backend
-```
-
-The monorepo approach is intentional. It keeps local development simple, makes deployment easier, and gives the project a clean structure from the start.
-
-## Tech Stack
-
-### Frontend
-
-- Next.js
-- TypeScript
-- Tailwind CSS
-- shadcn/ui
-- Zustand
-- TanStack Query
-
-### Backend
-
-- FastAPI
-- Python
-- SQLAlchemy
-- Pydantic
-
-### Database
-
-- PostgreSQL
-- JSONB for flexible AI and travel state
-
-### AI Layer
-
-- OpenAI API
-- function calling / tool calling
-- custom orchestration layer
-
-### External APIs
-
-- Amadeus API
-
-### PDF Generation
-
-- WeasyPrint
-
-### Infrastructure
-
-- Docker
-- Docker Compose
-
-### Deployment
-
-- Frontend: Vercel
-- Backend: Railway or Render
-- Database: PostgreSQL on Railway or Supabase
-
-## What Coala Does
-
-### MVP Features
-
-- Conversational travel planning
-- Real flight search using Amadeus API
-- Real hotel search using external APIs
-- AI-generated day-by-day itineraries
-- PDF export of travel plans
-
-### Planned Output Example
-
-Day 1:
-
-- Arrival in Tokyo
-- Hotel check-in
-- Evening walk in Shibuya
-
-Day 2:
-
-- Senso-ji Temple
-- Akihabara
-- Ramen restaurant
-
-### Future Features
-
-- Smart budget optimization
-- Geographic optimization of attractions
-- Collaborative trips
-- AI travel memory
-- Voice assistant
-
-## Frontend Architecture
-
-### Responsibilities
-
-- chat UI,
-- itinerary display,
-- flights and hotels display,
-- trip management,
-- authentication UI,
-- PDF export interactions.
-
-### Planned Frontend Structure
-
-```text
-/frontend
-	/app
-	/components
-	/features
-	/hooks
-	/services
-	/store
-	/types
-```
-
-### UX Direction
-
-The frontend should feel like a modern AI workspace:
-
-- streaming responses,
-- markdown rendering,
-- conversational trip planning,
-- polished chat interactions,
-- responsive design,
-- clean presentation of structured travel data.
-
-## Backend Architecture
-
-### Responsibilities
-
-- OpenAI communication,
-- AI orchestration,
-- tool execution,
-- database operations,
-- external API integration,
-- PDF generation,
-- authentication.
-
-### Planned Backend Structure
-
-```text
-/backend
-	/app
-		/api
-		/services
-		/agents
-		/tools
-		/models
-		/schemas
-		/db
-```
-
-## AI System Design
-
-Coala should not rely on a simple `openai.chat(...)` call and expect the model to handle everything automatically.
-
-Instead, it should use structured orchestration and tool calling.
-
-### AI Orchestrator Concept
-
-```python
-class TravelAgent:
-		async def process_message(self):
-				# analyze user intent
-				# update structured travel state
-				# choose tools
-				# fetch external data
-				# generate response
-```
-
-### Structured Travel State
-
-Instead of depending only on raw conversation history, Coala maintains structured travel state.
-
-Example:
-
-```json
-{
-  "destination": "Japan",
-  "duration_days": 10,
-  "budget": 5000,
-  "departure_airport": "Warsaw",
-  "travel_style": "anime",
-  "preferences": ["food", "nature", "shopping"]
-}
-```
-
-This improves:
-
-- AI stability,
-- reasoning quality,
-- debugging,
-- token efficiency,
-- scalability.
-
-### Tool Calling System
-
-The model should have access to tools such as:
-
-- `search_flights()`
-- `search_hotels()`
-- `search_places()`
-- `generate_itinerary()`
-- `generate_pdf()`
-
-The model decides:
-
-- which tools to use,
-- when to use them,
-- how to combine their outputs.
-
-## Database Design
-
-### Planned Tables
-
-#### users
-
-- `id`
-- `email`
-- `password_hash`
-- `created_at`
-
-#### trips
-
-- `id`
-- `user_id`
-- `travel_state` JSONB
-- `created_at`
-
-#### messages
-
-- `id`
-- `trip_id`
-- `role`
-- `content`
-- `timestamp`
-
-#### itineraries
-
-- `id`
-- `trip_id`
-- `day_number`
-- `activities`
-
-### Why PostgreSQL
-
-Coala contains strong relationships, user ownership, trip history, and structured entities. PostgreSQL fits this better than a document-only database.
-
-JSONB provides flexibility for AI and travel state while keeping the relational benefits of PostgreSQL.
-
-## Infrastructure
-
-### Local Development
-
-The project is intended to run with Docker and Docker Compose.
-
-```bash
-docker compose up
-```
-
-Expected containers:
-
-- frontend,
-- backend,
-- PostgreSQL.
-
-### Deployment Strategy
-
-- Frontend on Vercel
-- Backend on Railway or Render
-- PostgreSQL on Railway or Supabase
-
-### Why Not Kubernetes Yet
-
-Kubernetes is unnecessary at the MVP stage.
-
-Docker and Docker Compose are enough for:
-
-- development,
-- portfolio-level work,
-- MVP deployment,
-- early production.
-
-Kubernetes can be considered later if the system grows significantly.
-
-## Development Roadmap
-
-### Phase 1
-
-- frontend foundation,
-- backend foundation,
-- database setup.
-
-### Phase 2
-
-- OpenAI integration,
-- chat system,
-- streaming responses.
-
-### Phase 3
-
-- structured travel state,
-- tool calling system.
-
-### Phase 4
-
-- Amadeus API integration,
-- flight and hotel search.
-
-### Phase 5
-
-- itinerary generation,
-- recommendation system.
-
-### Phase 6
-
-- PDF export.
-
-### Phase 7
-
-- authentication,
-- trip saving,
-- user dashboard.
-
-### Phase 8
-
-- deployment,
-- monitoring,
-- production improvements.
-
-## Project Mindset
-
-Coala is not "just an AI chatbot".
-
-It is an AI travel planning system where:
-
-- AI handles reasoning,
-- APIs provide truth,
-- backend orchestrates tools,
-- frontend delivers the experience.
-
-That mindset drives the entire architecture and implementation strategy.
 
 ## Status
 
-The repository is currently at the specification and foundation stage.
+- [x] **1. Search engine**: flights, stays, both together, offers saved in the database
+- [ ] **2. Agent and chat**: LangChain, trip state, first screen with offer cards
+- [ ] **3. Accounts**: Google login by invitation, spending limits, trip history and editing
+- [ ] **4. Look and PDF**: glass interface in white and yellow, map, mobile, export
+- [ ] **5. Extras**: Apple login, price alerts, sharing and voting
 
-This README documents the intended architecture, product direction, and MVP roadmap so implementation can stay aligned with the core design.
+The API has no login yet, so run it only on your own computer until stage 3.
+
+## Run it
+
+You need Docker.
+
+```bash
+docker compose up --build
+```
+
+Open <http://localhost:8000/docs>: every endpoint can be tried out from that page.
+
+| Endpoint | What it does |
+| --- | --- |
+| `POST /api/search/flights` | Cheapest flights, also on nearby dates and from up to 3 cities |
+| `POST /api/search/stays` | Cheapest places to stay |
+| `POST /api/search/trips` | Cheapest flight and stay together |
+| `GET /api/offers/{id}` | An offer found earlier |
+
+Example body for `/api/search/trips`:
+
+```json
+{
+  "flight": {
+    "origins": ["Warszawa"],
+    "destination": "Rzym",
+    "departure_date": "2027-05-08",
+    "return_date": "2027-05-15",
+    "flex_days": 3,
+    "adults": 2,
+    "cabin_bags": 1
+  },
+  "min_rating": "8.0"
+}
+```
+
+**Second flight source (optional, recommended).** Get a key at [serpapi.com](https://serpapi.com),
+then put `SERPAPI_API_KEY=...` in a `.env` file next to `docker-compose.yml`. A return search uses
+two of the 250 free requests a month. The `.env` file is ignored by git.
+
+## How the search finds low prices
+
+- **Place names** are translated first. Kiwi reads the Polish "Rzym" as Tobago, so it gets "Rome",
+  and offers to a wrong city are dropped.
+- **Dates**: `flex_days` moves the whole trip and keeps its length. The exact dates are always
+  asked about as well.
+- **Bags** are part of the question, because the cheapest flight with a bag is often another one.
+- **Stays**: one Trivago request returns popular hotels, not the cheapest. The engine keeps asking
+  for "anything cheaper" until there is nothing left. `price_floor_confirmed` says if it got there.
+- **Trips** compare sums: the cheapest flight can force a more expensive stay.
+- **Not included yet**: the ride from the airport, city tax and meals.
+
+"Cheapest" means the lowest price in the sources checked at the time in `checked_at`.
+
+## Work on the backend
+
+You need [uv](https://docs.astral.sh/uv/).
+
+```bash
+docker compose up -d db
+cd backend
+uv sync
+uv run alembic upgrade head
+uv run uvicorn app.main:app --reload
+```
+
+```bash
+uv run pytest                              # does not use the internet
+uv run ruff check . && uv run ruff format .
+uv run python -m scripts.check_routes      # ten real searches with live prices
+```
+
+| Path in `backend/` | Role |
+| --- | --- |
+| `app/search/engine.py` | Asks the sources, compares, sorts |
+| `app/search/providers/` | One file per source, so each can be replaced |
+| `app/search/schemas.py` | What a question and an offer look like |
+| `app/api/` | Web addresses of the API |
+| `app/models.py`, `migrations/` | Database tables and their changes |
+
+The frontend is still the empty Next.js starter in `frontend/`.
