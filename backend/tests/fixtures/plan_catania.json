@@ -1,0 +1,37 @@
+[
+  ["Przyjazd i pierwszy spacer", [
+    ["16:00", "Zostaw bagaże i przejdź się główną ulicą aż do placu katedralnego", "Via Etnea"],
+    ["19:30", "Kolacja: makaron alla Norma, czyli bakłażan, pomidory i słona ricotta", "Piazza del Duomo"]
+  ]],
+  ["Targ rybny i stare miasto", [
+    ["09:00", "Targ rybny, najżywszy przed południem", "La Pescheria"],
+    ["11:00", "Teatr rzymski ukryty między kamienicami", "Teatro Romano"],
+    ["17:00", "Widok na miasto i Etnę z kopuły kościoła", "Badia di Sant'Agata"]
+  ]],
+  ["Etna", [
+    ["08:15", "Autobus pod kolejkę na zboczu, jedzie około dwóch godzin", "Rifugio Sapienza"],
+    ["11:00", "Spacer wokół wygasłych kraterów, weź ciepłą bluzę", "Crateri Silvestri"],
+    ["20:00", "Lekka kolacja blisko noclegu", "Via Plebiscito"]
+  ]],
+  ["Taormina", [
+    ["09:30", "Pociąg wzdłuż wybrzeża", "Catania Centrale"],
+    ["11:30", "Grecki teatr z widokiem na zatokę", "Teatro Antico di Taormina"],
+    ["15:00", "Kąpiel przy wysepce połączonej z lądem pasem piasku", "Isola Bella"]
+  ]],
+  ["Dzień na plaży", [
+    ["10:00", "Leżenie na piasku, dzieci mają łagodne wejście do wody", "Lido Playa"],
+    ["18:30", "Granita i brioszka zamiast deseru", "Villa Bellini"]
+  ]],
+  ["Syrakuzy", [
+    ["09:00", "Pociąg do Syrakuz, trochę ponad godzinę", "Siracusa"],
+    ["10:45", "Park archeologiczny i jaskinia Ucho Dionizosa", "Neapolis"],
+    ["14:00", "Spacer po wyspie z najstarszą częścią miasta", "Ortigia"]
+  ]],
+  ["Ogrody i zakupy", [
+    ["10:30", "Zakupy na pamiątkę: pistacje z Bronte i ceramika", "Mercato di Piazza Carlo Alberto"],
+    ["16:00", "Popołudnie w cieniu palm", "Orto Botanico"]
+  ]],
+  ["Powrót", [
+    ["11:00", "Ostatnia kawa i pożegnanie z miastem", "Piazza Stesicoro"]
+  ]]
+]

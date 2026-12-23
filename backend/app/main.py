@@ -9,7 +9,7 @@ from app.agent.chat import ChatService
 from app.agent.graph import build_agent
 from app.agent.memory import open_memory
 from app.agent.model import build_model, choose_model
-from app.api import chat, login, search
+from app.api import chat, export, login, search
 from app.auth import get_login
 from app.config import Settings, settings
 from app.db import SessionFactory
@@ -53,6 +53,7 @@ app = FastAPI(title="Coala API", lifespan=lifespan)
 app.include_router(login.router)
 app.include_router(search.router)
 app.include_router(chat.router)
+app.include_router(export.router)
 
 
 @app.exception_handler(ProviderError)

@@ -21,7 +21,8 @@ Google login     └──►  PostgreSQL: trips, chats, offers                 
 - [x] **2. Agent and chat**: LangChain, trip note, spending limits, offer cards, chosen variant,
   plan of the days
 - [x] **3. Accounts**: Google login by invitation, trip history and editing
-- [ ] **4. Look and PDF**: glass interface in white and yellow, map, mobile, export
+- [ ] **4. Look and PDF**: glass interface in white and yellow, mobile, PDF of the trip; the map is
+  still missing
 - [ ] **5. Extras**: Apple login, price alerts, sharing and voting
 
 Until login is set up the app works only on your own computer.
@@ -104,6 +105,10 @@ not start.
    landing to the flight home, adds the flights and matches with their real hours, and makes the
    map links.
 
+8. "Pobierz PDF" downloads the chosen variant: tickets, stay, costs, links and the plan of the days.
+   No model takes part. The server reads the saved offers, fills the template in `backend/app/pdf/`
+   and WeasyPrint turns it into pages. Only the owner of the trip can download it.
+
 A flight with a night at an airport or a change of airport between flights is skipped when there is
 another one, and the cards say how much cheaper it was. The agent also checks two days earlier and
 later and suggests moving the trip when that saves at least 10%.
@@ -173,7 +178,7 @@ You need [uv](https://docs.astral.sh/uv/).
 ```bash
 docker compose up -d db
 cd backend
-uv sync
+uv sync                                    # the PDF also needs Pango, see backend/Dockerfile
 uv run alembic upgrade head
 LOCAL_WITHOUT_LOGIN=true uv run uvicorn app.main:app --reload
 ```
@@ -197,6 +202,7 @@ uv run python -m scripts.check_routes      # ten real searches with live prices
 | `app/search/providers/` | One file per source, so each can be replaced |
 | `app/search/schemas.py` | What a question and an offer look like |
 | `app/api/` | Web addresses of the API |
+| `app/pdf/` | Template, style, fonts and code of the PDF |
 | `app/auth.py` | Who is asking and whether they are invited |
 | `app/models.py`, `migrations/` | Database tables and their changes |
 

@@ -32,6 +32,19 @@ export const sendMessage = (id: string, text: string, pressed?: Pressed) =>
 /** Asks to finish an answer that broke off. What was found before is not searched again. */
 export const retryAnswer = (id: string) => listen(id, "retry");
 
+/** Saves the chosen trip as a file. A plain link would not do: it cannot carry the login. */
+export async function downloadPdf(id: string) {
+  const response = await request(`/api/conversations/${id}/pdf`);
+  const name = /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition") ?? "")?.[1];
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name ?? "coala.pdf";
+  link.click();
+  // Safari reads the file after the click, so it must not disappear at once.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
 /** Yields events for as long as the agent is working on the answer. */
 async function* listen(id: string, action: string, body?: object): AsyncGenerator<ChatEvent> {
   const response = await request(`/api/conversations/${id}/${action}`, {

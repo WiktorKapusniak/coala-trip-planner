@@ -92,6 +92,8 @@ class Entry(BaseModel):
 class ChosenVariant(BaseModel):
     proposal_id: uuid.UUID
     kind: Kind
+    # A new choice clears the plan, but the chat still shows the old one.
+    has_plan: bool
 
 
 class ChatView(BaseModel):
@@ -279,7 +281,11 @@ class ChatService:
             brief=brief,
             missing=brief.missing(),
             entries=entries,
-            chosen=ChosenVariant(proposal_id=trip.proposal_id, kind=trip.kind) if trip else None,
+            chosen=ChosenVariant(
+                proposal_id=trip.proposal_id, kind=trip.kind, has_plan=trip.plan is not None
+            )
+            if trip
+            else None,
         )
 
     async def _proposals(self, ids: Iterable[uuid.UUID]) -> dict[uuid.UUID | None, ProposalView]:
