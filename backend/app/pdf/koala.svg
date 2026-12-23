@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 0 532 500">
+<g transform="translate(0 -40)">
+<path fill="#8e99aa" d="M146 259A40 40 0 0 1 80 270A40 40 0 0 1 23 236A40 40 0 0 1 2 172A40 40 0 0 1 28 111A40 40 0 0 1 87 81A40 40 0 0 1 152 97A40 40 0 0 1 191 151Z"/>
+<circle cx="102" cy="182" r="58" fill="#e9edf2"/>
+<g transform="matrix(-1 0 0 1 512 0)">
+<path fill="#8e99aa" d="M146 259A40 40 0 0 1 80 270A40 40 0 0 1 23 236A40 40 0 0 1 2 172A40 40 0 0 1 28 111A40 40 0 0 1 87 81A40 40 0 0 1 152 97A40 40 0 0 1 191 151Z"/>
+<circle cx="102" cy="182" r="58" fill="#e9edf2"/>
+</g>
+<path fill="#a9b3c1" d="M256 118C352 118 420 190 424 286C428 380 352 432 256 432C160 432 84 380 88 286C92 190 160 118 256 118Z"/>
+<path fill="#a9b3c1" d="M222 128C224 104 236 92 250 88C246 98 248 104 252 108C260 96 272 90 288 92C280 102 282 114 290 128Z"/>
+<ellipse cx="256" cy="362" rx="82" ry="52" fill="#c3cbd6"/>
+<circle cx="158" cy="290" r="25" fill="#1d1d1f"/>
+<circle cx="165" cy="282" r="9" fill="#fff"/>
+<circle cx="151" cy="298" r="4" fill="#fff"/>
+<circle cx="354" cy="290" r="25" fill="#1d1d1f"/>
+<circle cx="361" cy="282" r="9" fill="#fff"/>
+<circle cx="347" cy="298" r="4" fill="#fff"/>
+<ellipse cx="144" cy="338" rx="27" ry="17" fill="#ff9f9a" opacity="0.75"/>
+<ellipse cx="368" cy="338" rx="27" ry="17" fill="#ff9f9a" opacity="0.75"/>
+<path fill="#1d1d1f" d="M256 242C296 242 302 307 296 323C288 350 224 350 216 323C210 307 216 242 256 242Z"/>
+<ellipse cx="244" cy="269" rx="11" ry="15" fill="#fff" opacity=".28" transform="rotate(18 244 269)"/>
+<path d="M226 360Q241 380 256 364Q271 380 286 360" fill="none" stroke="#1d1d1f" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<path fill="none" stroke="#f2b400" stroke-width="96" stroke-linecap="round" d="M104 356C112 408 176 436 256 436C336 436 400 408 408 356"/>
+<path fill="none" stroke="#ffd60a" stroke-width="96" stroke-linecap="round" d="M104 356C112 408 176 436 256 436C336 436 400 408 408 356" transform="translate(0 -8)"/>
+<path fill="none" stroke="#f2b400" stroke-width="7" stroke-linecap="round" stroke-dasharray="20 17" d="M98 338C104 402 176 430 256 430C336 430 408 402 414 338"/>
+</svg>

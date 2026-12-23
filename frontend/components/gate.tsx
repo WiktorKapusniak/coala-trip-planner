@@ -70,8 +70,8 @@ function Screen({ title, text, problem, children }: ScreenProps) {
   return (
     <main className="horizon grid min-h-dvh grid-cols-[minmax(0,28rem)] place-content-center px-4 pt-7">
       <div className="glass flex flex-col items-stretch gap-4 rounded-[2.5rem] px-6 pt-9 pb-7 text-center sm:px-9 sm:pt-10 sm:pb-9">
-        <p className="flex items-center justify-center gap-2.5 text-lg font-bold tracking-tight">
-          <Koala /> Coala
+        <p className="flex flex-col items-center gap-2 text-lg font-bold tracking-tight">
+          <Koala className="w-28" /> Coala
         </p>
         <h1 className="text-[2.125rem] leading-[1.05] font-semibold tracking-[-0.04em] text-balance sm:text-4xl">
           {title}

@@ -104,7 +104,8 @@ h3 {
   font-weight: 700;
   letter-spacing: -0.02em;
 }
-.brand svg {
+.brand img {
+  width: 9mm;
   margin-right: 1.5mm;
   vertical-align: -5pt;
 }
