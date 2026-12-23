@@ -215,7 +215,7 @@ def is_outdated(proposal: Proposal, brief: TripBrief, kind: str) -> bool:
     then, now = searched_part(TripBrief.model_validate(proposal.brief)), searched_part(brief)
     variant = next((v for v in proposal.variants if v["kind"] == kind), {})
     if [str(brief.departure_date), str(brief.return_date)] == variant.get("dates"):
-        for name in ("departure_date", "return_date", "flex_days"):
+        for name in ("departure_date", "return_date", "flex_days", "period", "nights"):
             then.pop(name), now.pop(name)
     return then != now
 

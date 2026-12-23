@@ -423,7 +423,9 @@ async def test_button_saves_the_choice_and_a_new_city_hides_it(talk):
 
 async def test_choice_on_flexible_dates_survives_new_questions(talk):
     """The cards may show other days than the note, and the choice moves the note to them."""
-    note = NOTE | {"departure_date": "2027-05-10", "return_date": "2027-05-17", "flex_days": 7}
+    exact = {"departure_date", "return_date"}
+    note = {k: v for k, v in NOTE.items() if k not in exact}
+    note |= {"when": {"first_day": "2027-05-03", "last_day": "2027-05-24"}, "nights": 7}
     dates = {"departure_date": "2027-05-08", "return_date": "2027-05-15"}
     model = Script(
         lines=[

@@ -1,10 +1,11 @@
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from typing import Annotated, Any, Literal, NotRequired, Self
 
 from langchain.agents import AgentState
 from pydantic import BaseModel, Field
 
+from app.agent.period import Period, When, resolve, weekend_starts
 from app.search.places import plain
 from app.search.schemas import FlightQuery, PlaceName, StayQuery
 
@@ -39,6 +40,10 @@ class TripBrief(BaseModel):
     destination: PlaceName | None = None
     departure_date: date | None = None
     return_date: date | None = None
+    # The loose time the user named and how long they want to stay. The code picks the dates
+    # above in the middle of it, and flex_days so that the trip never leaves it.
+    period: Period | None = None
+    nights: int | None = None
     flex_days: int = 0
     adults: int | None = None
     children_ages: list[Age] = []
@@ -65,7 +70,8 @@ class TripBrief(BaseModel):
 
     def missing(self) -> list[str]:
         """What we still have to ask about before a search makes sense."""
-        needed = ["destination", "departure_date", "return_date", "adults"]
+        dates = ["departure_date", "return_date"] if self.period is None else ["nights"]
+        needed = ["destination", *(dates if not self.return_date else []), "adults"]
         if self.transport == "plane":
             needed.insert(0, "origins")
         return [name for name in needed if not getattr(self, name)]
@@ -84,7 +90,14 @@ class TripBrief(BaseModel):
         self.stay_query(self.departure_date, self.return_date)
 
     def flight_query(self) -> FlightQuery:
+        limits: dict[str, Any] = {}
+        if self.period and self.flex_days:
+            limits = {"earliest": self.period.first, "latest": self.period.last}
+            if self.period.weekend:
+                nights = (self.return_date - self.departure_date).days
+                limits["start_weekdays"] = weekend_starts(nights)
         return FlightQuery(
+            **limits,
             origins=self.origins,
             destination=self.destination,
             departure_date=self.departure_date,
@@ -116,9 +129,9 @@ class TripBrief(BaseModel):
         )
 
     def updated(self, changes: "BriefChanges") -> Self:
-        fresh = changes.model_dump(exclude={"forget", "reject"}, exclude_none=True)
+        fresh = changes.model_dump(exclude=NOT_IN_NOTE, exclude_none=True)
         kept = {k: v for k, v in self.model_dump().items() if k not in changes.forget}
-        note = type(self).model_validate(kept | fresh)
+        note = type(self).model_validate(kept | fresh | self._new_dates(changes))
         known = {plain(r.place) for r in note.rejected}
         note.rejected += [r for r in changes.reject or [] if plain(r.place) not in known]
         if note.group_and_dates() != self.group_and_dates():
@@ -131,6 +144,56 @@ class TripBrief(BaseModel):
             else:
                 note.destination = None
         return note
+
+    def _new_dates(self, changes: "BriefChanges") -> dict[str, Any]:
+        """The model writes what the user said, and the days are counted here."""
+        start, end = changes.departure_date, changes.return_date
+        if not (start or end or changes.when or changes.nights):
+            return {}
+        period, nights = self.period, changes.nights or self.nights
+        if changes.when:
+            period, usual = resolve(changes.when)
+            # A weekend after a week in July does not mean a weekend of seven nights.
+            nights = changes.nights or usual or self.nights or self._length()
+        elif self.departure_date and self.nights is None and not (start or end):
+            start = self.departure_date  # They gave exact days, so only the length changes.
+        if start or end:
+            return self._exact(start, end, nights, period, changes.agreed)
+        if not (period and nights):
+            known = {"departure_date": None, "return_date": None, "flex_days": 0}
+            return known | {"period": period, "nights": nights}
+        start, end, flex = period.fit(nights)
+        known = {"departure_date": start, "return_date": end, "flex_days": flex}
+        return known | {"period": period, "nights": nights}
+
+    def _exact(
+        self,
+        start: date | None,
+        end: date | None,
+        nights: int | None,
+        period: Period | None,
+        agreed: str | None,
+    ) -> dict[str, Any]:
+        if nights:
+            start = start or end - timedelta(days=nights)
+            end = end or start + timedelta(days=nights)
+        start, end = start or self.departure_date, end or self.return_date
+        if (start, end, 0) == (self.departure_date, self.return_date, self.flex_days):
+            return {}
+        if period and start and end and not period.holds(start, end):
+            if not agreed:
+                raise ValueError(
+                    f"{start} to {end} is outside the time the user named, {period.first} to "
+                    f"{period.last}. Propose these dates first and ask if they agree"
+                )
+            period = None
+        known = {"departure_date": start, "return_date": end, "flex_days": 0}
+        return known | {"period": period, "nights": None if start and end else nights}
+
+    def _length(self) -> int | None:
+        if self.departure_date and self.return_date:
+            return (self.return_date - self.departure_date).days
+        return None
 
     def group_and_dates(self) -> dict[str, Any]:
         """Tours are found and priced for these, so any change makes the old ones useless."""
@@ -145,6 +208,12 @@ class TripBrief(BaseModel):
 
 def _is_part(place: str, name: str) -> bool:
     return plain(place) in {plain(name), *(plain(part) for part in name.split(","))}
+
+
+# What the model sends besides the values of the note.
+NOT_IN_NOTE = {
+    "forget", "reject", "when", "nights", "agreed", "departure_date", "return_date"
+}  # fmt: skip
 
 
 class BriefChanges(BaseModel):
@@ -168,19 +237,23 @@ class BriefChanges(BaseModel):
     )
     departure_date: date | None = Field(
         None,
-        description="A day the user gave. For a loose time, such as the third week of July, only "
-        "once the destination is known: the middle of that time, together with flex_days",
+        description="Only a day the user gave or agreed to. Any looser time goes in when",
     )
     return_date: date | None = Field(
-        None, description="From the user, or the departure date plus the length of stay they gave"
+        None, description="Only a day the user gave or agreed to. The length of stay goes in nights"
     )
-    flex_days: int | None = Field(
+    when: When | None = Field(
         None,
-        ge=0,
-        le=7,
-        description="How many days the whole trip may move either way. Never past the time the "
-        "user named. A week in the second half of September: 19 to 26 September with 4. Seven "
-        "nights in the third or fourth week of July: 18 to 25 July with 3",
+        description="A loose time, such as in March, the middle of July or a long weekend. The "
+        "code finds the cheapest days in it. A new one replaces the old one",
+    )
+    nights: int | None = Field(
+        None, ge=1, le=60, description="How long they stay. A week is 7. Only from the user"
+    )
+    agreed: str | None = Field(
+        None,
+        description="Only with dates outside the time the user named before: the words from "
+        "their last message that name these dates or agree to them, copied exactly",
     )
     adults: int | None = Field(None, ge=1, le=8)
     children_ages: list[Age] | None = Field(None, max_length=7)
@@ -214,9 +287,7 @@ class BriefChanges(BaseModel):
         None, description="Destinations the user has just turned down. They will not come back"
     )
     forget: list[
-        Literal[
-            "flex_days", "children_ages", "max_stops", "min_rating", "min_stars", "budget", "style"
-        ]
+        Literal["children_ages", "max_stops", "min_rating", "min_stars", "budget", "style"]
     ] = Field([], description="Fields to clear because the user no longer wants them")
 
 

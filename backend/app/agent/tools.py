@@ -27,7 +27,8 @@ from app.agent.finder import (
     strengths,
 )
 from app.agent.idea_tools import IDEA_TOOLS, latest_idea, places_shown, with_destination
-from app.agent.plan_tools import PLAN_TOOLS, searched_part
+from app.agent.period import long_weekends
+from app.agent.plan_tools import PLAN_TOOLS, searched_part, was_said
 from app.agent.state import BriefChanges, TripBrief, brief_of
 from app.agent.tour_card import forget_tours
 from app.agent.tour_tools import TOUR_TOOLS
@@ -55,6 +56,8 @@ async def update_trip_brief(changes: BriefChanges, runtime: Runtime) -> Command:
     """Write what the user said in the trip note. Send only the fields that change."""
     before = brief_of(runtime.state)
     card = latest_idea(runtime.state, changes.destination) if changes.destination else None
+    if changes.agreed and not was_said(changes.agreed, runtime.state["messages"]):
+        changes.agreed = None
     try:
         after = before.updated(changes)
         if card:
@@ -75,8 +78,9 @@ async def update_trip_brief(changes: BriefChanges, runtime: Runtime) -> Command:
     update |= (gone := forget_tours(before, after))
     if gone and (runtime.state.get("outings") or before.tour):
         places.append("The tours are gone from the trip. Offer to look for them again.")
-    if card and (before.departure_date is None and changes.departure_date is None):
+    if card and not (before.departure_date or before.period or changes.departure_date):
         places.append("The dates come from the card of this place. Tell the user which they are.")
+    places += _about_time(changes, after)
     if after.destination is None and (seen := places_shown(runtime.state)):
         places.append(f"Already shown, leave out of new ideas: {'; '.join(seen)}.")
     note = after.model_dump_json(exclude_defaults=True)
@@ -88,6 +92,34 @@ async def update_trip_brief(changes: BriefChanges, runtime: Runtime) -> Command:
     else:
         status = "Complete: call search_offers."
     return answer(runtime, "\n".join([f"Saved. Trip note: {note}", *places, status]), **update)
+
+
+def _about_time(changes: BriefChanges, brief: TripBrief) -> list[str]:
+    """What the code made of a loose time, so that the model can say it."""
+    period, lines = brief.period, []
+    if period is None or not (changes.when or changes.nights):
+        return []
+    start, end = brief.departure_date, brief.return_date
+    if start and end and not period.holds(start, end):
+        lines.append(
+            f"{brief.nights} nights do not fit between {period.first} and {period.last}. The dates "
+            f"are now {start} to {end}: tell the user and ask if that is fine."
+        )
+    elif start:
+        lines.append(
+            f"The code looks for the best days between {period.first} and {period.last}, for "
+            f"{brief.nights} nights. The trip will not leave this time."
+        )
+    if changes.when and changes.when.part == "long weekend":
+        ahead = "; ".join(f"{first} to {last}" for first, last in long_weekends())
+        lines.append(f"Long weekends with a public holiday in Poland: {ahead}.")
+        if period.weekend:
+            near = min(long_weekends(), key=lambda run: abs(run[0] - period.first))
+            lines.append(
+                "None of them is in that time, so the code compares ordinary weekends with a day "
+                f"off work. Say so, and that the nearest long one is {near[0]} to {near[1]}."
+            )
+    return lines
 
 
 @tool
@@ -392,7 +424,10 @@ def _nearby_lines(found: Found) -> list[str]:
     """Flights that need other dates. They get no numbers, because they fit no stay yet."""
     if not found.nearby:
         return []
-    lines = ["== Better flights on nearby dates: ask if the trip can move, then change the note =="]
+    lines = [
+        "== Better flights on dates outside the note: ask if the trip can move, and only when they "
+        "agree change the note, with their words in agreed =="
+    ]
     return lines + [_nearby_line(f) for f in found.nearby]
 
 

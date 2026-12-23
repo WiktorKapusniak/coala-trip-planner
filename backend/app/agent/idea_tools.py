@@ -1,6 +1,5 @@
 """Tools for people who do not know yet where to go: rough prices first, then cards."""
 
-from datetime import date
 from typing import Annotated, Any
 
 from langchain.tools import tool
@@ -10,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from app.agent.context import Runtime, answer
 from app.agent.explorer import Area, Idea, explore
+from app.agent.period import When
 from app.agent.state import BriefChanges, TripBrief, brief_of
 from app.search.places import plain
 from app.search.providers.base import ProviderError
@@ -28,9 +28,8 @@ async def check_destinations(
     areas: Annotated[list[Area], Field(min_length=1, max_length=6)],
     treat: Area | None,
     runtime: Runtime,
-    start: date | None = None,
-    end: date | None = None,
-    flex_days: Annotated[int, Field(ge=0, le=7)] = 0,
+    when: When | None = None,
+    nights: Annotated[int, Field(ge=1, le=60)] | None = None,
 ) -> Command:
     """Get rough prices of possible destinations, before the user has chosen one. Takes 10-20 s.
 
@@ -39,19 +38,25 @@ async def check_destinations(
         treat: One more that uses more of the budget and still suits the user: another continent \
 within a reasonable flight, or a dearer island or country. null only if they named the place or \
 asked for cheap.
-        start: Only if the note has no dates: a likely day for the time they named.
-        end: Only if the note has no dates: a likely day of the return.
-        flex_days: Only with start and end: how far the trip may move to find a better price. \
-1 for a long weekend, 7 for a whole month or season.
+        when: Only if the note has no time at all: a likely one, such as the next three months.
+        nights: Only if the note does not say how long: a likely number, such as 7.
     """
     brief = brief_of(runtime.state)
     if brief.transport == "plane" and not brief.origins:
         return answer(runtime, "Not checked. Ask which city they can start from.")
     changes = {"destination": None, "adults": brief.adults or 2}
     if not (brief.departure_date and brief.return_date):
-        if not (start and end):
-            return answer(runtime, "Not checked. Give start and end.")
-        changes |= {"departure_date": start, "return_date": end, "flex_days": flex_days}
+        # What the user said comes first, and a guess only fills the gaps.
+        guess = BriefChanges(
+            when=None if brief.period or brief.departure_date else when,
+            nights=None if brief.nights else nights,
+        )
+        try:
+            brief = brief.updated(guess)
+        except ValueError as error:
+            return answer(runtime, f"Not checked: {error}")
+        if not (brief.departure_date and brief.return_date):
+            return answer(runtime, "Not checked. Give what the note has not got: when or nights.")
     trip = brief.model_copy(update=changes)
 
     def report(text: str) -> None:
@@ -123,8 +128,11 @@ def latest_idea(state: dict[str, Any], name: str) -> Idea | None:
 def with_destination(brief: TripBrief, idea: Idea) -> TripBrief:
     changes = BriefChanges(destination=idea.name)
     if not (brief.departure_date and brief.return_date):
-        # The card showed these dates, so choosing it means agreeing to them.
-        changes.departure_date, changes.return_date = idea.departure, idea.back
+        if brief.period:
+            changes.nights = (idea.back - idea.departure).days
+        else:
+            # The card showed these dates, so choosing it means agreeing to them.
+            changes.departure_date, changes.return_date = idea.departure, idea.back
     return brief.updated(changes)
 
 
