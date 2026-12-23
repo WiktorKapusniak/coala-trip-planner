@@ -189,6 +189,9 @@ export type ChatEvent = {
   can_retry: boolean;
 };
 
+/** One line of what the agent does while the user waits. */
+export type Step = { text: string; done: boolean };
+
 export type AiStatus = {
   model: string;
   stand_in: boolean;

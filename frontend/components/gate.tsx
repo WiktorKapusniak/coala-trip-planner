@@ -12,7 +12,7 @@ export function Gate() {
   const login = useLogin();
   switch (login.state) {
     case "checking":
-      return null;
+      return <Checking />;
     case "in":
       return <Chat key={login.email} email={login.email} />;
     case "out":
@@ -33,6 +33,15 @@ export function Gate() {
         </Screen>
       );
   }
+}
+
+function Checking() {
+  return (
+    <main role="status" className="grid min-h-dvh place-content-center">
+      <Koala className="w-28" />
+      <span className="sr-only">Sprawdzam logowanie</span>
+    </main>
+  );
 }
 
 function LoginScreen({ problem }: { problem?: string }) {

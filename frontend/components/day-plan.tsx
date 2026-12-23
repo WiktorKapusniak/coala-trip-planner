@@ -90,7 +90,7 @@ function Item({ item }: { item: PlanItem }) {
             href={map}
             target="_blank"
             rel="noreferrer"
-            className="inline-block py-1.5 text-[0.9375rem] underline decoration-1 underline-offset-4"
+            className="inline-flex min-h-11 items-center text-[0.9375rem] underline decoration-1 underline-offset-4"
           >
             {item.place} na mapie
           </a>

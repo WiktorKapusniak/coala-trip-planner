@@ -109,6 +109,7 @@ body::before {
 
 /* A row that scrolls sideways and stops at the start of a card. */
 @utility swipe {
+  position: relative; /* keeps text for screen readers inside, or it would widen the page */
   overflow-x: auto;
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
@@ -119,6 +120,11 @@ body::before {
 
 /* In the base layer, so that a component can replace it with its own focus style. */
 @layer base {
+  /* Keeps a link reached with the keyboard clear of the header and the message box. */
+  html {
+    scroll-padding: 7.5rem 0 7rem;
+  }
+
   :focus-visible {
     outline: 3px solid var(--color-ink);
     outline-offset: 2px;
