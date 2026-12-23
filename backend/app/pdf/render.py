@@ -1,0 +1,168 @@
+"""Turns a chosen trip into a PDF. Prices, dates and links come from the saved offers."""
+
+from collections.abc import Sequence
+from datetime import date, datetime
+from decimal import ROUND_HALF_UP, Decimal
+from pathlib import Path
+from urllib.parse import urlencode
+from zoneinfo import ZoneInfo
+
+from jinja2 import Environment, FileSystemLoader, StrictUndefined
+from weasyprint import HTML
+from weasyprint.urls import URLFetcher, URLFetcherResponse
+
+from app.agent.chat import PlanView, Variant
+from app.agent.state import TripBrief
+from app.search.schemas import FlightOffer, Segment, StayOffer, Wait
+
+HERE = Path(__file__).parent
+WARSAW = ZoneInfo("Europe/Warsaw")
+SYMBOLS = {"PLN": "zł", "EUR": "€", "USD": "$", "GBP": "£"}
+WEEKDAYS = ["poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"]
+MONTHS = [
+    "stycznia",
+    "lutego",
+    "marca",
+    "kwietnia",
+    "maja",
+    "czerwca",
+    "lipca",
+    "sierpnia",
+    "września",
+    "października",
+    "listopada",
+    "grudnia",
+]
+
+
+class OwnFiles(URLFetcher):
+    """The page may load only the files next to this one: no network and no other files."""
+
+    def fetch(self, url: str, headers: dict[str, str] | None = None) -> URLFetcherResponse:
+        path = Path.from_uri(url).resolve()  # ValueError for anything but file://
+        if not path.is_relative_to(HERE):
+            raise ValueError(f"{url} is outside {HERE}")
+        return super().fetch(url, headers)
+
+
+def render_trip(brief: TripBrief, variant: Variant, plan: PlanView | None) -> bytes:
+    """Takes about a second of pure computing, so call it in a thread."""
+    html = pages.get_template("trip.html").render(
+        place=brief.destination or variant.stay.name,
+        people=(brief.adults or 1) + len(brief.children_ages),
+        variant=variant,
+        flight=variant.flight,
+        stay=variant.stay,
+        plan=plan,
+        dates=travel_dates(variant.flight, variant.stay),
+        checked_at=min(o.checked_at for o in (variant.flight, variant.stay) if o),
+    )
+    return HTML(string=html, base_url=HERE.as_uri() + "/", url_fetcher=OwnFiles()).write_pdf(
+        pdf_tags=True
+    )
+
+
+def travel_dates(flight: FlightOffer | None, stay: StayOffer) -> tuple[date, date]:
+    """From the tickets, because flexible dates may differ from the ones in the trip note."""
+    if flight is None:
+        return stay.check_in, stay.check_out
+    last = flight.inbound[-1].arrival.date() if flight.inbound else stay.check_out
+    return flight.outbound[0].departure.date(), last
+
+
+def money(amount: Decimal, currency: str = "PLN") -> str:
+    """1234.5 -> "1 235 zł", rounded as on the cards."""
+    whole = amount.quantize(Decimal(1), ROUND_HALF_UP)
+    return f"{whole:,} {SYMBOLS.get(currency, currency)}".replace(",", " ").replace(" ", "\xa0")
+
+
+def day(moment: date) -> str:
+    return f"{moment.day}\xa0{MONTHS[moment.month - 1]}"
+
+
+def weekday(moment: date) -> str:
+    return WEEKDAYS[moment.weekday()]
+
+
+def period(first: date, last: date) -> str:
+    """ "8–15 maja 2027", "28 maja – 4 czerwca 2027" or both with years around New Year."""
+    if first.year != last.year:
+        return f"{day(first)} {first.year} – {day(last)} {last.year}"
+    if first.month != last.month:
+        return f"{day(first)} – {day(last)} {last.year}"
+    return f"{first.day}–{day(last)} {last.year}" if first != last else f"{day(last)} {last.year}"
+
+
+def plural(count: int, one: str, few: str, many: str) -> str:
+    if count == 1:
+        form = one
+    elif count % 10 in (2, 3, 4) and count % 100 not in (12, 13, 14):
+        form = few
+    else:
+        form = many
+    return f"{count}\xa0{form}"
+
+
+def duration(minutes: int) -> str:
+    hours, rest = divmod(minutes, 60)
+    parts = [f"{hours}\xa0h" if hours else "", f"{rest}\xa0min" if rest else ""]
+    return " ".join(filter(None, parts))
+
+
+def checked(moment: datetime) -> str:
+    local = moment.astimezone(WARSAW)
+    return f"{day(local)} {local.year}, {local:%H:%M}"
+
+
+def stops(leg: Sequence[Segment]) -> str:
+    count = len(leg) - 1
+    return plural(count, "przesiadka", "przesiadki", "przesiadek") if count else "bez przesiadek"
+
+
+def waiting(wait: Wait) -> str:
+    change = (
+        f"Czekanie w {wait.airport}"
+        if wait.airport == wait.next_airport
+        else f"Zmiana lotniska {wait.airport} na {wait.next_airport}"
+    )
+    return f"{change}, {duration(wait.minutes)}{', w nocy' if wait.overnight else ''}"
+
+
+def bags(flight: FlightOffer) -> str:
+    counted = [
+        plural(flight.cabin_bags, "torba kabinowa", "torby kabinowe", "toreb kabinowych")
+        if flight.cabin_bags
+        else "",
+        plural(flight.checked_bags, "bagaż", "bagaże", "bagaży") + " do luku"
+        if flight.checked_bags
+        else "",
+    ]
+    listed = ", ".join(filter(None, counted))
+    return f"W cenie: {listed}" if listed else "Większy bagaż nie był doliczany do ceny"
+
+
+def web(url: str | None) -> str | None:
+    """Links come from other companies: only ordinary web addresses may be clicked."""
+    return url if url and url.lower().startswith(("https://", "http://")) else None
+
+
+def map_url(*parts: str | None) -> str:
+    query = urlencode({"api": 1, "query": ", ".join(filter(None, parts))})
+    return f"https://www.google.com/maps/search/?{query}"
+
+
+# Hotel names and the plan are somebody else's text, so everything is escaped.
+pages = Environment(loader=FileSystemLoader(HERE), autoescape=True, undefined=StrictUndefined)
+pages.trim_blocks = pages.lstrip_blocks = True
+pages.filters |= {
+    "bags": bags,
+    "checked": checked,
+    "day": day,
+    "duration": duration,
+    "money": money,
+    "stops": stops,
+    "waiting": waiting,
+    "web": web,
+    "weekday": weekday,
+}
+pages.globals |= {"map_url": map_url, "period": period, "plural": plural}

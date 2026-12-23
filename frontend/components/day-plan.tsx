@@ -3,10 +3,14 @@
 import { useState } from "react";
 import { day, plural, safeUrl, weekday } from "@/lib/format";
 import type { Plan, PlanItem } from "@/lib/types";
+import { PdfButton } from "./pdf-button";
 import { Scene } from "./scene";
 
+/** `trip` is the conversation, given only with the plan that its PDF contains. */
+type Props = { plan: Plan; place: string | null; trip?: string };
+
 /** One day at a time. The sun crosses the picture as the trip goes on. */
-export function DayPlan({ plan, place }: { plan: Plan; place: string | null }) {
+export function DayPlan({ plan, place, trip }: Props) {
   const [chosen, setChosen] = useState(0);
   const { days } = plan;
   // A shorter plan may replace a longer one.
@@ -60,9 +64,14 @@ export function DayPlan({ plan, place }: { plan: Plan; place: string | null }) {
             <Item key={number} item={item} />
           ))}
         </ol>
-        <p className="mt-3 text-[0.9375rem] text-pretty text-muted">
+        <p className="mt-3 mb-4 text-[0.9375rem] text-pretty text-muted">
           Miejsca pochodzą z wiedzy AI. Przed wyjściem sprawdź godziny otwarcia i bilety.
         </p>
+        {trip && (
+          <div className="sm:w-fit">
+            <PdfButton id={trip} />
+          </div>
+        )}
       </div>
     </section>
   );

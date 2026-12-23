@@ -1,0 +1,167 @@
+{% macro link(url, label) %}
+{% if url | web %}<a href="{{ url | web }}">{{ label }}</a>{% else %}{{ label }}{% endif %}
+{% endmacro %}
+
+{% macro price_row(label, seller, price, currency, url) %}
+<tr>
+  <td>{{ link(url, label) }} <span class="muted">{{ seller }}</span></td>
+  <td class="price">{{ price | money(currency) }}</td>
+</tr>
+{% endmacro %}
+
+{% macro leg(name, segments, waits, minutes) %}
+<section class="leg">
+  <h3>{{ name }}, {{ segments[0].departure | weekday }} {{ segments[0].departure | day }}</h3>
+  <p class="muted">
+    {{ segments | stops }}{% if minutes %}, {{ minutes | duration }} w podróży{% endif %}
+  </p>
+  {% for s in segments %}
+  <table class="segment">
+    <tr>
+      <td class="end">
+        <strong>{{ s.departure.strftime("%H:%M") }}</strong> {{ s.from_airport }}
+      </td>
+      <td class="line"><span></span></td>
+      <td class="end">
+        <strong>{{ s.arrival.strftime("%H:%M") }}</strong> {{ s.to_airport }}
+        {% if s.arrival.date() > s.departure.date() %}
+        <span class="muted">({{ s.arrival | day }})</span>
+        {% endif %}
+      </td>
+      <td class="carrier">{{ s.carrier }}<br><span class="muted">{{ s.flight_number }}</span></td>
+    </tr>
+  </table>
+  {% if not loop.last %}
+  {% set wait = waits[loop.index0] %}
+  <p class="wait"><span{% if wait.tiring %} class="tiring"{% endif %}>{{ wait | waiting }}</span></p>
+  {% endif %}
+  {% endfor %}
+</section>
+{% endmacro %}
+
+{% set city, _, country = place.partition(", ") %}
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <title>{{ city }}, {{ period(*dates) }}</title>
+  <meta name="author" content="Coala">
+  <link rel="stylesheet" href="trip.css">
+</head>
+<body>
+<p class="running">{{ city }}, {{ period(*dates) }}</p>
+
+<header>
+  <p class="brand">
+    <svg width="26" height="24.5" viewBox="0 0 34 32">
+      <circle cx="7" cy="10" r="7" fill="#7f8a9b"/>
+      <circle cx="27" cy="10" r="7" fill="#7f8a9b"/>
+      <circle cx="7" cy="10" r="3.4" fill="#ffd60a"/>
+      <circle cx="27" cy="10" r="3.4" fill="#ffd60a"/>
+      <ellipse cx="17" cy="18" rx="12" ry="12.5" fill="#a9b3c1"/>
+      <ellipse cx="17" cy="19.5" rx="3.3" ry="5" fill="#1d1d1f"/>
+      <circle cx="10.8" cy="16" r="1.6" fill="#1d1d1f"/>
+      <circle cx="23.2" cy="16" r="1.6" fill="#1d1d1f"/>
+    </svg>
+    Coala
+  </p>
+  <h1{% if city | length > 16 %} class="long"{% endif %}>{{ city }}</h1>
+  <p class="lead">
+    {% if country %}{{ country }}, {% endif %}{{ period(*dates) }},
+    {{ plural(people, "osoba", "osoby", "osób") }}
+  </p>
+</header>
+<div class="scene"></div>
+
+<section class="cost">
+  <table>
+    {% if flight and flight.tickets %}
+    {% for t in flight.tickets %}
+    {{ price_row("Bilet " ~ t.route, flight.seller, t.total_price, flight.currency, t.url) }}
+    {% endfor %}
+    {% elif flight %}
+    {{ price_row("Loty", flight.seller, flight.total_price, flight.currency, flight.url) }}
+    {% endif %}
+    {{ price_row("Nocleg", stay.seller, stay.total_price, stay.currency, stay.url) }}
+  </table>
+  <p class="total">
+    <span>
+      Razem
+      {% if people > 1 %}
+      <span class="each">{{ (variant.total_price / people) | money(variant.currency) }} na osobę</span>
+      {% endif %}
+    </span>
+    <span class="price">{{ variant.total_price | money(variant.currency) }}</span>
+  </p>
+  <p class="muted small">
+    Ceny za wszystkich, sprawdzone {{ checked_at | checked }}. U sprzedawcy mogą się zmienić.
+    Nie obejmują dojazdu z lotniska, opłaty miejscowej ani jedzenia.
+  </p>
+</section>
+
+{% if flight %}
+<section>
+  <h2>Loty</h2>
+  {{ leg("Tam", flight.outbound, flight.outbound_waits, flight.outbound_minutes) }}
+  {% if flight.inbound %}
+  {{ leg("Powrót", flight.inbound, flight.inbound_waits, flight.inbound_minutes) }}
+  {% endif %}
+  <p class="muted small">
+    Godziny są lokalne dla każdego lotniska. {{ flight | bags }}.
+    {% if variant.airline_links %}
+    Ten sam lot u przewoźnika:
+    {% for l in variant.airline_links %}
+    {{ link(l.url, l.airline ~ " " ~ l.route) }}{{ "." if loop.last else ", " }}
+    {% endfor %}
+    {% endif %}
+  </p>
+</section>
+{% endif %}
+
+<section class="stay">
+  <h2>Nocleg</h2>
+  <h3>{{ stay.name }}</h3>
+  <p>
+    {{ period(stay.check_in, stay.check_out) }},
+    {{ plural((stay.check_out - stay.check_in).days, "noc", "noce", "nocy") }}
+  </p>
+  <p class="muted">
+    {% if stay.stars %}{{ plural(stay.stars, "gwiazdka", "gwiazdki", "gwiazdek") }}, {% endif %}
+    {% if stay.rating %}ocena {{ stay.rating | string | replace(".", ",") }}, {% endif %}
+    {% if stay.location_hint %}{{ stay.location_hint }}, {% endif %}
+    {{ link(map_url(stay.name, place), "zobacz na mapie") }}
+  </p>
+</section>
+
+<section class="plan">
+  <h2>Plan dni</h2>
+  {% if plan %}
+  {% for d in plan.days %}
+  <section class="day">
+    <p class="date"><strong>{{ d.day.day }}</strong>{{ d.day | weekday }}</p>
+    <h3>{{ d.title }}</h3>
+    <table>
+      {% for item in d["items"] %}
+      <tr>
+        <td class="hour">{{ item.hour or "" }}</td>
+        <td>
+          {{ item.what }}
+          {% if item.place %}
+          <br>{{ link(item.map_url, item.place) }}
+          {% endif %}
+          {% if item.note %}<br><span class="muted">{{ item.note }}</span>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+  </section>
+  {% endfor %}
+  <p class="muted small">
+    Miejsca pochodzą z wiedzy AI. Przed wyjściem sprawdź godziny otwarcia i bilety.
+  </p>
+  {% else %}
+  <p>Tego planu jeszcze nie ma. Poproś o niego w rozmowie i pobierz plik jeszcze raz.</p>
+  {% endif %}
+</section>
+</body>
+</html>

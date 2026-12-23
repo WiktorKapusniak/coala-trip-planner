@@ -286,7 +286,11 @@ async def test_choice_and_plan_are_saved_and_checked(talk):
     assert "needs match: one of M1" in answers[6]
     assert answers[7].startswith("Saved")
     proposal = next(e["proposal"] for e in view["entries"] if e["role"] == "proposal")
-    assert view["chosen"] == {"proposal_id": proposal["id"], "kind": "sensible"}
+    assert view["chosen"] == {
+        "proposal_id": proposal["id"],
+        "kind": "sensible",
+        "has_plan": True,
+    }
     [plan] = [e["plan"] for e in view["entries"] if e["role"] == "plan"]
     assert [i["hour"] for i in plan["days"][0]["items"]] == ["10:00", "17:00"]
     assert [i["what"] for i in plan["days"][-1]["items"]] == ["Odlot do domu, lotnisko BCN"]
