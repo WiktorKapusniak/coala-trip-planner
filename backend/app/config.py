@@ -29,6 +29,9 @@ class Settings(BaseSettings):
 
     kiwi_mcp_url: str = "https://mcp.kiwi.com"
     trivago_mcp_url: str = "https://mcp.trivago.com/mcp"
+    # Prices of direct flights. USE_SKIPLAGGED=false switches it off.
+    use_skiplagged: bool = True
+    skiplagged_mcp_url: str = "https://mcp.skiplagged.com/mcp"
     # Without a key the second flight source is simply switched off.
     serpapi_api_key: str | None = None
     provider_timeout_seconds: float = 45

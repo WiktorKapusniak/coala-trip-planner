@@ -20,17 +20,22 @@ from app.search.providers.kiwi import KiwiFlights
 from app.search.providers.mcp_tools import McpToolCaller
 from app.search.providers.openfootball import Fixtures
 from app.search.providers.serpapi import SerpApiFlights
+from app.search.providers.skiplagged import SkiplaggedFlights
 from app.search.providers.trivago import TrivagoStays
 
 
 def build_engine(config: Settings, client: httpx.AsyncClient) -> SearchEngine:
     timeout = config.provider_timeout_seconds
     google = SerpApiFlights(client, config.serpapi_api_key) if config.serpapi_api_key else None
+    skiplagged = None
+    if config.use_skiplagged:
+        skiplagged = SkiplaggedFlights(McpToolCaller(config.skiplagged_mcp_url, timeout))
     return SearchEngine(
         places=PlaceResolver(client),
         kiwi=KiwiFlights(McpToolCaller(config.kiwi_mcp_url, timeout)),
         trivago=TrivagoStays(McpToolCaller(config.trivago_mcp_url, timeout)),
         google=google,
+        skiplagged=skiplagged,
     )
 
 

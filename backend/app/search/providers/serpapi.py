@@ -7,15 +7,15 @@ from typing import Any
 import httpx
 
 from app.search.cache import TimedCache
+from app.search.google_link import google_link
 from app.search.providers.base import ProviderError
-from app.search.schemas import FlightOffer, FlightQuery, Segment, Ticket
+from app.search.schemas import FlightOffer, FlightQuery, Segment
+from app.search.tickets import pair_ways
 
 NAME = "google_flights"
 SELLER = "Google Flights"
 URL = "https://serpapi.com/search.json"
 KEEP_SECONDS = 3 * 3600
-# From each side, so at most 64 pairs.
-BEST_EACH_WAY = 8
 # Airlines whose return fare is simply two one-way fares.
 LOW_COST = {
     *("FR", "RK", "W6", "W4", "W9", "5W", "U2", "EC", "DS", "VY", "V7"),
@@ -57,12 +57,7 @@ class SerpApiFlights:
                 self._one_way(there, query),
                 self._one_way(self._params(query, destinations, origins, back), query),
             )
-            return [
-                pair_tickets(a, b)
-                for a in outbound[:BEST_EACH_WAY]
-                for b in inbound[:BEST_EACH_WAY]
-                if a.outbound[-1].arrival < b.outbound[0].departure
-            ]
+            return pair_ways(outbound, inbound)
         there |= {"type": 1, "return_date": back.isoformat()}
         items = _items((await self._get(there))[1])
         if not items:
@@ -122,31 +117,6 @@ def only_low_cost(flight: FlightOffer) -> bool:
     return all(s.flight_number[:2] in LOW_COST for s in segments)
 
 
-def pair_tickets(there: FlightOffer, back: FlightOffer) -> FlightOffer:
-    """Two one-way flights sold separately, shown as one trip with two links."""
-    return FlightOffer(
-        provider=NAME,
-        seller=SELLER,
-        total_price=there.total_price + back.total_price,
-        currency=there.currency,
-        url=there.url,
-        checked_at=min(there.checked_at, back.checked_at),
-        outbound=there.outbound,
-        inbound=back.outbound,
-        outbound_minutes=there.outbound_minutes,
-        inbound_minutes=back.outbound_minutes,
-        cabin_bags=there.cabin_bags,
-        tickets=[
-            Ticket(
-                route=f"{o.outbound[0].from_airport}–{o.outbound[-1].to_airport}",
-                total_price=o.total_price,
-                url=o.url,
-            )
-            for o in (there, back)
-        ],
-    )
-
-
 def _items(data: dict[str, Any]) -> list[dict[str, Any]]:
     items = [*(data.get("best_flights") or []), *(data.get("other_flights") or [])]
     return [i for i in items if i.get("price")]
@@ -160,12 +130,12 @@ def _offer(
     query: FlightQuery,
     checked_at: datetime,
 ) -> FlightOffer:
-    return FlightOffer(
+    offer = FlightOffer(
         provider=NAME,
         seller=SELLER,
         total_price=Decimal(price),
         currency=query.currency,
-        url=data["search_metadata"]["google_flights_url"],
+        url="",
         checked_at=checked_at,
         outbound=[_segment(s) for s in outbound["flights"]],
         inbound=[_segment(s) for s in inbound["flights"]] if inbound else [],
@@ -173,6 +143,9 @@ def _offer(
         inbound_minutes=inbound.get("total_duration") if inbound else None,
         cabin_bags=query.cabin_bags,
     )
+    # SerpApi links only to the general search.
+    offer.url = google_link(offer, query)
+    return offer
 
 
 def _segment(item: dict[str, Any]) -> Segment:
