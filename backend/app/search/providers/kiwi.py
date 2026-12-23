@@ -1,4 +1,5 @@
 import asyncio
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
@@ -32,7 +33,8 @@ class KiwiFlights:
                 f"Kiwi pomyliło miasta na trasie {origin.name}–{destination.name}; "
                 f"odrzucone oferty: {len(items) - len(right)}"
             )
-        return [parse(item, query) for item in right if comes_back(item)], warnings
+        offers = [parse(item, query) for item in right if comes_back(item)]
+        return [o for o in offers if _in_time(o, query)], warnings
 
     async def search_separately(
         self, query: FlightQuery, origin: Place, destination: Place
@@ -89,16 +91,20 @@ class KiwiFlights:
                 from_country=first["fromCountry"],
                 flight=parse(item, query),
             )
-            flights.append(found)
+            if _in_time(found.flight, query):
+                flights.append(found)
         return flights
 
 
 def build_arguments(query: FlightQuery, origin: Place, destination: Place) -> dict[str, Any]:
+    earliest, latest = query.earliest or date.min, query.latest or date.max
+    first_departure = max(shifted(query.departure_date, -query.flex_days), earliest)
+    last_departure = min(shifted(query.departure_date, query.flex_days), latest)
     arguments: dict[str, Any] = {
         "flyFrom": origin.name,
         "flyTo": destination.name,
-        "departureDate": f"{shifted(query.departure_date, -query.flex_days):%d/%m/%Y}",
-        "departureDateTo": f"{shifted(query.departure_date, query.flex_days):%d/%m/%Y}",
+        "departureDate": f"{first_departure:%d/%m/%Y}",
+        "departureDateTo": f"{last_departure:%d/%m/%Y}",
         "adults": query.adults,
         "children": query.children,
         "currency": query.currency,
@@ -111,7 +117,7 @@ def build_arguments(query: FlightQuery, origin: Place, destination: Place) -> di
         first_return = max(shifted(query.return_date, -spread), shifted(query.departure_date, 0))
         arguments |= {
             "returnDate": f"{first_return:%d/%m/%Y}",
-            "returnDateTo": f"{shifted(query.return_date, spread):%d/%m/%Y}",
+            "returnDateTo": f"{min(shifted(query.return_date, spread), latest):%d/%m/%Y}",
         }
         if spread:
             # Counted from landing, so an overnight flight on the exact dates would not fit.
@@ -119,6 +125,9 @@ def build_arguments(query: FlightQuery, origin: Place, destination: Place) -> di
                 "nights_in_dst_from": max(1, query.nights - query.nights_tolerance),
                 "nights_in_dst_to": query.nights + query.nights_tolerance,
             }
+    if query.start_weekdays and query.flex_days:
+        # Kiwi counts from Sunday, which is 0.
+        arguments["fly_days"] = ",".join(str((day + 1) % 7) for day in query.start_weekdays)
     if query.cabin_bags:
         arguments["adults_hand_bags"] = spread_bags(query.cabin_bags, query.adults)
     if query.checked_bags:
@@ -161,6 +170,11 @@ def parse(item: dict[str, Any], query: FlightQuery) -> FlightOffer:
         cabin_bags=bags.get("cabinBag", 0),
         checked_bags=bags.get("checkedBag", 0),
     )
+
+
+def _in_time(offer: FlightOffer, query: FlightQuery) -> bool:
+    back = offer.inbound[0].departure.date() if offer.inbound else None
+    return query.allows(offer.outbound[0].departure.date(), back)
 
 
 def _minutes(leg: dict[str, Any] | None) -> int | None:

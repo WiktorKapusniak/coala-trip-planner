@@ -84,7 +84,7 @@ def test_rejecting_the_chosen_city_and_changing_ones_mind():
 
 
 async def test_ideas_become_a_list_and_the_button_starts_the_search(talk):  # noqa: F811
-    look = {"start": "2027-05-08", "end": "2027-05-15"}
+    look = {"when": {"first_day": "2027-05-08", "last_day": "2027-05-15"}, "nights": 7}
     where = [{"name": "Sicily", "country": "Italy"}, {"name": "Crete", "country": "Greece"}]
     note = {"origins": ["Warszawa"], "adults": 2, "budget": 2500}
     model = Script(
@@ -106,7 +106,7 @@ async def test_ideas_become_a_list_and_the_button_starts_the_search(talk):  # no
     chat.service._engine = Explorer(FLIGHTS, STAYS)
     view = (await chat.say("gdzieś, gdzie ciepło, w maju"))[-1]["view"]
     answers = [m.text for m in model.seen[-1] if isinstance(m, ToolMessage)]
-    assert "Give start and end" in answers[1]
+    assert "when or nights" in answers[1]
     assert "D1 | Katania, Włochy | 2027-05-08 to 2027-05-15 | flight 900 PLN" in answers[2]
     assert "no D9" in answers[3]
     [shown] = [e["ideas"] for e in view["entries"] if e["role"] == "ideas"]
@@ -123,7 +123,7 @@ async def test_ideas_become_a_list_and_the_button_starts_the_search(talk):  # no
 
 
 async def test_places_already_on_cards_are_marked(talk):  # noqa: F811
-    look = {"start": "2027-05-08", "end": "2027-05-15"}
+    look = {"when": {"first_day": "2027-05-08", "last_day": "2027-05-15"}, "nights": 7}
     where = [{"name": "Sicily", "country": "Italy"}, {"name": "Crete", "country": "Greece"}]
     model = Script(
         lines=[
@@ -193,7 +193,7 @@ async def test_polish_name_resolves_to_the_same_city():
 
 
 async def test_place_chosen_in_words_takes_its_dates_from_the_card(talk):  # noqa: F811
-    look = {"start": "2027-05-08", "end": "2027-05-15"}
+    look = {"when": {"first_day": "2027-05-08", "last_day": "2027-05-15"}, "nights": 7}
     model = Script(
         lines=[
             call("update_trip_brief", changes={"origins": ["Warszawa"], "adults": 2}),
@@ -215,5 +215,5 @@ async def test_place_chosen_in_words_takes_its_dates_from_the_card(talk):  # noq
     assert "Crete is the treat: show it too" in model.seen[2][-1].text
     brief = (await chat.say("niech będzie Katania"))[-1]["view"]["brief"]
     assert brief["destination"] == "Katania, Włochy"
-    assert (brief["departure_date"], brief["return_date"]) == (look["start"], look["end"])
+    assert (brief["departure_date"], brief["return_date"]) == ("2027-05-08", "2027-05-15")
     assert "The dates come from the card" in model.seen[-1][-1].text

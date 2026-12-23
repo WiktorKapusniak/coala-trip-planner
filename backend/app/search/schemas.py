@@ -20,7 +20,12 @@ class FlightQuery(BaseModel):
     destination: PlaceName
     departure_date: date
     return_date: date | None = None
-    flex_days: int = Field(0, ge=0, le=7, description="Shift the whole trip by up to N days")
+    flex_days: int = Field(0, ge=0, le=190, description="Shift the whole trip by up to N days")
+    earliest: date | None = Field(None, description="Never leave before this day")
+    latest: date | None = Field(None, description="Never fly back after this day")
+    start_weekdays: list[Annotated[int, Field(ge=0, le=6)]] = Field(
+        [], description="Leave only on these days of the week, Monday is 0"
+    )
     nights_tolerance: int = Field(0, ge=0, le=7, description="Allow the stay to be N nights off")
     adults: int = Field(1, ge=1, le=8)
     children: int = Field(0, ge=0, le=7)
@@ -45,6 +50,13 @@ class FlightQuery(BaseModel):
     @property
     def nights(self) -> int | None:
         return (self.return_date - self.departure_date).days if self.return_date else None
+
+    def allows(self, start: date, end: date | None) -> bool:
+        if self.earliest and start < self.earliest:
+            return False
+        if self.latest and (end or start) > self.latest:
+            return False
+        return not self.start_weekdays or start.weekday() in self.start_weekdays
 
 
 class StayQuery(BaseModel):

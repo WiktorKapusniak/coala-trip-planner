@@ -10,7 +10,9 @@ export function TripStrip({ brief }: { brief: Brief }) {
     { empty: "Dokąd", value: destination },
     {
       empty: "Kiedy",
-      value: start && `${day(start)} – ${end ? day(end) : "?"}${flex(brief.flex_days)}`,
+      value: brief.period && (brief.flex_days || !start)
+        ? loose(brief.period, brief.nights)
+        : start && `${day(start)} – ${end ? day(end) : "?"}${flex(brief.flex_days)}`,
     },
     { empty: "Ile osób", value: people > 0 && plural(people, "osoba", "osoby", "osób") },
     { empty: "Budżet", value: brief.budget && `do ${money(brief.budget)}${brief.budget_per_person ? " na osobę" : ""}` },
@@ -35,5 +37,8 @@ export function TripStrip({ brief }: { brief: Brief }) {
     </ul>
   );
 }
+
+const loose = (period: NonNullable<Brief["period"]>, count: number | null) =>
+  `${day(period.first)} – ${day(period.last)}${count ? `, ${plural(count, "noc", "noce", "nocy")}` : ""}`;
 
 const flex = (days: number) => (days ? ` ±${days}` : "");

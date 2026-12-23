@@ -153,6 +153,9 @@ export type Brief = {
   departure_date: string | null;
   return_date: string | null;
   flex_days: number;
+  /** A loose time the user named. The trip has to fit in it. */
+  period: { first: string; last: string } | null;
+  nights: number | null;
   adults: number | null;
   children_ages: number[];
   budget: number | null;

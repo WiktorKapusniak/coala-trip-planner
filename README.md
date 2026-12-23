@@ -184,6 +184,9 @@ same flight on the airline's own site: the airlines forbid checking their prices
   instead.
 - **Dates**: `flex_days` moves the whole trip and keeps its length. The exact dates are always
   asked about as well.
+  In the chat the model only names a loose time, such as "the second half of September", and the
+  number of nights. `app/agent/period.py` turns it into days, knows the Polish long weekends, and
+  no search leaves that time until the user agrees to it in their own words.
 - **Two one-way tickets** are compared with one return ticket. For the very same flights they must
   be at least 3% cheaper, because they mean two purchases.
 - **Bags** are part of the question, because the cheapest flight with a bag is often another one.

@@ -248,7 +248,13 @@ async def _flights(
     """Flights for the trip note, better ones on nearby dates, and warnings."""
     query = brief.flight_query()
     wider = query.model_copy(
-        update={"flex_days": min(7, query.flex_days + NEARBY_DAYS), "nights_tolerance": 1}
+        update={
+            "flex_days": query.flex_days + NEARBY_DAYS,
+            "nights_tolerance": 1,
+            # Only to tell the user what they would save outside the time they named.
+            "earliest": None,
+            "latest": None,
+        }
     )
     results, others = await asyncio.gather(
         engine.flights(query), engine.flights(wider, compare=False), return_exceptions=True
