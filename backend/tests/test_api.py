@@ -14,7 +14,7 @@ from tests.test_trivago import NOTHING
 @pytest.fixture
 async def client(database):
     transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+    async with httpx.AsyncClient(transport=transport, base_url="http://localhost") as client:
         yield client
     app.dependency_overrides.clear()
     await db.engine.dispose()

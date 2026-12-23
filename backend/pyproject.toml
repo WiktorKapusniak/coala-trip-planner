@@ -17,6 +17,7 @@ dependencies = [
     "psycopg-pool>=3.3.4",
     "psycopg[binary]>=3.3.11",
     "pydantic-settings>=2.16.4",
+    "pyjwt[crypto]>=2.15.1",
     "sqlalchemy[asyncio]>=2.1.10",
     "uvicorn>=0.58.0",
 ]

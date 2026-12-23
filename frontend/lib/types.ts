@@ -140,3 +140,15 @@ export type AiStatus = {
   spent_usd: string;
   limit_usd: number;
 };
+
+export type Me = { email: string | null };
+
+export type TripSummary = {
+  id: string;
+  title: string | null;
+  updated_at: string;
+  destination: string | null;
+  departure_date: string | null;
+  return_date: string | null;
+  chosen: boolean;
+};

@@ -9,7 +9,8 @@ from app.agent.chat import ChatService
 from app.agent.graph import build_agent
 from app.agent.memory import open_memory
 from app.agent.model import build_model, choose_model
-from app.api import chat, search
+from app.api import chat, login, search
+from app.auth import get_login
 from app.config import Settings, settings
 from app.db import SessionFactory
 from app.search.engine import SearchEngine
@@ -35,6 +36,7 @@ def build_engine(config: Settings, client: httpx.AsyncClient) -> SearchEngine:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    get_login()  # stops here when nobody decided how people log in
     async with httpx.AsyncClient(timeout=settings.provider_timeout_seconds) as client:
         engine = build_engine(settings, client)
         model_name = choose_model(settings)
@@ -48,6 +50,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="Coala API", lifespan=lifespan)
+app.include_router(login.router)
 app.include_router(search.router)
 app.include_router(chat.router)
 

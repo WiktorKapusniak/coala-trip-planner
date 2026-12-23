@@ -20,23 +20,23 @@ Google login     └──►  PostgreSQL: trips, chats, offers                 
 - [x] **1. Search engine**: flights, stays, both together, offers saved in the database
 - [x] **2. Agent and chat**: LangChain, trip note, spending limits, offer cards, chosen variant,
   plan of the days
-- [ ] **3. Accounts**: Google login by invitation, trip history and editing
+- [x] **3. Accounts**: Google login by invitation, trip history and editing
 - [ ] **4. Look and PDF**: glass interface in white and yellow, map, mobile, export
 - [ ] **5. Extras**: Apple login, price alerts, sharing and voting
 
-The API has no login yet, so run it only on your own computer until stage 3.
+Until login is set up the app works only on your own computer.
 
 ## Run it
 
 You need Docker.
 
 ```bash
-docker compose up --build
+docker compose up --build -V
 ```
 
 Open <http://localhost:3000> for the chat. The server's own test page is at
 <http://localhost:8000/docs>. Saving a file reloads the running app. After changing packages or
-migrations run the command again.
+migrations run the command again. `-V` refreshes the installed packages; your trips stay.
 
 ## Connect a language model
 
@@ -56,6 +56,32 @@ docker compose up -d
 
 `AI_MODEL` picks another model, for example `anthropic:claude-sonnet-5-6`. A model must have its
 price in `backend/app/agent/costs.py`, because the spending limits depend on it.
+
+## Set up login
+
+Without this everybody is one person called "local", and the server answers only at `localhost`.
+
+1. **Supabase**: create a project at [supabase.com/dashboard](https://supabase.com/dashboard). In
+   Authentication → Sign In / Providers turn off "Allow new users to sign up" and the Email
+   provider. Open the Google provider and copy its callback URL.
+2. **Google**: in [Google Auth Platform](https://console.cloud.google.com/auth/overview) create an
+   app with the audience "External" and publish it. In Clients create a "Web application" with the
+   callback URL as an authorized redirect URI. Paste its client ID and secret in the Google provider
+   in Supabase and turn the provider on.
+3. **Address of the website**: in Authentication → URL Configuration the Site URL has to be
+   `http://localhost:3000`, or your domain on a public server.
+4. **People**: for each person choose Authentication → Users → Add user → Create new user, with
+   their Google address, any long password and "Auto Confirm User".
+5. Put `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `INVITED_EMAILS` in `.env` and run
+   `docker compose up -d`.
+
+There are two locks. Supabase refuses to create an account for a stranger. The server checks every
+question on its own: the signature of the token with the public keys of Supabase, its date and
+project, whether it comes from a Google login, and whether the address is in `INVITED_EMAILS`.
+Removing an address from that line and running `docker compose up -d` shuts the person out at once.
+
+A public server must not have `LOCAL_WITHOUT_LOGIN`. Without it and without Supabase the server does
+not start.
 
 ## How the agent works
 
@@ -149,7 +175,7 @@ docker compose up -d db
 cd backend
 uv sync
 uv run alembic upgrade head
-uv run uvicorn app.main:app --reload
+LOCAL_WITHOUT_LOGIN=true uv run uvicorn app.main:app --reload
 ```
 
 ```bash
@@ -171,6 +197,7 @@ uv run python -m scripts.check_routes      # ten real searches with live prices
 | `app/search/providers/` | One file per source, so each can be replaced |
 | `app/search/schemas.py` | What a question and an offer look like |
 | `app/api/` | Web addresses of the API |
+| `app/auth.py` | Who is asking and whether they are invited |
 | `app/models.py`, `migrations/` | Database tables and their changes |
 
 The website is described in [`frontend/README.md`](frontend/README.md).

@@ -1,30 +1,33 @@
 import uuid
 from collections.abc import AsyncIterator
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.sse import EventSourceResponse
 from pydantic import BaseModel, Field
+from sqlalchemy import exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.chat import ChatService, ChatView, Event
 from app.agent.costs import STAND_IN, spent_this_month
 from app.agent.plan_tools import Kind
+from app.agent.state import TripBrief
+from app.auth import CurrentPerson, get_person
 from app.config import settings
 from app.db import get_session
-from app.models import Conversation
+from app.models import Conversation, Proposal, Trip
 
-router = APIRouter(prefix="/api")
+router = APIRouter(prefix="/api", dependencies=[Depends(get_person)])
 
 
 def get_chat(request: Request) -> ChatService:
     return request.app.state.chat
 
 
-def get_user_key() -> str:
-    """Everyone is the same person until accounts arrive in stage 3."""
-    return "local"
+def get_user_key(person: CurrentPerson) -> str:
+    return person.key
 
 
 Chat = Annotated[ChatService, Depends(get_chat)]
@@ -36,6 +39,7 @@ async def own_conversation(
     conversation_id: uuid.UUID, session: Session, user_key: UserKey
 ) -> uuid.UUID:
     conversation = await session.get(Conversation, conversation_id)
+    # The same answer for both, so nobody learns that somebody else's trip exists.
     if conversation is None or conversation.user_key != user_key:
         raise HTTPException(404, "Conversation not found")
     return conversation.id
@@ -69,6 +73,63 @@ async def ai_status(request: Request, session: Session, user_key: UserKey) -> Ai
     )
 
 
+class TripSummary(BaseModel):
+    """One line on the list of trips. Place and dates come from the newest cards."""
+
+    id: uuid.UUID
+    title: str | None
+    updated_at: datetime
+    destination: str | None = None
+    departure_date: date | None = None
+    return_date: date | None = None
+    chosen: bool
+
+
+async def note_activity(
+    session: AsyncSession, conversation_id: uuid.UUID, text: str | None = None
+) -> None:
+    """Moves the trip to the top of the list. The first message becomes its title."""
+    changes = {"updated_at": func.now()}
+    if text:
+        changes["title"] = func.coalesce(Conversation.title, text[:120])
+    await session.execute(
+        update(Conversation).where(Conversation.id == conversation_id).values(changes)
+    )
+    await session.commit()
+
+
+@router.get("/conversations")
+async def list_conversations(session: Session, user_key: UserKey) -> list[TripSummary]:
+    newest_brief = (
+        select(Proposal.brief)
+        .where(Proposal.conversation_id == Conversation.id)
+        .order_by(Proposal.created_at.desc())
+        .limit(1)
+        .scalar_subquery()
+    )
+    rows = await session.execute(
+        select(Conversation, newest_brief, exists().where(Trip.conversation_id == Conversation.id))
+        .where(Conversation.user_key == user_key)
+        .order_by(Conversation.updated_at.desc())
+        .limit(100)
+    )
+    summaries = []
+    for conversation, saved, chosen in rows:
+        brief = TripBrief.model_validate(saved or {})
+        summaries.append(
+            TripSummary(
+                id=conversation.id,
+                title=conversation.title,
+                updated_at=conversation.updated_at,
+                destination=brief.destination,
+                departure_date=brief.departure_date,
+                return_date=brief.return_date,
+                chosen=chosen,
+            )
+        )
+    return summaries
+
+
 @router.post("/conversations", status_code=201)
 async def start_conversation(chat: Chat, session: Session, user_key: UserKey) -> ChatView:
     conversation = Conversation(id=uuid.uuid4(), user_key=user_key)
@@ -84,9 +145,14 @@ async def read_conversation(conversation_id: ConversationId, chat: Chat) -> Chat
 
 @router.post("/conversations/{conversation_id}/messages", response_class=EventSourceResponse)
 async def send_message(
-    conversation_id: ConversationId, message: NewMessage, chat: Chat, user_key: UserKey
+    conversation_id: ConversationId,
+    message: NewMessage,
+    chat: Chat,
+    session: Session,
+    user_key: UserKey,
 ) -> AsyncIterator[Event]:
     text = message.text.strip()
+    await note_activity(session, conversation_id, text)
     async for event in chat.send(
         conversation_id, user_key, text, message.choice, message.destination
     ):
@@ -95,7 +161,8 @@ async def send_message(
 
 @router.post("/conversations/{conversation_id}/retry", response_class=EventSourceResponse)
 async def retry_answer(
-    conversation_id: ConversationId, chat: Chat, user_key: UserKey
+    conversation_id: ConversationId, chat: Chat, session: Session, user_key: UserKey
 ) -> AsyncIterator[Event]:
+    await note_activity(session, conversation_id)
     async for event in chat.retry(conversation_id, user_key):
         yield event

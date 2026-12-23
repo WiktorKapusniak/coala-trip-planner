@@ -98,7 +98,7 @@ async def talk(database):
         await session.execute(delete(ModelCall))
         await session.commit()
     transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+    async with httpx.AsyncClient(transport=transport, base_url="http://localhost") as client:
 
         def start(model: BaseChatModel, name: str = HAIKU, **limits) -> Talk:
             settings = Settings(_env_file=None, **limits)
