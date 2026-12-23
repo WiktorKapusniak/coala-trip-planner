@@ -199,10 +199,8 @@
         <td class="hour">{{ item.hour or "" }}</td>
         <td>
           {{ item.what }}
-          {% if item.place %}
-          <br>{{ link(item.map_url, item.place) }}
-          {% endif %}
-          {% if item.note %}<br><span class="muted">{{ item.note }}</span>{% endif %}
+          {%- if item.place %}<br>{{ link(item.map_url, item.place) }}{% endif %}
+          {%- if item.note %}<br><span class="muted">{{ item.note }}</span>{% endif %}
         </td>
       </tr>
       {% endfor %}

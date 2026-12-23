@@ -47,6 +47,8 @@ export type StayOffer = Offer & {
   rating: number | null;
   reviews: number | null;
   location_hint: string | null;
+  /** Metres in a straight line, known only when the user wants to be near a beach. */
+  beach_m?: number | null;
   image_url: string | null;
   conditions: string[];
 };
@@ -87,6 +89,9 @@ export type Variant = {
   total_price: string;
   currency: string;
   over_budget: string | null;
+  /** What it costs more than the cheapest variant, and what is better in it. */
+  extra_price: string | null;
+  gains: string[];
   airline_links: { airline: string; route: string; url: string }[];
 };
 

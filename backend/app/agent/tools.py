@@ -7,19 +7,23 @@ from langchain.tools import tool
 from langgraph.types import Command
 from pydantic import BaseModel, Field, ValidationError
 
+from app.agent.compare import gains
 from app.agent.context import Runtime, answer
 from app.agent.finder import (
     OFFER_KEYS,
     Found,
     Pair,
     best_left,
+    cheapest_stays,
     find_offers,
+    good_stays,
     is_direct,
     is_shared,
     kiwi_price,
     pair_up,
     returns_elsewhere,
     splits,
+    standard,
     strengths,
 )
 from app.agent.idea_tools import IDEA_TOOLS, latest_idea, places_shown, with_destination
@@ -163,7 +167,8 @@ Nothing about the price or budget.
                 continue
             try:
                 pair = _pair(choice, offers, brief, tour)
-                _check_standard(kind, pair, best_left(kind, pairs, taken), offers, brief)
+                best = best_left(kind, pairs, taken, brief)
+                _check_standard(kind, pair, best, offers, brief)
             except ValueError as error:
                 return answer(runtime, f"Not shown. {kind}: {error}")
             variant = _variant(kind, pair, choice.why)
@@ -174,6 +179,7 @@ Nothing about the price or budget.
             variants.append(variant)
             taken.append(pair)
             budget_notes.append(_budget_note(kind, pair, brief))
+            budget_notes.append(_extra_note(kind, pair, cheapest))
         proposal = Proposal(
             id=uuid.uuid4(),
             conversation_id=runtime.context.conversation_id,
@@ -275,8 +281,9 @@ def _check_standard(
     """The model may swap a suggested pair for an equally good one, not for a worse one."""
     if best is None:
         return
-    lacks = [s for s in strengths(kind, best) if s not in strengths(kind, pair)]
-    weaker = len(strengths(kind, pair)) < len(strengths(kind, best))
+    has = strengths(kind, pair, brief)
+    lacks = [s for s in strengths(kind, best, brief) if s not in has]
+    weaker = standard(kind, pair, brief) < standard(kind, best, brief)
     budget = brief.total_budget()
     too_dear = budget is not None and pair.total <= budget < best.total
     if weaker and not too_dear:
@@ -318,6 +325,11 @@ def _budget_note(kind: str, pair: Pair, brief: TripBrief) -> str | None:
     return f"{kind}: {'within' if left >= 0 else 'OVER'} budget by {abs(left)} PLN."
 
 
+def _extra_note(kind: str, pair: Pair, cheapest: Pair) -> str:
+    better = ", ".join(gains(pair, cheapest)) or "nothing the code can name"
+    return f"{kind} costs {pair.total - cheapest.total} PLN more than cheapest and gives: {better}."
+
+
 def _same_offers(one: dict[str, Any], other: dict[str, Any]) -> bool:
     return all(one[key] == other[key] for key in OFFER_KEYS)
 
@@ -357,19 +369,23 @@ def describe(found: Found, numbers: dict[str, str], brief: TripBrief) -> str:
 
 
 def _dates_compared(found: Found) -> list[str]:
-    """Only the best dates get a second opinion on flights and a full list of stays."""
+    """Only the best dates get a second opinion on flights, so other prices would mislead."""
     prices: dict[Any, list[str]] = {}
     for flight in found.flights:
         if price := kiwi_price(flight):
             prices.setdefault(flight.dates, []).append(f"{price:.0f}")
     if len(prices) < 2:
         return []
-    listed = "; ".join(f"{d[0]} to {d[1]}: {min(p, key=int)} PLN" for d, p in prices.items())
-    return [
-        "== To compare the dates ==",
-        f"Cheapest flight on each, from one source: {listed}. Do not compare the other prices "
-        "between dates. Good stays were checked only on the dates of the suggested pairs.",
-    ]
+    stays = cheapest_stays(good_stays(found.stays))
+    lines = ["== To compare the dates: use only these prices, they come from the same sources =="]
+    for dates, options in prices.items():
+        flight = min(map(int, options))
+        line = f"{dates[0]} to {dates[1]}: cheapest flight {flight}"
+        if stay := stays.get(dates):
+            whole = flight + round(stay.total_price)
+            line += f" + cheapest stay rated 8.0 or more {stay.total_price:.0f} = {whole}"
+        lines.append(f"{line} PLN")
+    return lines
 
 
 def _nearby_lines(found: Found) -> list[str]:
@@ -418,8 +434,10 @@ def _stay_line(offer: StayOffer) -> str:
         _plain(offer.name),
         f"rating {offer.rating} ({offer.reviews or 0} reviews)" if offer.rating else "no rating",
         f"{offer.stars} stars" if offer.stars else None,
-        "SHARED FLAT OR HOSTEL" if is_shared(offer) else None,
-        _plain(offer.location_hint) if offer.location_hint else None,
+        "SHARED FLAT OR HOSTEL" if is_shared(offer) else offer.stay_type,
+        f"beach {offer.beach_m} m" if offer.beach_m is not None else None,
+        f"centre {offer.centre_m} m" if offer.centre_m is not None else None,
+        _plain(offer.location_hint) if offer.location_hint and offer.centre_m is None else None,
         _plain(", ".join(offer.amenities[:4])) if offer.amenities else None,
         _plain(", ".join(offer.conditions)) if offer.conditions else None,
     ]

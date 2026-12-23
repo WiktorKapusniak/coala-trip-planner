@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.agent.compare import gains
 from app.agent.context import AgentContext
 from app.agent.explorer import Idea
 from app.agent.failures import explain
@@ -49,6 +50,9 @@ class Variant(BaseModel):
     total_price: Decimal
     currency: str
     over_budget: Decimal | None = None
+    # What the variant costs more than the cheapest one, and what is better in it.
+    extra_price: Decimal | None = None
+    gains: list[str] = []
     airline_links: list[AirlineLink] = []
 
 
@@ -402,8 +406,10 @@ def _proposal_view(row: Proposal, offers: dict[uuid.UUID, AnyOffer]) -> Proposal
     variants = []
     brief = TripBrief.model_validate(row.brief)
     checked = []
+    pairs = {saved["kind"]: Pair.of(saved, offers) for saved in row.variants}
+    cheapest = pairs["cheapest"]
     for saved in row.variants:
-        pair = Pair.of(saved, offers)
+        pair = pairs[saved["kind"]]
         flight = pair.flight
         checked += [o.checked_at for o in (flight, *pair.stays, pair.tour) if o]
         variants.append(
@@ -417,6 +423,8 @@ def _proposal_view(row: Proposal, offers: dict[uuid.UUID, AnyOffer]) -> Proposal
                 total_price=pair.total,
                 currency=pair.stay.currency,
                 over_budget=_over(brief, pair.total),
+                extra_price=pair.total - cheapest.total if pair is not cheapest else None,
+                gains=gains(pair, cheapest) if pair is not cheapest else [],
                 airline_links=airline_links(flight, brief.adults or 1, brief.children_ages)
                 if flight
                 else [],

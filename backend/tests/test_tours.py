@@ -6,7 +6,8 @@ from decimal import Decimal
 import httpx
 import pytest
 
-from app.agent.finder import find_offers, splits
+from app.agent.compare import gains
+from app.agent.finder import _contenders, find_offers, splits
 from app.agent.plan_tools import PlanDay, build_plan, check_days, tour_days
 from app.agent.state import BriefChanges, LongTour, TripBrief
 from app.agent.tour_card import TourCard
@@ -217,6 +218,17 @@ async def test_tour_replaces_a_part_of_the_stay():
     assert cheapest.dates == (START, END)
     assert found.suggestions["sensible"].total == 1000 + 600 + 100 + 400
     assert len({(q.check_in, q.check_out) for q in engine.stay_queries}) == 4
+    assert gains(found.suggestions["sensible"], cheapest) == [
+        "przed wycieczką: ocena gości 9 zamiast 5"
+    ]
+
+
+def test_stay_by_the_beach_is_not_lost_before_a_tour():
+    stays = [stay(price, 9, 4).model_copy(update={"name": f"H{price}"}) for price in range(1, 9)]
+    by_the_beach = stay(900, 9, 4).model_copy(update={"beach_m": 100})
+    near = BRIEF.model_copy(update={"near": ["beach"]})
+    assert by_the_beach in _contenders([*stays, by_the_beach], near)
+    assert by_the_beach not in _contenders([*stays, by_the_beach], BRIEF)
 
 
 def card(number="T1", offer=None, **words) -> TourCard:

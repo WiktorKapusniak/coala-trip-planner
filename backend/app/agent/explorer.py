@@ -14,9 +14,9 @@ from app.search.providers.base import ProviderError
 from app.search.schemas import CityFlight, StayOffer
 
 # Pricing the stays in one city takes about ten seconds, all cities at the same time.
-MAX_CITIES = 6
+MAX_CITIES = 8
 # A few more, because some of them will turn out to be rejected or unknown.
-MAX_CANDIDATES = 12
+MAX_CANDIDATES = 14
 RATING = "8.0"
 MIN_REVIEWS = 50
 # A slow source must not hold back the answer: the rest is enough to choose from.

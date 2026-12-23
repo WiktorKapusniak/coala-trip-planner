@@ -6,6 +6,7 @@ import type {
   Proposal,
   Segment,
   StayOffer,
+  StayType,
   Variant,
   Wait,
 } from "@/lib/types";
@@ -14,6 +15,15 @@ import { OfferLink } from "./offer-link";
 import { PdfButton } from "./pdf-button";
 
 const NAMES = { cheapest: "Najtańszy", sensible: "Rozsądny", comfortable: "Wygodny" };
+
+const TYPES: Record<StayType, string> = {
+  hotel: "hotel",
+  aparthotel: "aparthotel",
+  apartment: "apartament",
+  guesthouse: "pensjonat",
+  hostel: "hostel",
+  resort: "ośrodek wypoczynkowy",
+};
 
 type Props = {
   /** The conversation, for the PDF of the chosen variant. */
@@ -89,6 +99,7 @@ function VariantCard({ trip, variant, chosen, outings, onChoose }: CardProps) {
           </p>
         )}
         <p className="mt-2.5 text-[0.9375rem] text-pretty">{variant.why}</p>
+        <ExtraMoney variant={variant} />
       </header>
 
       {/* Stays empty without a flight, so that the rows below still match. */}
@@ -184,6 +195,23 @@ function VariantCard({ trip, variant, chosen, outings, onChoose }: CardProps) {
   );
 }
 
+/** The code finds the differences, so the card never promises what is not in the offer. */
+function ExtraMoney({ variant }: { variant: Variant }) {
+  if (!Number(variant.extra_price) || !variant.gains.length) return null;
+  return (
+    <div className="mt-2.5 text-[0.9375rem]">
+      <p className="font-medium">
+        Za {money(variant.extra_price!, variant.currency)} więcej niż najtańszy
+      </p>
+      <ul className="mt-0.5 list-disc pl-4.5 text-muted">
+        {variant.gains.map((gain) => (
+          <li key={gain}>{gain}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function Stay({ stay }: { stay: StayOffer }) {
   return (
     <>
@@ -192,7 +220,7 @@ function Stay({ stay }: { stay: StayOffer }) {
         {day(stay.check_in)} – {day(stay.check_out)}, {nights(stay.check_in, stay.check_out)}
       </p>
       <p className="text-[0.9375rem] text-muted">
-        {[rating(stay), stay.location_hint].filter(Boolean).join(", ")}
+        {[describe(stay), stay.location_hint, beach(stay)].filter(Boolean).join(", ")}
       </p>
       {stay.conditions.length > 0 && (
         <p className="text-[0.9375rem] text-muted">{sentence(stay.conditions)}</p>
@@ -298,11 +326,21 @@ function describeWait(wait: Wait): string {
   return `${change}, ${duration(wait.minutes)}${wait.overnight ? ", w nocy" : ""}`;
 }
 
-function rating(stay: StayOffer): string {
+function describe(stay: StayOffer): string {
   const parts = [];
+  if (stay.stay_type) parts.push(TYPES[stay.stay_type]);
   if (stay.stars) parts.push(plural(stay.stars, "gwiazdka", "gwiazdki", "gwiazdek"));
   parts.push(stay.rating ? `ocena ${stay.rating.toLocaleString("pl-PL")}` : "bez ocen gości");
-  return parts.join(", ");
+  const text = parts.join(", ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** A line on the map is shorter than a walk, so it is rounded and called approximate. */
+function beach({ beach_m: metres }: StayOffer): string | null {
+  if (metres == null) return null;
+  if (metres < 1000) return `ok. ${Math.max(50, Math.round(metres / 50) * 50)} m do plaży`;
+  const km = (metres / 1000).toLocaleString("pl-PL", { maximumFractionDigits: 1 });
+  return `ok. ${km} km do plaży`;
 }
 
 /** "Bez śniadania" and "Oferta bezzwrotna" become "Bez śniadania, oferta bezzwrotna". */

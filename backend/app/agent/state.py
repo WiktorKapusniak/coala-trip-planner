@@ -9,6 +9,7 @@ from app.search.places import plain
 from app.search.schemas import FlightQuery, PlaceName, StayQuery
 
 Rating = Literal["7.0", "7.5", "8.0", "8.5"]
+Near = Literal["beach", "centre"]
 Age = Annotated[int, Field(ge=0, le=17)]
 
 
@@ -48,6 +49,7 @@ class TripBrief(BaseModel):
     accept_tiring: bool = False
     min_rating: Rating | None = None
     min_stars: int | None = None
+    near: list[Near] = []
     budget: int | None = None
     budget_per_person: bool = False
     style: str | None = None
@@ -177,7 +179,8 @@ class BriefChanges(BaseModel):
         ge=0,
         le=7,
         description="How many days the whole trip may move either way. Never past the time the "
-        "user named: 3 for one week, 7 for two weeks or a month",
+        "user named. A week in the second half of September: 19 to 26 September with 4. Seven "
+        "nights in the third or fourth week of July: 18 to 25 July with 3",
     )
     adults: int | None = Field(None, ge=1, le=8)
     children_ages: list[Age] | None = Field(None, max_length=7)
@@ -193,6 +196,11 @@ class BriefChanges(BaseModel):
     )
     min_rating: Rating | None = Field(None, description="Lowest guest rating of the stay")
     min_stars: int | None = Field(None, ge=1, le=5, description="Lowest hotel standard")
+    near: list[Near] | None = Field(
+        None,
+        description="What the stay should be close to. beach when they come to lie on it or ask "
+        "for it, centre when they come for the city. [] when it no longer matters",
+    )
     budget: int | None = Field(
         None, ge=1, description="The amount the user gave, in PLN, for the whole trip"
     )

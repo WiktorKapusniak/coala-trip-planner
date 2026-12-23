@@ -16,6 +16,7 @@ from app.db import SessionFactory
 from app.search.engine import SearchEngine
 from app.search.places import PlaceResolver
 from app.search.providers.base import PlaceError, ProviderError
+from app.search.providers.beaches import Beaches
 from app.search.providers.kiwi import KiwiFlights
 from app.search.providers.mcp_tools import McpToolCaller
 from app.search.providers.nbp import Rates
@@ -46,6 +47,7 @@ async def open_engine(config: Settings, client: httpx.AsyncClient) -> AsyncItera
             trivago=TrivagoStays(trivago),
             google=google,
             skiplagged=SkiplaggedFlights(skiplagged) if config.use_skiplagged else None,
+            beaches=Beaches(client),
             tours=TourSearch(places, ViatorTours(viator), TourRadarTours(tourradar, Rates(client))),
         )
 
