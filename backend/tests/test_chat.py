@@ -247,7 +247,8 @@ async def test_choice_and_plan_are_saved_and_checked(talk):
     unnamed = {"what": "Mecz Barcelony", "hour": "18:00", "place": "Camp Nou"}
     match = unnamed | {"match": "M1"}
     too_late = [*week, day(15, {"what": "Kolacja", "hour": "21:00", "place": "Port"})]
-    good = [week[0], day(9, match), *week[2:], day(15)]
+    airport = {"what": "Bądź na lotnisku", "hour": "07:00", "place": "Aeropuerto de Barcelona"}
+    good = [week[0], day(9, match), *week[2:], day(15, airport)]
     no_number = [week[0], day(9, unnamed), *good[2:]]
     model = Script(
         lines=[

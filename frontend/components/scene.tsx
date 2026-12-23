@@ -1,4 +1,12 @@
-type Picture = "bridge" | "city" | "coast" | "fjord" | "mountains" | "volcano";
+export type Picture =
+  | "beach"
+  | "bridge"
+  | "city"
+  | "coast"
+  | "fjord"
+  | "harbour"
+  | "mountains"
+  | "volcano";
 
 /** The server does not say what a place looks like, so the name decides. */
 const PICTURES: Record<string, Picture[]> = {
@@ -13,44 +21,55 @@ const PICTURES: Record<string, Picture[]> = {
   Madryt: ["city"],
   Sewilla: ["bridge"],
   Ateny: ["city"],
-  Albania: ["coast"],
+  Albania: ["beach", "coast"],
   Andora: ["mountains"],
   Austria: ["city", "mountains"],
-  Chorwacja: ["coast"],
-  Cypr: ["coast"],
-  Czarnogóra: ["coast", "mountains"],
-  Egipt: ["coast"],
+  Chorwacja: ["coast", "harbour"],
+  Cypr: ["beach", "coast"],
+  Czarnogóra: ["harbour", "mountains", "coast"],
+  Egipt: ["beach"],
   Finlandia: ["fjord"],
-  Grecja: ["coast"],
+  Grecja: ["coast", "harbour", "beach"],
   Gruzja: ["mountains"],
-  Hiszpania: ["coast", "city", "bridge"],
+  Hiszpania: ["beach", "harbour", "coast", "city"],
   Islandia: ["volcano", "fjord"],
-  Malta: ["coast"],
+  Malta: ["harbour", "coast"],
   Norwegia: ["fjord", "mountains"],
-  Portugalia: ["bridge", "coast"],
+  Portugalia: ["bridge", "harbour", "beach"],
   Szwajcaria: ["mountains"],
   Szwecja: ["fjord", "city"],
   Słowenia: ["mountains"],
-  Tunezja: ["coast"],
-  Turcja: ["coast", "city"],
+  Tunezja: ["beach", "coast"],
+  Turcja: ["beach", "city", "coast"],
   Węgry: ["bridge", "city"],
-  Włochy: ["coast", "bridge", "city"],
+  Włochy: ["harbour", "coast", "bridge", "city"],
 };
+
+/** From the city, or else from the country. */
+const picturesOf = (place: string | null) =>
+  (place?.split(", ") ?? []).map((name) => PICTURES[name]).find(Boolean) ?? ["city", "bridge"];
+
+/** For places shown side by side: a picture not used yet, or else the one used longest ago. */
+export function differentPictures(places: string[]): Picture[] {
+  const taken: Picture[] = [];
+  const last = (picture: Picture) => taken.lastIndexOf(picture);
+  for (const place of places)
+    taken.push(picturesOf(place).reduce((best, next) => (last(next) < last(best) ? next : best)));
+  return taken;
+}
 
 type Props = {
   /** "City, Country" as on the card. */
   place: string | null;
-  /** Neighbours from one country get different pictures. */
-  index?: number;
+  /** One from `differentPictures`. Without it the first picture of the place. */
+  picture?: Picture;
   className?: string;
   /** Where the sun stands, from the left edge. */
   sun?: string;
 };
 
 /** A drawn view with the sun behind it. Only decoration, so screen readers skip it. */
-export function Scene({ place, index = 0, className = "", sun = "70%" }: Props) {
-  const names = place?.split(", ") ?? [];
-  const pictures = names.map((name) => PICTURES[name]).find(Boolean) ?? ["city", "bridge"];
+export function Scene({ place, picture, className = "", sun = "70%" }: Props) {
   return (
     <div
       aria-hidden
@@ -62,7 +81,7 @@ export function Scene({ place, index = 0, className = "", sun = "70%" }: Props) 
       />
       <div
         className="absolute inset-0 bg-cover bg-position-[50%_35%]"
-        style={{ backgroundImage: `url(/scenes/${pictures[index % pictures.length]}.svg)` }}
+        style={{ backgroundImage: `url(/scenes/${picture ?? picturesOf(place)[0]}.svg)` }}
       />
     </div>
   );
