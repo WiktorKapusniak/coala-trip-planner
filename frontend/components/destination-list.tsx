@@ -1,5 +1,7 @@
 import { checkedAt, day, money, nights, plural } from "@/lib/format";
 import type { Idea, Ideas } from "@/lib/types";
+import { Button } from "./button";
+import { Scene } from "./scene";
 
 type Props = {
   ideas: Ideas;
@@ -7,21 +9,22 @@ type Props = {
   onChoose?: (name: string) => void;
 };
 
-/** Places to go with rough prices. One list, not cards, because here you compare the sums. */
+/** Places to go with rough prices. On a phone the cards lie in one row to swipe. */
 export function DestinationList({ ideas, chosen, onChoose }: Props) {
   return (
-    <section aria-label="Pomysły na kierunek" className="flex flex-col gap-3">
-      <ul className="divide-y divide-line overflow-hidden rounded-3xl border border-line bg-white">
-        {ideas.cards.map((idea) => (
+    <section aria-label="Pomysły na kierunek" className="flex flex-col gap-4">
+      <ul className="swipe -mx-4 grid scroll-px-4 auto-cols-[min(84%,21rem)] grid-flow-col gap-4 px-4 py-1 sm:-mx-5 sm:scroll-px-5 sm:px-5 lg:auto-cols-[minmax(0,26rem)]">
+        {ideas.cards.map((idea, index) => (
           <Destination
             key={idea.name}
             idea={idea}
+            picture={sameCountry(ideas.cards.slice(0, index), idea)}
             chosen={idea.name === chosen}
             onChoose={onChoose}
           />
         ))}
       </ul>
-      <p className="text-sm text-pretty text-muted">
+      <p className="max-w-prose text-[0.9375rem] text-pretty text-muted">
         Ceny orientacyjne, razem dla {plural(ideas.people, "osoby", "osób", "osób")}, sprawdzone{" "}
         {checkedAt(ideas.cards[0].checked_at)}. Nocleg to najtańszy z oceną co najmniej 8. Dokładnie
         porównam ceny, gdy wybierzesz kierunek.
@@ -30,53 +33,66 @@ export function DestinationList({ ideas, chosen, onChoose }: Props) {
   );
 }
 
-type RowProps = { idea: Idea; chosen: boolean; onChoose?: (name: string) => void };
+type CardProps = {
+  idea: Idea;
+  /** Which of the country's pictures to show. */
+  picture: number;
+  chosen: boolean;
+  onChoose?: (name: string) => void;
+};
 
-function Destination({ idea, chosen, onChoose }: RowProps) {
+function Destination({ idea, picture, chosen, onChoose }: CardProps) {
   const [city, country] = idea.name.split(", ");
   return (
     <li
-      className={`grid gap-4 p-5 sm:grid-cols-[1fr_auto] sm:gap-8 sm:p-6 ${
-        chosen ? "bg-sun-soft" : ""
+      className={`relative flex flex-col justify-end overflow-hidden rounded-[2.125rem] bg-[#d3dbe5] p-2.5 pt-52 ring-ink ${
+        chosen ? "ring-2" : ""
       }`}
     >
-      <div>
-        <h2 className="text-2xl font-semibold tracking-tight">
-          {city} <span className="text-base font-normal tracking-normal text-muted">{country}</span>
+      <Scene
+        place={idea.name}
+        index={picture}
+        className="absolute inset-x-0 top-0 aspect-4/3 min-h-72 w-full mask-b-from-75%"
+      />
+      <div className="glass-panel relative flex flex-1 flex-col gap-2.5 rounded-[1.625rem] p-4.5">
+        <h2 className="text-[1.6875rem] leading-[1.1] font-semibold tracking-[-0.03em] break-words">
+          {city}{" "}
+          <span className="text-base font-normal tracking-normal text-muted">{country}</span>
         </h2>
-        <p className="mt-1 max-w-prose text-pretty">{idea.why}</p>
-        <p className="mt-2 text-sm text-muted">
-          {day(idea.departure)} – {day(idea.back)}, {nights(idea.departure, idea.back)}
-          {idea.from_airport && `, z ${idea.from_airport} ${stops(idea.stops ?? 0)}`}
-        </p>
-      </div>
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 sm:flex-col sm:text-right">
         <div>
-          <p className="text-2xl font-semibold tracking-tight tabular-nums">
-            ok. {rough(idea.total_price)}
-          </p>
-          <p className="text-sm text-muted tabular-nums">
+          <p className="text-[1.3125rem] tabular-nums">ok. {rough(idea.total_price)}</p>
+          <p className="text-[0.9375rem] text-muted tabular-nums">
             {idea.flight_price && `lot ${rough(idea.flight_price)}, `}
             nocleg {rough(idea.stay_price)}
           </p>
-          {idea.over_budget && <p className="text-sm font-medium">Ponad budżet</p>}
+          {idea.over_budget && (
+            <p className="mt-1.5 w-fit rounded-lg bg-white/85 px-2 py-0.5 text-[0.9375rem] font-medium">
+              Ponad budżet
+            </p>
+          )}
         </div>
+        <p className="text-[0.9375rem] text-pretty">{idea.why}</p>
+        <p className="text-[0.9375rem] text-pretty text-muted">
+          {day(idea.departure)} – {day(idea.back)}, {nights(idea.departure, idea.back)}
+          {idea.from_airport && `, z ${idea.from_airport} ${stops(idea.stops ?? 0)}`}
+        </p>
         {chosen ? (
-          <p className="py-2.5 text-sm font-semibold">Wybrany kierunek</p>
+          <p className="mt-auto py-3 text-center font-semibold">Wybrany kierunek</p>
         ) : (
           onChoose && (
-            <button
-              onClick={() => onChoose(idea.name)}
-              className="rounded-2xl bg-sun px-4 py-2.5 text-sm font-semibold hover:bg-[#ffcc00]"
-            >
+            <Button onClick={() => onChoose(idea.name)} className="mt-auto">
               Sprawdź dokładnie
-            </button>
+            </Button>
           )
         )}
       </div>
     </li>
   );
 }
+
+/** Two cities in one country should not look the same. */
+const sameCountry = (cards: Idea[], idea: Idea) =>
+  cards.filter((card) => card.name.split(", ")[1] === idea.name.split(", ")[1]).length;
 
 /** A rough price should not look exact: 1337 -> 1340 zł. */
 const rough = (price: string) => money(Math.round(Number(price) / 10) * 10);

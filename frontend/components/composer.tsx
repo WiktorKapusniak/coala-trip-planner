@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Button } from "./button";
 
 type Props = { busy: boolean; hint: string; onSend: (text: string) => void };
 
@@ -20,7 +21,7 @@ export function Composer({ busy, hint, onSend }: Props) {
         event.preventDefault();
         submit();
       }}
-      className="flex items-end gap-2 rounded-[1.75rem] border border-line bg-white/80 p-2 shadow-[0_8px_30px_-12px_rgb(29_29_31/0.25)] focus-within:border-ink"
+      className="glass flex items-end gap-2 rounded-[2.125rem] p-2 outline-ink focus-within:outline sm:p-2.5"
     >
       <textarea
         aria-label="Wiadomość"
@@ -37,15 +38,11 @@ export function Composer({ busy, hint, onSend }: Props) {
           }
         }}
         placeholder={hint}
-        className="field-sizing-content max-h-40 min-h-11 flex-1 resize-none bg-transparent px-4 py-2.5 outline-none placeholder:text-muted"
+        className="field-sizing-content max-h-40 min-h-12 min-w-0 flex-1 resize-none bg-transparent py-3 pr-1 pl-4 text-lg leading-6 outline-none placeholder:text-muted"
       />
-      <button
-        type="submit"
-        disabled={!ready}
-        className="h-11 rounded-full bg-sun px-6 font-semibold disabled:bg-mist disabled:text-muted"
-      >
+      <Button type="submit" disabled={!ready}>
         Wyślij
-      </button>
+      </Button>
     </form>
   );
 }
