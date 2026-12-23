@@ -65,7 +65,8 @@ price in `backend/app/agent/costs.py`, because the spending limits depend on it.
    city there and the cheapest stay rated 8.0 or more. That takes 6–8 seconds and uses no SerpApi
    requests. `show_destinations` shows three or four of them with rough prices. Rejected places are
    kept in the trip note with the reason, and code never offers them again.
-3. `search_offers` runs the search engine for that note, once there is a destination, and gives every offer a short number.
+3. `search_offers` runs the search engine once the note has a destination, and gives every offer a
+   short number.
 4. `propose_trip` shows three variants. Code picks the cheapest. The model points to the other two
    by number, and the prices and links on the cards come from the database. Code refuses a pair that
    is weaker than the one it suggested, unless the user ruled that one out or it breaks the budget.
@@ -126,9 +127,9 @@ flight on the airline's own site: the airlines forbid checking their prices auto
 
 - **Place names** are translated first. Kiwi reads the Polish "Rzym" as Tobago, so it gets "Rome",
   and offers to a wrong city, or with a return from another city, are dropped. Airports have their
-  Polish names too: "Modlin" is WMI. The exact search
-  refuses countries, big islands and continents, because the middle of Crete is not a place to look
-  for a hotel. The agent offers cities there instead.
+  Polish names too: "Modlin" is WMI. The exact search refuses countries, big islands and continents,
+  because the middle of Crete is not a place to look for a hotel. The agent offers cities there
+  instead.
 - **Dates**: `flex_days` moves the whole trip and keeps its length. The exact dates are always
   asked about as well.
 - **Bags** are part of the question, because the cheapest flight with a bag is often another one.
