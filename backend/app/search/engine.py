@@ -26,7 +26,8 @@ from app.search.schemas import (
 )
 
 MAX_FLIGHTS = 20
-MAX_STAYS = 30
+# The cheapest first, so a short list would lose the good ones behind the cheap flats.
+MAX_STAYS = 60
 MAX_DATES = 5
 TRIP_DATE_OPTIONS = 3
 STAYS_PER_DATE = 3

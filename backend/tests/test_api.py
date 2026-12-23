@@ -21,7 +21,7 @@ async def client(database):
 
 
 async def test_saved_offer_can_be_read_back(client):
-    fake = engine(FakeTool(), FakeTool(load("trivago_barcelona.json"), NOTHING, NOTHING))
+    fake = engine(FakeTool(), FakeTool(load("trivago_barcelona.json"), *[NOTHING] * 4))
     app.dependency_overrides[get_engine] = lambda: fake
     question = {"destination": "Barcelona", "check_in": "2027-05-08", "check_out": "2027-05-15"}
     response = await client.post("/api/search/stays", json=question)

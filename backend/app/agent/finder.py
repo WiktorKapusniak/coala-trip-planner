@@ -295,9 +295,9 @@ def strengths(kind: str, pair: Pair) -> list[str]:
 
 
 def is_shared(stay: StayOffer) -> bool:
-    """A room in somebody's flat or a hostel. The name says it, or the kind of the stay that
-    Trivago puts in its link: many hostels do not call themselves one."""
-    return bool(SHARED.search(stay.name)) or "/hostel-schronisko-" in stay.url
+    """A room in somebody's flat or a hostel. The name says it, or the kind of the stay: many
+    hostels do not call themselves one."""
+    return stay.stay_type == "hostel" or bool(SHARED.search(stay.name))
 
 
 def returns_elsewhere(flight: FlightOffer) -> bool:

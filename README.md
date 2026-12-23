@@ -175,6 +175,8 @@ same flight on the airline's own site: the airlines forbid checking their prices
 - **Bags** are part of the question, because the cheapest flight with a bag is often another one.
 - **Stays**: one Trivago request returns popular hotels, not the cheapest. The engine keeps asking
   for "anything cheaper" until there is nothing left. `price_floor_confirmed` says if it got there.
+  The same first question goes out also with the "kitchen" filter, which brings whole flats and
+  Airbnb offers. `stay_type` tells a hotel from a flat or a hostel.
 - **Time**: Trivago needs about eight seconds for a city and dates it was not asked about lately,
   and one or two for each later question. So when the dates are fixed, the stays are asked about
   together with the flights, and a guess at a low price together with the first question. An exact
