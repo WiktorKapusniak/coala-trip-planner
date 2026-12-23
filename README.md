@@ -14,6 +14,7 @@ Google login     └──►  PostgreSQL: trips, chats, offers                 
 (Supabase)                                                               Airbnb: a ready search link
                                                                          openfootball: match dates
                                                                          OpenStreetMap: beaches
+                                                                         Viator, TourRadar: tours
 ```
 
 ## Status
@@ -105,11 +106,20 @@ not start.
    does it for a choice made in words, and the model has to quote them.
 6. `find_matches` reads the league schedule. There is no source for concerts and cups yet, so the
    agent has to say that it does not know.
-7. `save_day_plan` takes a plan written by the model. Code checks that it covers every day from
+7. `search_tours` finds tours and activities for any destination: a guided visit in Rome, a day
+   trip from Barcelona, a safari in Kenya. `show_tours` shows up to four cards. The model writes a
+   short Polish name, a reason and what is not included. Code refuses a card that hides an entrance
+   fee named by the organiser, or that names an amount the organiser did not give. The button "Dodaj
+   do podróży" adds a tour without the model, `add_tour` needs a quote of the user.
+   - A **day tour** joins the cost of the chosen variant and gets its hours in the plan.
+   - A **tour of a few days** replaces some nights. `search_offers` then looks for two stays, before
+     and after it, and compares the earliest start with the latest. One night at the destination
+     always comes before the tour and one after it.
+8. `save_day_plan` takes a plan written by the model. Code checks that it covers every day from
    landing to the flight home, adds the flights and matches with their real hours, and makes the
    map links.
 
-8. "Pobierz PDF" downloads the chosen variant: tickets, stay, costs, links and the plan of the days.
+9. "Pobierz PDF" downloads the chosen variant: tickets, stay, costs, links and the plan of the days.
    No model takes part. The server reads the saved offers, fills the template in `backend/app/pdf/`
    and WeasyPrint turns it into pages. Only the owner of the trip can download it.
 
@@ -192,6 +202,12 @@ same flight on the airline's own site: the airlines forbid checking their prices
   together with the flights, and a guess at a low price together with the first question. An exact
   search takes 9–14 seconds. Connections to Kiwi and Trivago stay open between questions.
 - **Trips** compare sums: the cheapest flight can force a more expensive stay.
+- **Tours**: [Viator](https://www.viator.com) has trips from an hour long, TourRadar only from two
+  days. Neither needs a key, and only their reading tools are used. Prices are "from": Viator has no
+  prices for single dates and TourRadar has. TourRadar does not know PLN, so its euros are changed
+  at the rate of the Polish central bank. Answers are remembered for an hour. When a source fails,
+  only its tours are missing. For a private tour nobody says if the price is for one person or for
+  the group, so the card warns about it and code counts the higher sum.
 - **Not included yet**: the ride from the airport, city tax and meals.
 
 "Cheapest" means the lowest price in the sources checked at the time in `checked_at`.
@@ -219,10 +235,12 @@ uv run python -m scripts.check_routes      # ten real searches with live prices
 | `app/agent/graph.py` | Puts the agent together: model, tools, limits, memory |
 | `app/agent/tools.py` | Trip note, search and cards |
 | `app/agent/idea_tools.py`, `explorer.py` | Destinations with rough prices |
+| `app/agent/tour_tools.py`, `tour_card.py` | Tours: search, cards, adding and removing |
 | `app/agent/plan_tools.py` | Matches, the chosen variant and the plan of the days |
 | `app/agent/finder.py` | Searches for a trip note and builds the three variants |
 | `app/agent/guard.py`, `costs.py` | Limits, asking again after a failure, prices of the models |
 | `app/search/engine.py` | Asks the sources, compares, sorts |
+| `app/search/tours.py` | Asks the sources of tours and keeps the ones that start in the city |
 | `app/search/airlines.py` | Links to Ryanair and Wizz Air |
 | `app/search/providers/` | One file per source, so each can be replaced |
 | `app/search/schemas.py` | What a question and an offer look like |

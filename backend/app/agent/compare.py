@@ -2,6 +2,7 @@
 
 from app.agent.finder import (
     BEACH_WALK,
+    CENTRE_WALK,
     Pair,
     has_easy_flight,
     is_close,
@@ -14,11 +15,22 @@ from app.search.schemas import StayOffer
 # A smaller difference between guest ratings means nothing.
 RATING_STEP = 0.3
 CLOSER = 400  # metres
+IN_TOWN = 3000  # more than this is another part of the city or another town
 
 
 def gains(pair: Pair, cheapest: Pair) -> list[str]:
     """What is better than in the cheapest variant, in Polish, for the card."""
-    return [*_flight_gains(pair, cheapest), *_stay_gains(pair.stay, cheapest.stay)]
+    found = _flight_gains(pair, cheapest)
+    if not pair.after or not cheapest.after:
+        return found + _stay_gains(pair.stay, cheapest.stay)
+    # With a tour in the middle a card has two stays, and each may be better in its own way.
+    for when, mine, other in (
+        ("przed wycieczką", pair.stay, cheapest.stay),
+        ("po wycieczce", pair.after, cheapest.after),
+    ):
+        if better := _stay_gains(mine, other):
+            found.append(f"{when}: {', '.join(better)}")
+    return found
 
 
 def _flight_gains(pair: Pair, cheapest: Pair) -> list[str]:
@@ -46,6 +58,9 @@ def _stay_gains(mine: StayOffer, other: StayOffer) -> list[str]:
     if (here := mine.beach_m) is not None and (there := other.beach_m) is not None:
         if is_close(here, BEACH_WALK) and there - here >= CLOSER:
             found.append(f"{_metres(here)} do plaży zamiast {_metres(there)}")
+    if (here := mine.centre_m) is not None and (there := other.centre_m) is not None:
+        if is_close(here, CENTRE_WALK) and there > IN_TOWN:
+            found.append(f"{_metres(here)} do centrum zamiast {_metres(there)}")
     if (mine.stars or 0) >= 3 and (mine.stars or 0) > (other.stars or 0):
         found.append(f"{mine.stars} {'gwiazdki' if mine.stars < 5 else 'gwiazdek'}")
     if mine.with_breakfast and not other.with_breakfast:

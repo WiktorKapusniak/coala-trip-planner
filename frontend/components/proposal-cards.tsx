@@ -1,6 +1,17 @@
 import { checkedAt, day, duration, money, nights, plural, safeUrl, time } from "@/lib/format";
-import type { FlightOffer, Kind, Proposal, Segment, StayOffer, StayType, Variant, Wait } from "@/lib/types";
+import type {
+  ChatView,
+  FlightOffer,
+  Kind,
+  Proposal,
+  Segment,
+  StayOffer,
+  StayType,
+  Variant,
+  Wait,
+} from "@/lib/types";
 import { Button } from "./button";
+import { OfferLink } from "./offer-link";
 import { PdfButton } from "./pdf-button";
 
 const NAMES = { cheapest: "Najtańszy", sensible: "Rozsądny", comfortable: "Wygodny" };
@@ -18,11 +29,13 @@ type Props = {
   /** The conversation, for the PDF of the chosen variant. */
   trip: string;
   proposal: Proposal;
-  chosen?: Kind;
+  chosen?: ChatView["chosen"];
+  /** Day tours in the trip. They belong to the chosen variant. */
+  outings: ChatView["outings"];
   onChoose?: (message: string, choice: Kind) => void;
 };
 
-export function ProposalCards({ trip, proposal, chosen, onChoose }: Props) {
+export function ProposalCards({ trip, proposal, chosen, outings, onChoose }: Props) {
   const airbnb = safeUrl(proposal.airbnb_url);
   return (
     <section aria-label="Propozycje podróży" className="flex flex-col gap-4">
@@ -33,7 +46,8 @@ export function ProposalCards({ trip, proposal, chosen, onChoose }: Props) {
             key={variant.kind}
             trip={trip}
             variant={variant}
-            chosen={variant.kind === chosen}
+            chosen={variant.kind === chosen?.kind ? chosen : undefined}
+            outings={outings}
             onChoose={onChoose}
           />
         ))}
@@ -59,12 +73,13 @@ export function ProposalCards({ trip, proposal, chosen, onChoose }: Props) {
 type CardProps = {
   trip: string;
   variant: Variant;
-  chosen: boolean;
+  chosen?: Props["chosen"];
+  outings: Props["outings"];
   onChoose?: Props["onChoose"];
 };
 
-function VariantCard({ trip, variant, chosen, onChoose }: CardProps) {
-  const { flight, stay } = variant;
+function VariantCard({ trip, variant, chosen, outings, onChoose }: CardProps) {
+  const { flight, stay, after, tour } = variant;
   return (
     <article
       className={`row-span-full grid grid-rows-subgrid rounded-[1.75rem] px-4 pt-5 pb-4 ring-ink sm:px-5.5 ${
@@ -103,15 +118,23 @@ function VariantCard({ trip, variant, chosen, onChoose }: CardProps) {
 
       <div className="border-t border-line py-4">
         <StayPhoto kind={variant.kind} stay={stay} />
-        <h3 className="font-medium text-pretty">{stay.name}</h3>
-        <p className="text-[0.9375rem] text-muted">
-          {day(stay.check_in)} – {day(stay.check_out)}, {nights(stay.check_in, stay.check_out)}
-        </p>
-        <p className="text-[0.9375rem] text-muted">
-          {[describe(stay), stay.location_hint, beach(stay)].filter(Boolean).join(", ")}
-        </p>
-        {stay.conditions.length > 0 && (
-          <p className="text-[0.9375rem] text-muted">{sentence(stay.conditions)}</p>
+        <Stay stay={stay} />
+        {tour && (
+          <div className="mt-3">
+            <h3 className="font-medium text-pretty">{tour.name}</h3>
+            <p className="text-[0.9375rem] text-muted">
+              {tour.start && `od ${day(tour.start)}, `}
+              {plural(tour.days, "dzień", "dni", "dni")}
+            </p>
+            {tour.extra && (
+              <p className="text-[0.9375rem] text-pretty text-muted">Nie w cenie: {tour.extra}</p>
+            )}
+          </div>
+        )}
+        {after && (
+          <div className="mt-3">
+            <Stay stay={after} />
+          </div>
         )}
       </div>
 
@@ -128,10 +151,29 @@ function VariantCard({ trip, variant, chosen, onChoose }: CardProps) {
           ) : (
             <OfferLink label="Zobacz lot" offer={flight} />
           ))}
-        <OfferLink label="Zobacz nocleg" offer={stay} />
+        <OfferLink label={after ? "Pierwszy nocleg" : "Zobacz nocleg"} offer={stay} />
+        {tour && <OfferLink label="Zobacz wycieczkę" offer={tour} />}
+        {after && <OfferLink label="Drugi nocleg" offer={after} />}
+        {chosen &&
+          outings.cards.map((card) => (
+            <OfferLink key={card.number} label={card.name} offer={card} />
+          ))}
         <div className="mt-auto flex flex-col pt-3">
           {chosen ? (
             <>
+              {outings.cards.length > 0 && (
+                <p className="flex flex-wrap justify-between gap-x-3 rounded-xl bg-sun-soft px-3 py-2 font-medium">
+                  <span>Razem z wycieczkami</span>
+                  <span className="tabular-nums">
+                    {money(chosen.total_price, variant.currency)}
+                  </span>
+                  {chosen.over_budget && (
+                    <span className="w-full text-[0.9375rem] font-normal">
+                      {money(chosen.over_budget, variant.currency)} ponad budżet
+                    </span>
+                  )}
+                </p>
+              )}
               <p className="py-3 text-center font-semibold">Wybrany wariant</p>
               <PdfButton id={trip} plain />
             </>
@@ -167,6 +209,23 @@ function ExtraMoney({ variant }: { variant: Variant }) {
         ))}
       </ul>
     </div>
+  );
+}
+
+function Stay({ stay }: { stay: StayOffer }) {
+  return (
+    <>
+      <h3 className="font-medium text-pretty">{stay.name}</h3>
+      <p className="text-[0.9375rem] text-muted">
+        {day(stay.check_in)} – {day(stay.check_out)}, {nights(stay.check_in, stay.check_out)}
+      </p>
+      <p className="text-[0.9375rem] text-muted">
+        {[describe(stay), stay.location_hint, beach(stay)].filter(Boolean).join(", ")}
+      </p>
+      {stay.conditions.length > 0 && (
+        <p className="text-[0.9375rem] text-muted">{sentence(stay.conditions)}</p>
+      )}
+    </>
   );
 }
 
@@ -287,23 +346,4 @@ function beach({ beach_m: metres }: StayOffer): string | null {
 /** "Bez śniadania" and "Oferta bezzwrotna" become "Bez śniadania, oferta bezzwrotna". */
 function sentence(parts: string[]): string {
   return parts.map((p, i) => (i ? p[0].toLowerCase() + p.slice(1) : p)).join(", ");
-}
-
-type Linked = { url: string; seller: string; total_price: string; currency: string };
-
-function OfferLink({ label, offer }: { label: string; offer: Linked }) {
-  return (
-    <a
-      href={safeUrl(offer.url)}
-      target="_blank"
-      rel="noreferrer"
-      className="-mx-2 flex min-h-11 items-center justify-between gap-3 rounded-xl px-2 py-1.5 hover:bg-ink/5"
-    >
-      <span>
-        <span className="font-medium underline decoration-1 underline-offset-4">{label}</span>{" "}
-        <span className="text-[0.9375rem] text-muted">{offer.seller}</span>
-      </span>
-      <span className="shrink-0 tabular-nums">{money(offer.total_price, offer.currency)}</span>
-    </a>
-  );
 }

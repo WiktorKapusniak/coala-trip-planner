@@ -190,8 +190,18 @@ h3 {
   color: #1d1d1f;
 }
 
-.stay {
+.stay,
+.tour,
+.extras {
   break-inside: avoid;
+}
+.stay p + h3,
+.tour + .tour,
+.extras {
+  margin-top: 4mm;
+}
+.extras h3 {
+  font-size: 10.5pt;
 }
 
 /* Plan of the days */

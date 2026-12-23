@@ -30,8 +30,8 @@ async def download_pdf(conversation_id: ConversationId, chat: Chat, session: Ses
     trip = await session.get_one(Trip, conversation_id)
     plan = PlanView.model_validate(trip.plan) if trip.plan else None
     # In a thread, so that other people's answers do not wait for the page to be drawn.
-    pdf = await asyncio.to_thread(render_trip, view.brief, variant, plan)
-    start, _ = travel_dates(variant.flight, variant.stay)
+    pdf = await asyncio.to_thread(render_trip, view.brief, variant, plan, view.outings)
+    start, _ = travel_dates(variant)
     place = re.sub(r"[^a-z0-9]+", "-", plain(view.brief.destination or "")).strip("-")
     name = f"coala-{place or 'podroz'}-{start}.pdf"
     return Response(

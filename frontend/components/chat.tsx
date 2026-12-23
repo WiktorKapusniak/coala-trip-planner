@@ -11,6 +11,7 @@ import { DayPlan } from "./day-plan";
 import { DestinationList } from "./destination-list";
 import { Koala } from "./koala";
 import { ProposalCards } from "./proposal-cards";
+import { TourCards } from "./tour-cards";
 import { TripList } from "./trip-list";
 import { TripStrip } from "./trip-strip";
 
@@ -32,6 +33,7 @@ export function Chat({ email }: { email: string | null }) {
   const start = empty && !listing;
   const latest = entries.findLast((entry) => entry.proposal)?.proposal?.id;
   const latestPlan = entries.findLast((entry) => entry.plan);
+  const latestTours = entries.findLast((entry) => entry.tours);
   const latestIdeas = entries.findLast((entry) => entry.ideas);
 
   useEffect(() => {
@@ -109,8 +111,9 @@ export function Chat({ email }: { email: string | null }) {
               trip={view.id}
               proposal={entry.proposal}
               chosen={
-                view.chosen?.proposal_id === entry.proposal.id ? view.chosen.kind : undefined
+                view.chosen?.proposal_id === entry.proposal.id ? view.chosen : undefined
               }
+              outings={view.outings}
               // Only the newest cards can be chosen: older ones answer an older question.
               onChoose={
                 entry.proposal.id === latest && !busy
@@ -128,6 +131,14 @@ export function Chat({ email }: { email: string | null }) {
                   ? (name) => send(`Wybieram kierunek: ${name}`, { destination: name })
                   : undefined
               }
+            />
+          ) : view && entry.tours ? (
+            <TourCards
+              key={index}
+              place={view.brief.destination}
+              cards={entry.tours.cards}
+              added={[...view.outings.cards.map((card) => card.offer_id), view.brief.tour?.offer_id]}
+              onPress={entry === latestTours && !busy ? send : undefined}
             />
           ) : entry.plan ? (
             <DayPlan

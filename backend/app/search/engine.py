@@ -22,10 +22,13 @@ from app.search.schemas import (
     StayOffer,
     StayQuery,
     StayResults,
+    TourQuery,
+    TourResults,
     TripOption,
     TripQuery,
     TripResults,
 )
+from app.search.tours import TourSearch
 
 MAX_FLIGHTS = 20
 # The cheapest first, so a short list would lose the good ones behind the cheap flats.
@@ -53,6 +56,7 @@ class SearchEngine:
         google: SerpApiFlights | None = None,
         skiplagged: SkiplaggedFlights | None = None,
         beaches: Beaches | None = None,
+        tours: TourSearch | None = None,
     ) -> None:
         self._places = places
         self._kiwi = kiwi
@@ -60,6 +64,7 @@ class SearchEngine:
         self._google = google
         self._skiplagged = skiplagged
         self._beaches = beaches
+        self._tours = tours
 
     async def check_place(self, text: str) -> str:
         """How the sources will read this name. Raises PlaceError when it is not one city."""
@@ -249,6 +254,12 @@ class SearchEngine:
             raise ProviderError("Nie wiem, gdzie są tam plaże")
         centre = (place.latitude, place.longitude)
         return sorted(await self._beaches.around(place), key=lambda p: distance(centre, p))
+
+    async def tours(self, query: TourQuery) -> TourResults:
+        """Guided tours at the destination, the ones that fit best first."""
+        if self._tours is None:
+            raise ProviderError("Wyszukiwanie wycieczek jest wyłączone")
+        return await self._tours.search(query)
 
     async def trips(self, query: TripQuery) -> TripResults:
         """Cheapest flight + stay together.

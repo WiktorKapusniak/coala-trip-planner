@@ -82,21 +82,38 @@
     {% elif flight %}
     {{ price_row("Loty", flight.seller, flight.total_price, flight.currency, flight.url) }}
     {% endif %}
-    {{ price_row("Nocleg", stay.seller, stay.total_price, stay.currency, stay.url) }}
+    {% for stay in stays %}
+    {% set label = "Nocleg" if loop.length == 1 else ["Nocleg przed wycieczką", "Nocleg po wycieczce"][loop.index0] %}
+    {{ price_row(label, stay.seller, stay.total_price, stay.currency, stay.url) }}
+    {% endfor %}
+    {% for tour in tours %}
+    {{ price_row(tour.name, tour.seller, tour.total_price, tour.currency, tour.url) }}
+    {% endfor %}
   </table>
   <p class="total">
     <span>
       Razem
       {% if people > 1 %}
-      <span class="each">{{ (variant.total_price / people) | money(variant.currency) }} na osobę</span>
+      <span class="each">{{ (total / people) | money(variant.currency) }} na osobę</span>
       {% endif %}
     </span>
-    <span class="price">{{ variant.total_price | money(variant.currency) }}</span>
+    <span class="price">{{ total | money(variant.currency) }}</span>
   </p>
   <p class="muted small">
     Ceny za wszystkich, sprawdzone {{ checked_at | checked }}. U sprzedawcy mogą się zmienić.
     Nie obejmują dojazdu z lotniska, opłaty miejscowej ani jedzenia.
+    {% if tours %}
+    Cena wycieczki to najtańsza opcja. Zależy od dnia i wielkości grupy.
+    {% endif %}
   </p>
+  {% if tours | selectattr("extra") | list %}
+  <div class="extras">
+    <h3>Czego nie obejmuje cena wycieczek</h3>
+    {% for tour in tours if tour.extra %}
+    <p>{{ tour.name }}: {{ tour.extra }}</p>
+    {% endfor %}
+  </div>
+  {% endif %}
 </section>
 
 {% if flight %}
@@ -122,7 +139,8 @@
 {% endif %}
 
 <section class="stay">
-  <h2>Nocleg</h2>
+  <h2>{{ "Nocleg" if stays | length == 1 else "Noclegi" }}</h2>
+  {% for stay in stays %}
   <h3>{{ stay.name }}</h3>
   <p>
     {{ period(stay.check_in, stay.check_out) }},
@@ -135,12 +153,38 @@
     {% if stay.location_hint %}{{ stay.location_hint }}, {% endif %}
     {{ link(map_url(stay.name, place), "zobacz na mapie") }}
   </p>
+  {% endfor %}
   {% if not plan %}
   <p class="muted small">
     Planu dni jeszcze nie ma. Poproś o niego w rozmowie i pobierz plik jeszcze raz.
   </p>
   {% endif %}
 </section>
+
+{% if tours %}
+<section class="tours">
+  <h2>Wycieczki</h2>
+  {% for tour in tours %}
+  <section class="tour">
+    <h3>{{ link(tour.url, tour.name) }}</h3>
+    <p>
+      {% if tour.start %}od {{ tour.start | day }}, {% endif %}
+      {% if tour | length_of %}{{ tour | length_of }}, {% endif %}
+      {% if tour.pickup %}z odbiorem z hotelu, {% endif %}
+      {{ tour.seller }}
+    </p>
+    {% if tour.title != tour.name %}<p class="muted">Nazwa u sprzedawcy: {{ tour.title }}</p>{% endif %}
+    {% if tour.meeting_point %}
+    <p class="muted">Start: {{ link(map_url(tour.meeting_point), tour.meeting_point) }}</p>
+    {% endif %}
+    {% for warning in tour.warnings %}<p class="muted">{{ warning }}</p>{% endfor %}
+    {% if tour.excluded %}
+    <p class="muted small">Nie w cenie, słowami organizatora: {{ tour.excluded[:8] | join("; ") }}</p>
+    {% endif %}
+  </section>
+  {% endfor %}
+</section>
+{% endif %}
 
 {% if plan %}
 <section class="plan">
@@ -155,10 +199,8 @@
         <td class="hour">{{ item.hour or "" }}</td>
         <td>
           {{ item.what }}
-          {% if item.place %}
-          <br>{{ link(item.map_url, item.place) }}
-          {% endif %}
-          {% if item.note %}<br><span class="muted">{{ item.note }}</span>{% endif %}
+          {%- if item.place %}<br>{{ link(item.map_url, item.place) }}{% endif %}
+          {%- if item.note %}<br><span class="muted">{{ item.note }}</span>{% endif %}
         </td>
       </tr>
       {% endfor %}

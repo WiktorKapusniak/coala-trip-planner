@@ -19,28 +19,36 @@ from app.search.providers.base import PlaceError, ProviderError
 from app.search.providers.beaches import Beaches
 from app.search.providers.kiwi import KiwiFlights
 from app.search.providers.mcp_tools import McpToolCaller
+from app.search.providers.nbp import Rates
 from app.search.providers.openfootball import Fixtures
 from app.search.providers.serpapi import SerpApiFlights
 from app.search.providers.skiplagged import SkiplaggedFlights
+from app.search.providers.tourradar import TourRadarTours
 from app.search.providers.trivago import TrivagoStays
+from app.search.providers.viator import ViatorTours
+from app.search.tours import TourSearch
 
 
 @asynccontextmanager
 async def open_engine(config: Settings, client: httpx.AsyncClient) -> AsyncIterator[SearchEngine]:
     timeout = config.provider_timeout_seconds
     google = SerpApiFlights(client, config.serpapi_api_key) if config.serpapi_api_key else None
+    places = PlaceResolver(client)
     async with (
         McpToolCaller(config.kiwi_mcp_url, timeout) as kiwi,
         McpToolCaller(config.trivago_mcp_url, timeout) as trivago,
         McpToolCaller(config.skiplagged_mcp_url, timeout) as skiplagged,
+        McpToolCaller(config.viator_mcp_url, timeout) as viator,
+        McpToolCaller(config.tourradar_mcp_url, timeout) as tourradar,
     ):
         yield SearchEngine(
-            places=PlaceResolver(client),
+            places=places,
             kiwi=KiwiFlights(kiwi),
             trivago=TrivagoStays(trivago),
             google=google,
             skiplagged=SkiplaggedFlights(skiplagged) if config.use_skiplagged else None,
             beaches=Beaches(client),
+            tours=TourSearch(places, ViatorTours(viator), TourRadarTours(tourradar, Rates(client))),
         )
 
 
