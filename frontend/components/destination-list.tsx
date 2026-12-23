@@ -14,7 +14,13 @@ export function DestinationList({ ideas, chosen, onChoose }: Props) {
   const pictures = differentPictures(ideas.cards.map((card) => card.name));
   return (
     <section aria-label="Pomysły na kierunek" className="flex flex-col gap-4">
-      <ul className="swipe -mx-4 grid scroll-px-4 auto-cols-[min(84%,21rem)] grid-flow-col gap-4 px-4 py-1 sm:-mx-5 sm:scroll-px-5 sm:px-5 lg:auto-cols-[minmax(0,26rem)]">
+      <ul
+        className={`swipe -mx-4 grid scroll-px-4 auto-cols-[min(84%,21rem)] grid-flow-col gap-4 px-4 py-1 sm:-mx-5 sm:scroll-px-5 sm:px-5 ${
+          ideas.cards.length > 4
+            ? "lg:grid-flow-row lg:grid-cols-3"
+            : "lg:auto-cols-[minmax(0,26rem)]"
+        }`}
+      >
         {ideas.cards.map((idea, index) => (
           <Destination
             key={idea.name}

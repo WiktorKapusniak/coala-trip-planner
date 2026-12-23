@@ -14,9 +14,11 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.agent.compare import gains
 from app.agent.context import AgentContext
 from app.agent.explorer import Idea
 from app.agent.failures import explain
+from app.agent.finder import Pair
 from app.agent.idea_tools import latest_idea, with_destination
 from app.agent.plan_tools import Kind, is_outdated, save_choice
 from app.agent.state import TripBrief, brief_of
@@ -43,6 +45,9 @@ class Variant(BaseModel):
     total_price: Decimal
     currency: str
     over_budget: Decimal | None = None
+    # What the variant costs more than the cheapest one, and what is better in it.
+    extra_price: Decimal | None = None
+    gains: list[str] = []
     airline_links: list[AirlineLink] = []
 
 
@@ -357,10 +362,17 @@ def _proposal_view(row: Proposal, offers: dict[uuid.UUID, FlightOffer | StayOffe
     variants = []
     brief = TripBrief.model_validate(row.brief)
     budget = brief.total_budget()
+    pairs = {
+        saved["kind"]: Pair(
+            offers[uuid.UUID(saved["flight_id"])] if saved["flight_id"] else None,
+            offers[uuid.UUID(saved["stay_id"])],
+        )
+        for saved in row.variants
+    }
+    cheapest = pairs["cheapest"]
     for saved in row.variants:
-        flight = offers[uuid.UUID(saved["flight_id"])] if saved["flight_id"] else None
-        stay = offers[uuid.UUID(saved["stay_id"])]
-        total = stay.total_price + (flight.total_price if flight else 0)
+        pair = pairs[saved["kind"]]
+        flight, stay, total = pair.flight, pair.stay, pair.total
         variants.append(
             Variant(
                 kind=saved["kind"],
@@ -370,6 +382,8 @@ def _proposal_view(row: Proposal, offers: dict[uuid.UUID, FlightOffer | StayOffe
                 total_price=total,
                 currency=stay.currency,
                 over_budget=total - budget if budget and total > budget else None,
+                extra_price=total - cheapest.total if pair is not cheapest else None,
+                gains=gains(pair, cheapest) if pair is not cheapest else [],
                 airline_links=airline_links(flight, brief.adults or 1, brief.children_ages)
                 if flight
                 else [],

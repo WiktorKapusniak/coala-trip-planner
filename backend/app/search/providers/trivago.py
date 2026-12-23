@@ -28,6 +28,12 @@ TYPES: dict[str, StayType] = {
     "hotel": "hotel",
 }
 
+ROOM = re.compile(
+    r"habitaci|\brooms?\b|\bstanz[ae]\b|\bcamer[ae]\b|\bzimmer\b|\bpok[oó]j", re.IGNORECASE
+)
+HOTEL = re.compile(r"\bhotel\b", re.IGNORECASE)
+FLAT = re.compile(r"apar|apt|flat|studio|appart", re.IGNORECASE)
+
 log = logging.getLogger(__name__)
 
 
@@ -145,7 +151,7 @@ def parse(item: dict[str, Any], query: StayQuery) -> StayOffer | None:
             for d in others
         ],
         name=item["accommodation_name"],
-        stay_type=read_type(best["deal_url"]),
+        stay_type=read_type(best["deal_url"], item["accommodation_name"]),
         check_in=query.check_in,
         check_out=query.check_out,
         stars=item.get("hotel_rating") or None,
@@ -160,9 +166,16 @@ def parse(item: dict[str, Any], query: StayQuery) -> StayOffer | None:
     )
 
 
-def read_type(url: str) -> StayType | None:
+def read_type(url: str, name: str = "") -> StayType | None:
+    """The link of a hotel often starts with its name instead of the kind, and single rooms are
+    called flats as well: "Habitaciones Gran Via"."""
     slug = unquote(urlsplit(url).path).rsplit("/", 1)[-1]
-    return next((kind for start, kind in TYPES.items() if slug.startswith(f"{start}-")), None)
+    kind = next((kind for start, kind in TYPES.items() if slug.startswith(f"{start}-")), None)
+    if kind == "apartment" and ROOM.search(name) and not FLAT.search(name):
+        return None
+    if kind is None and HOTEL.search(name):
+        return "hotel"
+    return kind
 
 
 def parse_price(text: str) -> Decimal:

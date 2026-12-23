@@ -200,9 +200,20 @@ class StayOffer(OfferBase):
     latitude: float | None = None
     longitude: float | None = None
     location_hint: str | None = None
+    # Metres in a straight line. To a beach only when the user cares about it.
+    centre_m: int | None = None
+    beach_m: int | None = None
     image_url: str | None = None
     amenities: list[str] = []
     conditions: list[str] = []
+
+    @property
+    def with_breakfast(self) -> bool:
+        return "Ze śniadaniem" in self.conditions
+
+    @property
+    def free_cancellation(self) -> bool:
+        return "Bezpłatne anulowanie" in self.conditions
 
 
 class CityFlight(BaseModel):

@@ -146,3 +146,10 @@ async def test_flats_only_add_so_their_failure_changes_nothing():
 )
 def test_reads_the_kind_of_stay_from_the_link(slug, kind):
     assert read_type(f"https://www.trivago.pl/pl/lm/{slug}?cip=1") == kind
+
+
+def test_single_rooms_are_not_called_flats():
+    link = "https://www.trivago.pl/pl/lm/cały-dom-apartament-x-malaga?cip=1"
+    assert read_type(link, "Habitaciones Gran Via") is None
+    assert read_type(link, "1-room apartment") == "apartment"
+    assert read_type("https://www.trivago.pl/pl/lm/sun-hotel-malaga?cip=1", "Sun Hotel") == "hotel"

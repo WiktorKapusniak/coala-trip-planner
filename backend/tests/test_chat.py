@@ -132,6 +132,8 @@ async def test_stand_in_goes_from_a_sentence_to_three_cards(talk):
     assert [v["kind"] for v in variants] == ["cheapest", "sensible", "comfortable"]
     assert [Decimal(v["total_price"]) for v in variants] == [1400, 2100, 3600]
     assert [v["over_budget"] and Decimal(v["over_budget"]) for v in variants] == [None, 100, 1600]
+    assert [v["extra_price"] and Decimal(v["extra_price"]) for v in variants] == [None, 700, 2200]
+    assert variants[0]["gains"] == [] and "ocena gości 8,2 zamiast 6" in variants[1]["gains"]
     assert await chat.entries() == events[-1]["view"]["entries"]
 
 

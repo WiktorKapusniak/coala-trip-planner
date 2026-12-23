@@ -5,18 +5,22 @@ import uuid
 from datetime import date, datetime
 from decimal import Decimal
 
+import httpx
 import pytest
 from langchain.agents.middleware import ModelRequest, ModelResponse
 
+from app.agent.compare import gains
 from app.agent.costs import STAND_IN, cost_usd
-from app.agent.finder import Found, best_left, find_offers, is_shared, pair_up, suggest
+from app.agent.finder import Found, Pair, best_left, find_offers, is_shared, pair_up, suggest
 from app.agent.guard import Guard
 from app.agent.model import build_model, choose_model
 from app.agent.stand_in import read_trip
 from app.agent.state import BriefChanges, TripBrief
 from app.agent.tools import describe
 from app.config import Settings
+from app.search.places import Place
 from app.search.providers.base import PlaceError, ProviderError
+from app.search.providers.beaches import Beaches, nearest
 from app.search.schemas import (
     FlightOffer,
     FlightResults,
@@ -104,8 +108,9 @@ class FakeEngine:
         fits = [o for o in self.offers if query.max_stops != 0 or len(o.outbound) == 1]
         return FlightResults(offers=fresh(fits))
 
-    async def stays(self, query) -> StayResults:
+    async def stays(self, query, around=None) -> StayResults:
         self.stay_queries.append(query)
+        self.around = around
         if isinstance(self.hotels, Exception):
             raise self.hotels
         fits = [
@@ -130,7 +135,7 @@ async def test_three_variants_get_better_and_more_expensive():
     found = await find_offers(engine, BRIEF, steps.append)
     totals = {kind: pair.total for kind, pair in found.suggestions.items()}
     assert totals == {"cheapest": 1400, "sensible": 2100, "comfortable": 3600}
-    assert len(steps) == 3
+    assert len(steps) == 2
 
 
 async def test_cheapest_counts_the_sum_not_the_flight_alone():
@@ -164,7 +169,7 @@ async def test_stays_are_asked_about_before_the_flights_are_known():
             await asyncio.wait_for(self.asked_about_stays.wait(), 1)
             return await super().flights(query, compare)
 
-        async def stays(self, query):
+        async def stays(self, query, around=None):
             self.asked_about_stays.set()
             return await super().stays(query)
 
@@ -180,7 +185,7 @@ async def test_failed_stays_are_an_error_not_an_empty_answer():
 
 
 def test_one_pair_gives_one_variant():
-    assert list(suggest(pair_up([flight(100)], [stay(100, 9)], BRIEF))) == ["cheapest"]
+    assert list(suggest(pair_up([flight(100)], [stay(100, 9)], BRIEF), BRIEF)) == ["cheapest"]
 
 
 def test_note_keeps_old_answers_and_forgets_on_request():
@@ -289,14 +294,14 @@ def test_dawn_and_another_airport_lose_to_an_easy_flight():
     dawn, elsewhere, easy = flight(500, hour=6), flight(550), flight(800, hour=22)
     elsewhere.inbound[-1].to_airport = "WMI"  # `easy` lands at 23:00, which is still fine
     pairs = pair_up([dawn, elsewhere, easy], [stay(1000, 8.6, stars=4)], BRIEF)
-    assert best_left("sensible", pairs, []).flight is easy
-    assert best_left("comfortable", pairs, []).flight is easy
+    assert best_left("sensible", pairs, [], BRIEF).flight is easy
+    assert best_left("comfortable", pairs, [], BRIEF).flight is easy
 
 
 def test_comfortable_variant_shows_another_hotel():
     flights = [flight(400), flight(500)]
     pairs = pair_up(flights, [stay(1000, 5), stay(1500, 8.6, 4), stay(2500, 9.4, 0)], BRIEF)
-    hotels = {kind: pair.stay.name for kind, pair in suggest(pairs).items()}
+    hotels = {kind: pair.stay.name for kind, pair in suggest(pairs, BRIEF).items()}
     assert hotels == {
         "cheapest": "Hotel 1000",
         "sensible": "Hotel 1500",
@@ -309,6 +314,7 @@ def test_comfortable_variant_shows_another_hotel():
     [
         ("Habitación en piso compartido", True),
         ("Purple Nest Hostel", True),
+        ("Habitación Sol 2", True),
         ("Stanza in appartamento condiviso", True),
         ("Hostal Bisbal", False),  # a small Spanish hotel
         ("Hotel Dormero", False),
@@ -319,7 +325,7 @@ def test_shared_places_are_recognised(name, shared):
     assert is_shared(offer) is shared
     assert (
         not shared
-        or suggest(pair_up([flight(1), flight(2)], [offer, stay(1200, 8.1)], BRIEF))[
+        or suggest(pair_up([flight(1), flight(2)], [offer, stay(1200, 8.1)], BRIEF), BRIEF)[
             "sensible"
         ].stay.name
         == "Hotel 1200"
@@ -340,4 +346,96 @@ def test_dates_are_compared_by_prices_from_one_source():
     offers = [checked, other, stay(1000, 8), stay(1000, 8, **later)]
     numbers = {str(o.id): f"N{i}" for i, o in enumerate(offers)}
     text = describe(Found(flights=offers[:2], stays=offers[2:]), numbers, BRIEF)
-    assert "2027-05-08 to 2027-05-15: 600 PLN; 2027-05-09 to 2027-05-16: 620 PLN" in text
+    assert "05-15: cheapest flight 600 + cheapest stay rated 8.0 or more 1000 = 1600 PLN" in text
+    assert "05-16: cheapest flight 620 + cheapest stay rated 8.0 or more 1000 = 1620 PLN" in text
+
+
+async def test_every_date_gets_good_stays():
+    """The cheapest flight can come with a week when good hotels are dear."""
+    later = {"start": date(2027, 5, 9), "end": date(2027, 5, 16)}
+    stays = [stay(1000, 6), stay(2500, 8.4), stay(1100, 6, **later), stay(1300, 8.4, **later)]
+    engine = FakeEngine([flight(400), flight(500, **later)], stays)
+    found = await find_offers(engine, BRIEF.model_copy(update={"flex_days": 1}), print)
+    totals = {kind: pair.total for kind, pair in found.suggestions.items()}
+    assert (totals["cheapest"], totals["sensible"]) == (1400, 1800)
+
+
+def test_comfortable_uses_the_budget_only_for_something_better():
+    stays = [stay(1000, 6), stay(1500, 8.6, 4), stay(1600, 8.6, 4), stay(2600, 9.4, 4)]
+    pairs = pair_up([flight(400), flight(500)], [*stays, stay(4400, 9.5, 4)], BRIEF)
+
+    def comfortable(budget):
+        return suggest(pairs, BRIEF.model_copy(update={"budget": budget}))[
+            "comfortable"
+        ].stay.total_price
+
+    assert comfortable(5000) == 2600  # not 4400: a tenth of a point is not worth it
+    assert comfortable(2300) == 1600  # the only one in the budget that is not on another card
+    assert comfortable(1000) == 1600  # nothing fits, so the least over it
+
+
+def test_card_says_what_the_extra_money_buys():
+    late, easy = flight(400, stops=1, hour=5), flight(600)
+    late.inbound[-1].to_airport = "WMI"
+    hostel = stay(1000, 7.0, stars=0).model_copy(update={"name": "Sea Hostel"})
+    hotel = stay(2000, 9.3, stars=4)
+    hotel.conditions = ["Ze śniadaniem", "Bezpłatne anulowanie"]
+    assert gains(Pair(easy, hotel), Pair(late, hostel)) == [
+        "lot bez przesiadek",
+        "wygodniejsze godziny lotu",
+        "powrót na to samo lotnisko",
+        "nocleg bez dzielenia go z obcymi",
+        "ocena gości 9,3 zamiast 7",
+        "4 gwiazdki",
+        "śniadania w cenie",
+        "bezpłatne anulowanie",
+    ]
+    assert gains(Pair(late, hostel), Pair(late, hostel)) == []
+
+
+async def test_stay_close_to_a_beach_wins_when_the_user_wants_it():
+    def at(east: float, offer: StayOffer) -> StayOffer:
+        offer.latitude, offer.longitude = 41.0, 2.0 + east
+        return offer
+
+    class Coast(FakeEngine):
+        async def beaches(self, destination):
+            if destination != "Barcelona":
+                raise ProviderError("Nie udało się sprawdzić odległości od plaży")
+            return [(41.0, 2.0)]
+
+    # A hundredth of a degree is about 840 m here.
+    stays = [at(0.001, stay(1000, 5)), at(0.05, stay(1500, 8.6)), at(0.002, stay(1900, 8.6))]
+    engine = Coast([flight(400), flight(500)], stays)
+    found = await find_offers(engine, BRIEF, print)
+    assert found.suggestions["sensible"].stay.name == "Hotel 1500"
+    by_the_sea = BRIEF.model_copy(update={"near": ["beach"]})
+    best = (await find_offers(engine, by_the_sea, print)).suggestions["sensible"].stay
+    assert (best.name, best.beach_m) == ("Hotel 1900", 168)
+    assert engine.around == (41.0, 2.0)
+    unknown = await find_offers(
+        engine, by_the_sea.model_copy(update={"destination": "Sitges"}), print
+    )
+    assert unknown.warnings == ["Nie udało się sprawdzić odległości od plaży"]
+    assert unknown.suggestions["sensible"].stay.name == "Hotel 1500"
+
+
+async def test_beaches_come_from_the_second_server_and_are_remembered():
+    asked = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.host)
+        if len(asked) == 1:
+            return httpx.Response(504)
+        way = {"type": "way", "geometry": [{"lat": 1.0, "lon": 2.0}, {"lat": 1.0, "lon": 2.1}]}
+        group = {"type": "relation", "members": [way, {"type": "node"}]}
+        node = {"type": "node", "lat": 1.5, "lon": 2.5}
+        return httpx.Response(200, json={"elements": [way, group, node]})
+
+    beaches = Beaches(httpx.AsyncClient(transport=httpx.MockTransport(answer)), pause=0)
+    place = Place("Anywhere", latitude=1.0, longitude=2.0)
+    found = await beaches.around(place)
+    assert await beaches.around(place) == found == [(1.0, 2.0), (1.0, 2.1)] * 2 + [(1.5, 2.5)]
+    assert len(set(asked)) == len(asked) == 2
+    assert nearest((1.0, 2.001), found) == 111
+    assert nearest((1.0, 2.0), []) is None

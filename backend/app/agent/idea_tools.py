@@ -26,6 +26,7 @@ class Pick(BaseModel):
 @tool
 async def check_destinations(
     areas: Annotated[list[Area], Field(min_length=1, max_length=6)],
+    treat: Area | None,
     runtime: Runtime,
     start: date | None = None,
     end: date | None = None,
@@ -34,7 +35,10 @@ async def check_destinations(
     """Get rough prices of possible destinations, before the user has chosen one. Takes 10-20 s.
 
     Args:
-        areas: Four to six different places that suit the user.
+        areas: Five different places that suit the user.
+        treat: One more that uses more of the budget and still suits the user: another continent \
+within a reasonable flight, or a dearer island or country. null only if they named the place or \
+asked for cheap.
         start: Only if the note has no dates: a likely day for the time they named.
         end: Only if the note has no dates: a likely day of the return.
         flex_days: Only with start and end: how far the trip may move to find a better price. \
@@ -56,7 +60,9 @@ async def check_destinations(
     try:
         # The destination is only a placeholder here: the check needs a complete note.
         trip.model_copy(update={"destination": areas[0].name}).check()
-        found = await explore(runtime.context.engine, trip, areas, report)
+        found = await explore(
+            runtime.context.engine, trip, [treat, *areas] if treat else areas, report
+        )
     except (ProviderError, ValueError) as error:
         return answer(runtime, f"Not checked: {error}")
     if not found:
@@ -71,15 +77,17 @@ async def check_destinations(
         lines.append(f"{number} | {_line(idea, trip)}{again}")
     if brief.adults is None:
         lines.append("The number of people is assumed. Ask about it.")
+    if treat:
+        lines.append(f"{treat.name} is the treat: show it too, unless it is far over the budget.")
     lines.append("Now call show_destinations.")
     return answer(runtime, "\n".join(lines), ideas=ideas)
 
 
 @tool
 async def show_destinations(
-    picks: Annotated[list[Pick], Field(min_length=1, max_length=4)], runtime: Runtime
+    picks: Annotated[list[Pick], Field(min_length=1, max_length=6)], runtime: Runtime
 ) -> Command:
-    """Show the user up to four checked destinations with their rough prices."""
+    """Show the user up to six checked destinations with their rough prices."""
     ideas = runtime.state.get("ideas") or {}
     if unknown := [p.number for p in picks if p.number not in ideas]:
         return answer(runtime, f"Not shown. There is no {', '.join(unknown)}.")

@@ -1,11 +1,13 @@
 import asyncio
 import logging
+from dataclasses import replace
 from decimal import Decimal
 from urllib.parse import quote, urlencode
 
 from app.search.airports import airports_of
 from app.search.places import Place, PlaceResolver, country_key
 from app.search.providers.base import ProviderError
+from app.search.providers.beaches import Beaches, Point, distance, nearest
 from app.search.providers.kiwi import KiwiFlights
 from app.search.providers.serpapi import SerpApiFlights, only_low_cost
 from app.search.providers.skiplagged import NAME as SKIPLAGGED
@@ -50,12 +52,14 @@ class SearchEngine:
         trivago: TrivagoStays,
         google: SerpApiFlights | None = None,
         skiplagged: SkiplaggedFlights | None = None,
+        beaches: Beaches | None = None,
     ) -> None:
         self._places = places
         self._kiwi = kiwi
         self._trivago = trivago
         self._google = google
         self._skiplagged = skiplagged
+        self._beaches = beaches
 
     async def check_place(self, text: str) -> str:
         """How the sources will read this name. Raises PlaceError when it is not one city."""
@@ -220,15 +224,31 @@ class SearchEngine:
             return [], [str(error)]
         return found, []
 
-    async def stays(self, query: StayQuery) -> StayResults:
+    async def stays(self, query: StayQuery, around: Point | None = None) -> StayResults:
+        """`around` moves the search from the middle of the city to another point."""
         place = await self._places.resolve(query.destination)
-        offers, confirmed = await self._trivago.search(query, place)
+        middle = replace(place, latitude=around[0], longitude=around[1]) if around else place
+        offers, confirmed = await self._trivago.search(query, middle)
         offers.sort(key=lambda o: o.total_price)
+        for offer in offers:
+            if (here := _where(offer)) and place.latitude is not None:
+                offer.centre_m = nearest(here, [(place.latitude, place.longitude)])
         return StayResults(
             offers=offers[:MAX_STAYS],
             price_floor_confirmed=confirmed,
             airbnb_url=airbnb_url(query, place),
         )
+
+    async def beaches(self, destination: str) -> list[Point]:
+        """Points along the beaches around a city, those next to the centre first.
+
+        Raises ProviderError when nobody knows.
+        """
+        place = await self._places.resolve(destination)
+        if self._beaches is None or place.latitude is None:
+            raise ProviderError("Nie wiem, gdzie są tam plaże")
+        centre = (place.latitude, place.longitude)
+        return sorted(await self._beaches.around(place), key=lambda p: distance(centre, p))
 
     async def trips(self, query: TripQuery) -> TripResults:
         """Cheapest flight + stay together.
@@ -275,6 +295,18 @@ class SearchEngine:
             min_rating=query.min_rating,
             currency=base.currency,
         )
+
+
+def measure_beach(offers: list[StayOffer], beaches: list[Point]) -> None:
+    for offer in offers:
+        if here := _where(offer):
+            offer.beach_m = nearest(here, beaches)
+
+
+def _where(stay: StayOffer) -> Point | None:
+    if stay.latitude is None or stay.longitude is None:
+        return None
+    return stay.latitude, stay.longitude
 
 
 def merge_flights(offers: list[FlightOffer]) -> list[FlightOffer]:

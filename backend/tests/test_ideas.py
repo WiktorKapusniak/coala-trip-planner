@@ -90,8 +90,8 @@ async def test_ideas_become_a_list_and_the_button_starts_the_search(talk):  # no
     model = Script(
         lines=[
             call("update_trip_brief", changes=note),
-            call("check_destinations", areas=where),
-            call("check_destinations", areas=where, **look),
+            call("check_destinations", treat=None, areas=where),
+            call("check_destinations", treat=None, areas=where, **look),
             call("show_destinations", picks=[{"number": "D9", "why": "x"}]),
             call(
                 "show_destinations",
@@ -128,11 +128,11 @@ async def test_places_already_on_cards_are_marked(talk):  # noqa: F811
     model = Script(
         lines=[
             call("update_trip_brief", changes={"origins": ["Warszawa"], "adults": 2}),
-            call("check_destinations", areas=where, **look),
+            call("check_destinations", treat=None, areas=where, **look),
             call("show_destinations", picks=[{"number": "D1", "why": "Etna"}]),
             AIMessage("Co wybierasz?"),
             call("update_trip_brief", changes={"style": "plaża"}),
-            call("check_destinations", areas=where, **look),
+            call("check_destinations", treat=None, areas=where, **look),
             AIMessage("Szukam"),
         ]
     )
@@ -197,7 +197,12 @@ async def test_place_chosen_in_words_takes_its_dates_from_the_card(talk):  # noq
     model = Script(
         lines=[
             call("update_trip_brief", changes={"origins": ["Warszawa"], "adults": 2}),
-            call("check_destinations", areas=[{"name": "Sicily", "country": "Italy"}], **look),
+            call(
+                "check_destinations",
+                treat={"name": "Crete", "country": "Greece"},
+                areas=[{"name": "Sicily", "country": "Italy"}],
+                **look,
+            ),
             call("show_destinations", picks=[{"number": "D1", "why": "Etna"}]),
             AIMessage("Co wybierasz?"),
             call("update_trip_brief", changes={"destination": "Katania"}),
@@ -207,6 +212,7 @@ async def test_place_chosen_in_words_takes_its_dates_from_the_card(talk):  # noq
     chat = talk(model, monthly_limit_per_user_usd=100, monthly_limit_usd=100)
     chat.service._engine = Explorer(FLIGHTS, STAYS)
     await chat.say("gdzieś, gdzie ciepło, w maju")
+    assert "Crete is the treat: show it too" in model.seen[2][-1].text
     brief = (await chat.say("niech będzie Katania"))[-1]["view"]["brief"]
     assert brief["destination"] == "Katania, Włochy"
     assert (brief["departure_date"], brief["return_date"]) == (look["start"], look["end"])
