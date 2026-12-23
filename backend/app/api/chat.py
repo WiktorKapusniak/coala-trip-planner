@@ -46,7 +46,9 @@ ConversationId = Annotated[uuid.UUID, Depends(own_conversation)]
 
 class NewMessage(BaseModel):
     text: str = Field(min_length=1, max_length=4000, pattern=r"\S")
+    # Filled by the buttons on the cards.
     choice: Kind | None = None
+    destination: str | None = Field(None, max_length=100)
 
 
 class AiStatus(BaseModel):
@@ -84,7 +86,10 @@ async def read_conversation(conversation_id: ConversationId, chat: Chat) -> Chat
 async def send_message(
     conversation_id: ConversationId, message: NewMessage, chat: Chat, user_key: UserKey
 ) -> AsyncIterator[Event]:
-    async for event in chat.send(conversation_id, user_key, message.text.strip(), message.choice):
+    text = message.text.strip()
+    async for event in chat.send(
+        conversation_id, user_key, text, message.choice, message.destination
+    ):
         yield event
 
 

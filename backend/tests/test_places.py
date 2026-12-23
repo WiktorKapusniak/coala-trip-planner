@@ -56,6 +56,8 @@ def test_similar_names_do_not_win():
     kosti = town(1, "Kosti", "Sudan", 345_000)
     kos = town(2, "Kos", "Grecja", 17_000, "PPLA3")
     assert choose("Kos", "", [kosti, kos]) == kos
+    garden = town(6, "Göteborgs Botaniska Trädgård", "Szwecja", code="PRK")
+    assert choose("Göteborg", "", [garden]) is None
     paris, texas = town(3, "Paryż", "Francja", 2_100_000), town(4, "Paris", "USA", 24_000)
     assert choose("Paris", "", [paris, texas]) == paris
     assert choose("Paris", "USA", [paris, texas]) == texas

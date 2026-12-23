@@ -1,0 +1,165 @@
+"""Looking for a destination: rough prices, rejected places and the choice."""
+
+from decimal import Decimal
+
+import httpx
+import pytest
+from langchain_core.messages import AIMessage, ToolMessage
+
+from app.agent.explorer import Area, explore
+from app.agent.state import BriefChanges, Rejected
+from app.search.places import PlaceResolver
+from app.search.providers.base import PlaceError, ProviderError
+from app.search.providers.kiwi import KiwiFlights
+from app.search.schemas import CityFlight, FlightQuery
+from tests.conftest import WARSAW, FakeTool, load
+from tests.test_agent_parts import BRIEF, FLIGHTS, STAYS, FakeEngine, flight
+from tests.test_chat import Script, call, talk  # noqa: F401
+from tests.test_engine import FLIGHT, engine
+from tests.test_places import town
+
+TRIP = BRIEF.model_copy(update={"destination": None})
+CITIES = {
+    "Sicily": [("Katania", "Włochy", 900), ("Palermo", "Włochy", 950)],
+    "Crete": [("Chania", "Grecja", 1400)],
+    "Europe": [("Oslo", "Norwegia", 500), ("Stuttgart", "Niemcy", 550), ("Katania", "Włochy", 900)],
+}
+
+
+class Explorer(FakeEngine):
+    """Knows a few cities. Every stay costs the same, so the flight decides."""
+
+    async def explore(self, query, country):
+        if query.destination not in CITIES:
+            raise ProviderError("Kiwi: down")
+        return [
+            CityFlight(city=city, country=land, flight=flight(price))
+            for city, land, price in CITIES[query.destination]
+        ]
+
+    async def polish_name(self, city, country):
+        if city == "Oslo":
+            raise PlaceError("unknown")
+        return f"{city}, {country}"
+
+
+def areas(*names: str) -> list[Area]:
+    return [Area(name=n) for n in names]
+
+
+async def names(trip, *where: str) -> list[str]:
+    ideas = await explore(Explorer(FLIGHTS, STAYS), trip, areas(*where), lambda _: None)
+    return [i.name.split(",")[0] for i in ideas]
+
+
+async def test_cities_from_all_areas_are_priced_and_sorted():
+    ideas = await explore(
+        Explorer(FLIGHTS, STAYS), TRIP, areas("Sicily", "Crete", "Atlantis"), lambda _: None
+    )
+    assert [(i.name, i.total_price) for i in ideas] == [
+        ("Katania, Włochy", 2400),
+        ("Palermo, Włochy", 2450),
+        ("Chania, Grecja", 2900),
+    ]
+    assert (ideas[0].stay_price, ideas[0].stops, ideas[0].from_airport) == (1500, 0, "WAW")
+    with pytest.raises(ProviderError):
+        await names(TRIP, "Atlantis")
+
+
+async def test_rejected_places_do_not_come_back():
+    assert await names(TRIP, "Europe") == ["Stuttgart", "Katania"]
+    changed = TRIP.updated(BriefChanges(reject=[Rejected(place="stuttgart", why="nudno")]))
+    assert await names(changed, "Europe") == ["Katania"]
+    changed = changed.updated(BriefChanges(reject=[Rejected(place="Włochy")]))
+    assert await names(changed, "Europe", "Sicily", "Crete") == ["Chania"]
+
+
+def test_rejecting_the_chosen_city_and_changing_ones_mind():
+    note = BRIEF.updated(BriefChanges(reject=[Rejected(place="Barcelona")]))
+    assert note.destination is None
+    note = note.updated(BriefChanges(destination="Barcelona"))
+    assert (note.destination, note.rejected) == ("Barcelona", [])
+
+
+async def test_ideas_become_a_list_and_the_button_starts_the_search(talk):  # noqa: F811
+    look = {"start": "2027-05-08", "end": "2027-05-15"}
+    where = [{"name": "Sicily", "country": "Italy"}, {"name": "Crete", "country": "Greece"}]
+    note = {"origins": ["Warszawa"], "adults": 2, "budget": 2500}
+    model = Script(
+        lines=[
+            call("update_trip_brief", changes=note),
+            call("check_destinations", areas=where),
+            call("check_destinations", areas=where, **look),
+            call("show_destinations", picks=[{"number": "D9", "why": "x"}]),
+            call(
+                "show_destinations",
+                picks=[{"number": "D1", "why": "Etna"}, {"number": "D3", "why": "Plaże"}],
+            ),
+            AIMessage("Co wybierasz?"),
+            call("search_offers"),
+            AIMessage("Szukam"),
+        ]
+    )
+    chat = talk(model, monthly_limit_per_user_usd=100, monthly_limit_usd=100)
+    chat.service._engine = Explorer(FLIGHTS, STAYS)
+    view = (await chat.say("gdzieś, gdzie ciepło, w maju"))[-1]["view"]
+    answers = [m.text for m in model.seen[-1] if isinstance(m, ToolMessage)]
+    assert "Give start and end" in answers[1]
+    assert "D1 | Katania, Włochy | 2027-05-08 to 2027-05-15 | flight 900 PLN" in answers[2]
+    assert "no D9" in answers[3]
+    [shown] = [e["ideas"] for e in view["entries"] if e["role"] == "ideas"]
+    assert [(c["name"], Decimal(c["total_price"]), c["over_budget"]) for c in shown["cards"]] == [
+        ("Katania, Włochy", 2400, False),
+        ("Chania, Grecja", 2900, True),
+    ]
+    assert view["brief"]["destination"] is None
+    view = (await chat.say("Wybieram", destination="Katania, Włochy"))[-1]["view"]
+    assert "nothing is missing. Call search_offers" in model.seen[-2][-1].text
+    assert view["brief"]["destination"] == "Katania, Włochy"
+    assert view["brief"]["departure_date"] == "2027-05-08"
+    assert "== 2027-05-08 to 2027-05-15 ==" in model.seen[-1][-1].text
+
+
+async def test_kiwi_is_asked_for_one_easy_flight_to_each_city():
+    answer = load("kiwi_warsaw_barcelona.json")
+    tool = FakeTool({"itineraries": []}, answer)
+    query = FlightQuery.model_construct(**(FLIGHT.model_dump() | {"destination": "Spain"}))
+    found = await KiwiFlights(tool).explore(query, WARSAW, "Spain")
+    assert (found[0].city, found[0].country, found[0].from_country) == (
+        "Barcelona",
+        "Spain",
+        "Poland",
+    )
+    first, second = tool.calls
+    assert (first["flyTo"], first["one_for_city"], first["max_sector_stopovers"]) == (
+        "Spain",
+        True,
+        1,
+    )
+    assert "max_sector_stopovers" not in second
+
+
+async def test_places_in_another_country_are_dropped():
+    answer = load("kiwi_warsaw_barcelona.json")
+    query = FlightQuery.model_construct(**(FLIGHT.model_dump() | {"destination": "Sopot"}))
+    assert await engine(FakeTool(answer)).explore(query, "Poland") == []
+    [found] = await engine(FakeTool(answer)).explore(query, "Spain")
+    assert found.flight.total_price == min(Decimal(str(i["price"])) for i in answer["itineraries"])
+
+
+async def test_polish_name_resolves_to_the_same_city():
+    here = {"latitude": 39.57, "longitude": 2.65}
+    polish = town(1, "Palma de Mallorca", "Hiszpania", 438_000, "PPLA") | here
+    english = town(1, "Palma", "Spain", 438_000, "PPLA") | here
+    mexican = town(2, "Palma de Mallorca", "Mexico", 100, "PPL") | here
+
+    def reply(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("search"):
+            return httpx.Response(200, json={"results": [mexican, english]})
+        return httpx.Response(200, json=polish if "pl" in str(request.url.query) else english)
+
+    places = PlaceResolver(httpx.AsyncClient(transport=httpx.MockTransport(reply)))
+    label = await places.polish_name("Palma, Majorca", "Spain")
+    assert label == "Palma de Mallorca, Hiszpania"
+    place = await places.resolve(label)
+    assert (place.name, place.country) == ("Palma, Majorca", "Spain")

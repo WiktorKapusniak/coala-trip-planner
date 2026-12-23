@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { readChat, retryAnswer, sendMessage, startChat } from "./api";
-import type { ChatEvent, ChatView, Kind } from "./types";
+import type { ChatEvent, ChatView, Pressed } from "./types";
 
 const BROKEN = "Ostatnia odpowiedź się urwała. Rozmowa i wyniki są zapisane.";
 const LOST = "Połączenie z serwerem się urwało. Odśwież stronę za chwilę, odpowiedź może już tam być.";
@@ -33,8 +33,8 @@ export function useChat() {
       .catch(() => setError("Nie mogę otworzyć tej podróży. Zacznij nową."));
   }, []);
 
-  const send = (text: string, choice?: Kind) =>
-    run(text, (id) => sendMessage(id, text, choice));
+  const send = (text: string, pressed?: Pressed) =>
+    run(text, (id) => sendMessage(id, text, pressed));
 
   const retry = () => run(null, retryAnswer);
 

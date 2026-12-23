@@ -4,10 +4,16 @@ from typing import Annotated, Any, Literal, NotRequired, Self
 from langchain.agents import AgentState
 from pydantic import BaseModel, Field
 
+from app.search.places import plain
 from app.search.schemas import FlightQuery, PlaceName, StayQuery
 
 Rating = Literal["7.0", "7.5", "8.0", "8.5"]
 Age = Annotated[int, Field(ge=0, le=17)]
+
+
+class Rejected(BaseModel):
+    place: str = Field(max_length=60, description="In Polish: a city or a whole country")
+    why: str | None = Field(None, max_length=120, description="The reason, if they gave one")
 
 
 class TripBrief(BaseModel):
@@ -34,6 +40,7 @@ class TripBrief(BaseModel):
     budget: int | None = None
     budget_per_person: bool = False
     style: str | None = None
+    rejected: list[Rejected] = []
 
     def total_budget(self) -> int | None:
         """The limit for the whole group, also when the user gave one for each person."""
@@ -94,9 +101,26 @@ class TripBrief(BaseModel):
         )
 
     def updated(self, changes: "BriefChanges") -> Self:
-        fresh = changes.model_dump(exclude={"forget"}, exclude_none=True)
+        fresh = changes.model_dump(exclude={"forget", "reject"}, exclude_none=True)
         kept = {k: v for k, v in self.model_dump().items() if k not in changes.forget}
-        return type(self).model_validate(kept | fresh)
+        note = type(self).model_validate(kept | fresh)
+        note.rejected += changes.reject or []
+        if note.destination and note.has_rejected(note.destination):
+            if changes.destination:  # They changed their mind and want it after all.
+                note.rejected = [
+                    r for r in note.rejected if not _is_part(r.place, note.destination)
+                ]
+            else:
+                note.destination = None
+        return note
+
+    def has_rejected(self, name: str) -> bool:
+        """`name` is like "Rzym, Włochy", and turning down Italy turns down Rome too."""
+        return any(_is_part(r.place, name) for r in self.rejected)
+
+
+def _is_part(place: str, name: str) -> bool:
+    return plain(place) in {plain(name), *(plain(part) for part in name.split(","))}
 
 
 class BriefChanges(BaseModel):
@@ -114,8 +138,9 @@ class BriefChanges(BaseModel):
     )
     destination: PlaceName | None = Field(
         None,
-        description="One real city the user chose, basic form of the name. If it can be mistaken, "
-        "add the country: Kos, Grecja. Never a country, an island or a region. Wishes go in style",
+        description="One city the user chose, basic form of the name. If it can be mistaken, add "
+        "the country: Kos, Grecja. An island with one airport is fine: Teneryfa. Never a country "
+        "or a region. Wishes go in style",
     )
     departure_date: date | None = Field(
         None,
@@ -150,6 +175,9 @@ class BriefChanges(BaseModel):
     style: str | None = Field(
         None, max_length=300, description="Wishes in a few words: beach, quiet, good food"
     )
+    reject: list[Rejected] | None = Field(
+        None, description="Destinations the user has just turned down. They will not come back"
+    )
     forget: list[
         Literal[
             "flex_days", "children_ages", "max_stops", "min_rating", "min_stars", "budget", "style"
@@ -163,6 +191,8 @@ class CoalaState(AgentState):
     brief: NotRequired[dict[str, Any]]
     # Result of the last search: short numbers (F1, S1) pointing to offers in the database.
     found: NotRequired[dict[str, Any]]
+    # Destinations with rough prices, by number (D1).
+    ideas: NotRequired[dict[str, Any]]
     # Fixtures seen in this conversation, by number (M1).
     matches: NotRequired[dict[str, Any]]
 

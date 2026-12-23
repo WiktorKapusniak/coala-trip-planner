@@ -77,9 +77,30 @@ export type PlanItem = {
 
 export type Plan = { days: { day: string; title: string; items: PlanItem[] }[] };
 
+/** A destination with rough prices for everybody, before the exact search. */
+export type Idea = {
+  name: string;
+  why: string;
+  departure: string;
+  back: string;
+  from_airport: string | null;
+  stops: number | null;
+  flight_price: string | null;
+  stay_price: string;
+  total_price: string;
+  over_budget: boolean;
+  checked_at: string;
+};
+
+export type Ideas = { people: number; cards: Idea[] };
+
+/** What a button on a card adds to the message, so the server does not have to guess. */
+export type Pressed = { choice: Kind } | { destination: string };
+
 export type Entry = {
-  role: "user" | "assistant" | "proposal" | "plan";
+  role: "user" | "assistant" | "ideas" | "proposal" | "plan";
   text: string;
+  ideas: Ideas | null;
   proposal: Proposal | null;
   plan: Plan | null;
 };

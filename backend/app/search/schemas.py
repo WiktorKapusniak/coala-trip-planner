@@ -200,6 +200,15 @@ class StayOffer(OfferBase):
     conditions: list[str] = []
 
 
+class CityFlight(BaseModel):
+    """A city found while looking around, with the cheapest flight. None means going by car."""
+
+    city: str
+    country: str | None
+    from_country: str | None = None
+    flight: FlightOffer | None
+
+
 class TripOption(BaseModel):
     flight: FlightOffer
     stay: StayOffer

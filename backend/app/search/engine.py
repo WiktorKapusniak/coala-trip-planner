@@ -1,12 +1,13 @@
 import asyncio
 from urllib.parse import quote, urlencode
 
-from app.search.places import Place, PlaceResolver
+from app.search.places import Place, PlaceResolver, country_key
 from app.search.providers.base import ProviderError
 from app.search.providers.kiwi import KiwiFlights
 from app.search.providers.serpapi import SerpApiFlights, only_low_cost
 from app.search.providers.trivago import TrivagoStays
 from app.search.schemas import (
+    CityFlight,
     FlightOffer,
     FlightQuery,
     FlightResults,
@@ -47,6 +48,39 @@ class SearchEngine:
         """How the sources will read this name. Raises PlaceError when it is not one city."""
         place = await self._places.resolve(text)
         return ", ".join(filter(None, [place.name, place.country]))
+
+    async def polish_name(self, city: str, country: str | None) -> str:
+        """The name of a city from `explore` that can be searched and shown to the user."""
+        return await self._places.polish_name(city, country)
+
+    async def explore(self, query: FlightQuery, country: str | None) -> list[CityFlight]:
+        """The cheapest flight to each city in an area, such as a country or an island.
+
+        The area is the destination of the query, in English. SerpApi is not asked.
+        """
+        origins = await asyncio.gather(*(self._places.resolve(o) for o in query.origins))
+        answers = await asyncio.gather(
+            *(self._kiwi.explore(query, origin, query.destination) for origin in origins),
+            return_exceptions=True,
+        )
+        failures = [a for a in answers if isinstance(a, BaseException)]
+        for failure in failures:
+            if len(failures) == len(answers) or not isinstance(failure, ProviderError):
+                raise failure
+        area = country_key(country or query.destination)
+        cities: dict[tuple[str, str | None], CityFlight] = {}
+        for found in (f for a in answers if not isinstance(a, BaseException) for f in a):
+            there = country_key(found.country)
+            # Kiwi guesses when it does not know a name: Sopot becomes Zürich.
+            if country and there != area:
+                continue
+            # The cheapest flights from Warsaw to all of Europe include Gdańsk.
+            if not country and there == country_key(found.from_country) != area:
+                continue
+            best = cities.setdefault((found.city, found.country), found)
+            if found.flight.total_price < best.flight.total_price:
+                cities[found.city, found.country] = found
+        return sorted(cities.values(), key=lambda c: c.flight.total_price)
 
     async def flights(self, query: FlightQuery, compare: bool = True) -> FlightResults:
         """With compare=False only Kiwi is asked, which saves the monthly limit of SerpApi."""
