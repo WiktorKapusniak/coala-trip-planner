@@ -146,6 +146,23 @@ async def test_own_transport_asks_only_about_stays():
     assert found.suggestions["cheapest"].flight is None
 
 
+async def test_stays_are_asked_about_before_the_flights_are_known():
+    class Slow(FakeEngine):
+        asked_about_stays = asyncio.Event()
+
+        async def flights(self, query, compare=True):
+            await asyncio.wait_for(self.asked_about_stays.wait(), 1)
+            return await super().flights(query, compare)
+
+        async def stays(self, query):
+            self.asked_about_stays.set()
+            return await super().stays(query)
+
+    engine = Slow(FLIGHTS, STAYS)
+    assert (await find_offers(engine, BRIEF, print)).suggestions
+    assert len(engine.stay_queries) == 3  # asked once, although needed twice
+
+
 async def test_failed_stays_are_an_error_not_an_empty_answer():
     engine = FakeEngine(FLIGHTS, ProviderError("Trivago is down"))
     with pytest.raises(ProviderError, match="Trivago is down"):

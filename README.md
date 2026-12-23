@@ -161,6 +161,10 @@ flight on the airline's own site: the airlines forbid checking their prices auto
 - **Bags** are part of the question, because the cheapest flight with a bag is often another one.
 - **Stays**: one Trivago request returns popular hotels, not the cheapest. The engine keeps asking
   for "anything cheaper" until there is nothing left. `price_floor_confirmed` says if it got there.
+- **Time**: Trivago needs about eight seconds for a city and dates it was not asked about lately,
+  and one or two for each later question. So when the dates are fixed, the stays are asked about
+  together with the flights, and a guess at a low price together with the first question. An exact
+  search takes 9–14 seconds. Connections to Kiwi and Trivago stay open between questions.
 - **Trips** compare sums: the cheapest flight can force a more expensive stay.
 - **Not included yet**: the ride from the airport, city tax and meals.
 
