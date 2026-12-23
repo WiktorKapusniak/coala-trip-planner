@@ -19,6 +19,7 @@ from app import db
 from app.agent import failures, guard
 from app.agent.chat import ChatService
 from app.agent.graph import build_agent
+from app.agent.memory import open_memory
 from app.agent.stand_in import StandInModel
 from app.api.chat import get_chat, get_user_key
 from app.config import Settings
@@ -85,6 +86,7 @@ class Talk:
         url = f"/api/conversations/{self.id}/{action}"
         response = await self.client.post(url, json=body)
         assert response.status_code == 200, response.text
+        assert "no-transform" in response.headers["cache-control"]
         lines = response.text.splitlines()
         return [json.loads(line[6:]) for line in lines if line.startswith("data: ")]
 
@@ -101,9 +103,9 @@ async def talk(database):
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://localhost") as client:
 
-        def start(model: BaseChatModel, name: str = HAIKU, **limits) -> Talk:
+        def start(model: BaseChatModel, name: str = HAIKU, memory=None, **limits) -> Talk:
             settings = Settings(_env_file=None, **limits)
-            agent = build_agent(model, name, settings, InMemorySaver())
+            agent = build_agent(model, name, settings, memory or InMemorySaver())
             engine = FakeEngine(FLIGHTS, STAYS)
             service = ChatService(agent, engine, FakeFixtures(), db.SessionFactory)
             app.dependency_overrides[get_chat] = lambda: service
@@ -352,6 +354,29 @@ async def test_overloaded_model_is_asked_again(talk, no_waiting):
     events = await talk(model).say("hej")
     assert [e["text"] for e in events if e["type"] == "status"] == [guard.ASKING_AGAIN] * 2
     assert events[-1]["view"]["entries"][-1]["text"] == "jestem"
+
+
+async def test_database_keeps_only_the_last_step(talk, no_waiting):
+    lines = [
+        call("update_trip_brief", changes=NOTE),
+        AIMessage("Szukać?"),
+        ValueError("broken"),
+        AIMessage("Dobrze."),
+    ]
+    async with open_memory(db.engine.url.render_as_string(hide_password=False)) as memory:
+        chat = talk(Script(lines=lines), memory=memory)
+        await chat.say("Barcelona")
+        config = {"configurable": {"thread_id": chat.id}}
+        assert len([step async for step in memory.alist(config)]) == 1
+        # A broken answer keeps its steps, and goes on from the last one.
+        [*_, failed] = await chat.say("Tak")
+        assert failed["can_retry"]
+        await chat.post("retry")
+        assert [e["text"] for e in await chat.entries()] == [
+            *("Barcelona", "Szukać?"),
+            *("Tak", "Dobrze."),
+        ]
+        assert len([step async for step in memory.alist(config)]) == 1
 
 
 async def test_retry_goes_on_without_a_new_search(talk, no_waiting):

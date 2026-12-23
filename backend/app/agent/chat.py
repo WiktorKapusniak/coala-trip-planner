@@ -270,6 +270,7 @@ class ChatService:
                     events.put_nowait(Event(type="status", text=data["status"]))
                 elif isinstance(data[0], AIMessageChunk) and data[0].text:
                     events.put_nowait(Event(type="delta", text=data[0].text))
+            await self._drop_old_steps(conversation_id)
         except NothingToRetry:
             events.put_nowait(Event(type="error", text=NOTHING_TO_RETRY))
         except Exception as error:
@@ -279,6 +280,17 @@ class ChatService:
             # Before the end is announced, so the next message can come at once.
             self._running.pop(conversation_id, None)
             events.put_nowait(None)
+
+    async def _drop_old_steps(self, conversation_id: uuid.UUID) -> None:
+        """LangGraph saves the whole conversation again after every step, about 2 MB for a long one.
+        Going on with a finished answer needs only the last save.
+        """
+        try:
+            await self._agent.checkpointer.aprune([str(conversation_id)])
+        except NotImplementedError:
+            pass  # The memory used in tests has nothing to clean.
+        except Exception:
+            log.warning("Old steps of %s stay in the database", conversation_id, exc_info=True)
 
     async def _close_open_calls(self, config: dict[str, Any]) -> None:
         """After a crash in the middle of a tool, providers reject the unanswered tool call."""
