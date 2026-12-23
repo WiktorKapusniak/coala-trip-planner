@@ -5,8 +5,13 @@ import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from app.api.search import router
+from app.agent.chat import ChatService
+from app.agent.graph import build_agent
+from app.agent.memory import open_memory
+from app.agent.model import build_model, choose_model
+from app.api import chat, search
 from app.config import Settings, settings
+from app.db import SessionFactory
 from app.search.engine import SearchEngine
 from app.search.places import PlaceResolver
 from app.search.providers.base import PlaceError, ProviderError
@@ -30,12 +35,20 @@ def build_engine(config: Settings, client: httpx.AsyncClient) -> SearchEngine:
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     async with httpx.AsyncClient(timeout=settings.provider_timeout_seconds) as client:
-        app.state.search_engine = build_engine(settings, client)
-        yield
+        engine = build_engine(settings, client)
+        model_name = choose_model(settings)
+        async with open_memory(settings.database_url) as memory:
+            agent = build_agent(build_model(model_name, settings), model_name, settings, memory)
+            app.state.search_engine = engine
+            app.state.model_name = model_name
+            app.state.chat = ChatService(agent, engine, SessionFactory)
+            yield
+            await app.state.chat.close()
 
 
 app = FastAPI(title="Coala API", lifespan=lifespan)
-app.include_router(router)
+app.include_router(search.router)
+app.include_router(chat.router)
 
 
 @app.exception_handler(ProviderError)

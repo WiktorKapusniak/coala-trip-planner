@@ -1,4 +1,5 @@
 # Local development only: ports are open on this computer, not on the network.
+# The code folders are mounted into the containers, so saving a file reloads the running app.
 services:
   db:
     image: postgres:18
@@ -7,7 +8,8 @@ services:
       POSTGRES_PASSWORD: coala
       POSTGRES_DB: coala
     ports:
-      - "127.0.0.1:5432:5432"
+      # 5433 on this computer, because 5432 is often taken by another PostgreSQL.
+      - "127.0.0.1:5433:5432"
     volumes:
       - db-data:/var/lib/postgresql
     healthcheck:
@@ -17,14 +19,36 @@ services:
 
   backend:
     build: ./backend
+    command: >
+      sh -c "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000
+      --reload --reload-dir app --timeout-graceful-shutdown 3"
+    env_file:
+      - path: .env
+        required: false
     environment:
       DATABASE_URL: postgresql+psycopg://coala:coala@db:5432/coala
-      SERPAPI_API_KEY: ${SERPAPI_API_KEY:-}
     ports:
       - "127.0.0.1:8000:8000"
+    volumes:
+      - ./backend/app:/srv/app:ro
+      - ./backend/migrations:/srv/migrations:ro
     depends_on:
       db:
         condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    environment:
+      BACKEND_URL: http://backend:8000
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./frontend:/srv
+      # Packages and build files stay inside the container.
+      - /srv/node_modules
+      - /srv/.next
+    depends_on:
+      - backend
 
 volumes:
   db-data:

@@ -2,8 +2,6 @@
 
 import httpx
 import pytest
-from sqlalchemy import text
-from sqlalchemy.exc import OperationalError
 
 from app import db
 from app.api.search import get_engine
@@ -14,12 +12,7 @@ from tests.test_trivago import NOTHING
 
 
 @pytest.fixture
-async def client():
-    try:
-        async with db.engine.begin() as connection:
-            await connection.execute(text("select 1 from offers limit 1"))
-    except OperationalError:
-        pytest.skip("database is not running")
+async def client(database):
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         yield client

@@ -2,6 +2,7 @@ import uuid
 from collections.abc import Iterable
 
 from pydantic import BaseModel
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Offer, SearchRun
@@ -37,6 +38,9 @@ async def save_search(
     return run.id
 
 
-async def load_offer(session: AsyncSession, offer_id: uuid.UUID) -> dict | None:
-    offer = await session.get(Offer, offer_id)
-    return offer.details if offer else None
+async def load_offers(
+    session: AsyncSession, ids: Iterable[uuid.UUID]
+) -> dict[uuid.UUID, FlightOffer | StayOffer]:
+    rows = await session.scalars(select(Offer).where(Offer.id.in_(set(ids))))
+    models = {"flight": FlightOffer, "stay": StayOffer}
+    return {row.id: models[row.kind].model_validate(row.details) for row in rows}

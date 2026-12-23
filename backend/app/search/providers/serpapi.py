@@ -64,9 +64,9 @@ class SerpApiFlights:
         try:
             response = await self._client.get(URL, params=params | {"api_key": self._api_key})
         except httpx.HTTPError:
-            raise ProviderError("SerpApi is not responding") from None
+            raise ProviderError("SerpApi nie odpowiada") from None
         if response.status_code != 200:
-            raise ProviderError(f"SerpApi answered with status {response.status_code}")
+            raise ProviderError(f"SerpApi zwraca błąd {response.status_code}")
         return response.json()
 
 

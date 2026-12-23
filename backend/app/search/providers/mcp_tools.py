@@ -21,12 +21,10 @@ class McpToolCaller:
             async with Client(self._url, read_timeout_seconds=self._timeout) as client:
                 result = await client.call_tool(tool, arguments)
         except Exception as error:  # the SDK raises many unrelated types, also in groups
-            raise ProviderError(
-                f"{self._url} is not responding ({type(error).__name__})"
-            ) from error
+            raise ProviderError(f"{self._url} nie odpowiada ({type(error).__name__})") from error
         if result.is_error:
             text = next((c.text for c in result.content if c.type == "text"), "no details")
-            raise ProviderError(f"{tool} rejected the request: {text[:200]}")
+            raise ProviderError(f"{tool} odrzuca pytanie: {text[:200]}")
         if not isinstance(result.structured_content, dict):
-            raise ProviderError(f"{tool} returned no structured data")
+            raise ProviderError(f"{tool} zwraca nieczytelną odpowiedź")
         return result.structured_content

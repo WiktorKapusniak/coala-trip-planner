@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_session
 from app.search.engine import SearchEngine
-from app.search.repository import load_offer, save_search
+from app.search.repository import load_offers, save_search
 from app.search.schemas import (
     FlightOffer,
     FlightQuery,
@@ -55,8 +55,7 @@ async def search_trips(query: TripQuery, engine: Engine, session: Session) -> Tr
 
 @router.get("/offers/{offer_id}")
 async def get_offer(offer_id: uuid.UUID, session: Session) -> FlightOffer | StayOffer:
-    details = await load_offer(session, offer_id)
-    if details is None:
+    offer = (await load_offers(session, [offer_id])).get(offer_id)
+    if offer is None:
         raise HTTPException(404, "Offer not found")
-    model = FlightOffer if details["kind"] == "flight" else StayOffer
-    return model.model_validate(details)
+    return offer
