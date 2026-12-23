@@ -16,8 +16,13 @@ for name in ("AI_MODEL", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GOOGLE_API_KEY"
 import psycopg
 import pytest
 
+from app.config import settings
 from app.search import schemas
 from app.search.places import Place
+
+# Whatever .env says, tests run without accounts. The ones about login build their own.
+settings.supabase_url = settings.supabase_publishable_key = None
+settings.local_without_login = True
 
 FIXTURES = Path(__file__).parent / "fixtures"
 WARSAW = Place("Warsaw", "Poland", 52.23, 21.01)

@@ -22,16 +22,29 @@ export function useChat() {
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("c");
     if (!id) return;
+    load(id);
+  }, []);
+
+  function load(id: string) {
     const mine = session.current;
-    readChat(id)
+    return readChat(id)
       .then((saved) => {
         if (session.current !== mine) return;
         setView(saved);
         setCanRetry(saved.can_retry);
         if (saved.can_retry) setError(BROKEN);
       })
-      .catch(() => setError("Nie mogę otworzyć tej podróży. Zacznij nową."));
-  }, []);
+      .catch(() => {
+        if (session.current === mine) setError("Nie mogę otworzyć tej podróży. Zacznij nową.");
+      });
+  }
+
+  /** Shows a saved trip. The next message goes on with it. */
+  async function open(id: string) {
+    reset();
+    window.history.replaceState(null, "", `?c=${id}`);
+    await load(id);
+  }
 
   const send = (text: string, choice?: Kind) =>
     run(text, (id) => sendMessage(id, text, choice));
@@ -95,5 +108,5 @@ export function useChat() {
     window.history.replaceState(null, "", window.location.pathname);
   }
 
-  return { view, pending, draft, status, error, canRetry, busy, send, retry, reset };
+  return { view, pending, draft, status, error, canRetry, busy, send, retry, open, reset };
 }

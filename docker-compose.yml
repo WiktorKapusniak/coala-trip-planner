@@ -29,6 +29,9 @@ services:
         required: false
     environment:
       DATABASE_URL: postgresql+psycopg://coala:coala@db:5432/coala
+      # Works without accounts until SUPABASE_URL is in .env. Never copy this line to a public
+      # server: without it the server refuses to start until login is set up.
+      LOCAL_WITHOUT_LOGIN: "true"
     ports:
       - "127.0.0.1:8000:8000"
     volumes:

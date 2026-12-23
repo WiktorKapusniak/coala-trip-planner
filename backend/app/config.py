@@ -1,15 +1,32 @@
-from pydantic import Field, SecretStr
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from typing import Annotated, Self
+
+import jwt
+from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     """Values come from environment variables or a local .env file, never from the code."""
 
     model_config = SettingsConfigDict(
-        env_file=("../.env", ".env"), extra="ignore", env_ignore_empty=True
+        env_file=("../.env", ".env"),
+        extra="ignore",
+        env_ignore_empty=True,
+        # Otherwise a mistake in .env would print the keys in the log.
+        hide_input_in_errors=True,
     )
 
     database_url: str = "postgresql+psycopg://coala:coala@localhost:5433/coala"
+
+    # Login. Both Supabase values are public: the website sends them to every browser.
+    supabase_url: str | None = None
+    supabase_publishable_key: str | None = None
+    # Separated with commas. Only these people can use the app, whoever has an account.
+    invited_emails: Annotated[frozenset[str], NoDecode] = frozenset()
+    # Everybody is the same person, without accounts. Only docker-compose.yml turns it on, so a
+    # public server without Supabase refuses to start. Ignored when Supabase is set.
+    local_without_login: bool = False
+
     kiwi_mcp_url: str = "https://mcp.kiwi.com"
     trivago_mcp_url: str = "https://mcp.trivago.com/mcp"
     # Without a key the second flight source is simply switched off.
@@ -29,6 +46,42 @@ class Settings(BaseSettings):
     max_steps: int = Field(20, ge=1, description="Model calls allowed for one user message")
     max_context_tokens: int = Field(90_000, ge=5_000)
     max_answer_tokens: int = Field(12_000, ge=500)
+
+    @field_validator("invited_emails", mode="before")
+    @classmethod
+    def _split(cls, value: object) -> object:
+        if not isinstance(value, str):
+            return value
+        return frozenset(filter(None, (email.strip().lower() for email in value.split(","))))
+
+    @field_validator("supabase_url")
+    @classmethod
+    def _clean_url(cls, value: str | None) -> str | None:
+        if value and not value.startswith(("https://", "http://localhost", "http://127.0.0.1")):
+            raise ValueError("must start with https://")
+        return value.rstrip("/") if value else None
+
+    @field_validator("supabase_publishable_key")
+    @classmethod
+    def _only_a_public_key(cls, value: str | None) -> str | None:
+        """The website shows this key to everyone, so a secret one must never get here."""
+        if value is None or value.startswith("sb_publishable_"):
+            return value
+        try:
+            role = jwt.decode(value, options={"verify_signature": False}).get("role")
+        except jwt.PyJWTError:
+            role = None
+        if role != "anon":
+            raise ValueError("must be the publishable key, which starts with sb_publishable_")
+        return value
+
+    @model_validator(mode="after")
+    def _all_or_nothing(self) -> Self:
+        if bool(self.supabase_url) != bool(self.supabase_publishable_key):
+            raise ValueError("SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY go together")
+        if self.invited_emails and not self.supabase_url:
+            raise ValueError("INVITED_EMAILS needs SUPABASE_URL")
+        return self
 
 
 settings = Settings()

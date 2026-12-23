@@ -48,8 +48,12 @@ class Conversation(Base):
     __tablename__ = "conversations"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    # Id of the person in Supabase, or "local" when login is off.
     user_key: Mapped[str] = mapped_column(String(100), index=True)
+    # The first message, for the list of trips.
+    title: Mapped[str | None] = mapped_column(String(120))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class Proposal(Base):

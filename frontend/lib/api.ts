@@ -1,10 +1,26 @@
-import type { AiStatus, ChatEvent, ChatView, Kind } from "./types";
+import { authHeaders } from "./auth";
+import type { AiStatus, ChatEvent, ChatView, Kind, Me, TripSummary } from "./types";
+
+export class ApiError extends Error {
+  constructor(path: string, readonly status: number) {
+    super(`${path}: ${status}`);
+  }
+}
+
+/** Every question to the server goes through here, so none is sent without the login. */
+async function request(path: string, init?: RequestInit): Promise<Response> {
+  const headers = { ...init?.headers, ...(await authHeaders()) };
+  const response = await fetch(path, { ...init, headers });
+  if (!response.ok) throw new ApiError(path, response.status);
+  return response;
+}
 
 async function json<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, init);
-  if (!response.ok) throw new Error(`${path}: ${response.status}`);
-  return response.json();
+  return (await request(path, init)).json();
 }
+
+export const readMe = () => json<Me>("/api/me");
+export const listTrips = () => json<TripSummary[]>("/api/conversations");
 
 export const readAiStatus = () => json<AiStatus>("/api/ai");
 export const readChat = (id: string) => json<ChatView>(`/api/conversations/${id}`);
@@ -19,12 +35,12 @@ export const retryAnswer = (id: string) => listen(id, "retry");
 
 /** Yields events for as long as the agent is working on the answer. */
 async function* listen(id: string, action: string, body?: object): AsyncGenerator<ChatEvent> {
-  const response = await fetch(`/api/conversations/${id}/${action}`, {
+  const response = await request(`/api/conversations/${id}/${action}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: body && JSON.stringify(body),
   });
-  if (!response.ok || !response.body) throw new Error(`${action}: ${response.status}`);
+  if (!response.body) throw new Error(`${action}: no answer`);
 
   // The answer comes in pieces that may end in the middle of a line, so keep the unfinished rest.
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();

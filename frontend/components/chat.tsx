@@ -2,17 +2,21 @@
 
 import { useEffect, useRef, useState } from "react";
 import { readAiStatus } from "@/lib/api";
+import { signOut } from "@/lib/auth";
 import type { AiStatus } from "@/lib/types";
 import { useChat } from "@/lib/use-chat";
 import { Composer } from "./composer";
 import { DayPlan } from "./day-plan";
 import { ProposalCards } from "./proposal-cards";
+import { TripList } from "./trip-list";
 import { TripStrip } from "./trip-strip";
 
-export function Chat() {
-  const { view, pending, draft, status, error, canRetry, busy, send, retry, reset } =
+/** `email` is empty when the app runs without login on somebody's own computer. */
+export function Chat({ email }: { email: string | null }) {
+  const { view, pending, draft, status, error, canRetry, busy, send, retry, open, reset } =
     useChat();
   const [ai, setAi] = useState<AiStatus | null>(null);
+  const [listing, setListing] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const entries = view?.entries ?? [];
   const empty = entries.length === 0 && !pending;
@@ -32,18 +36,38 @@ export function Chat() {
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
           <span className="text-lg font-bold tracking-tight">Coala</span>
           {view && !empty && <TripStrip brief={view.brief} />}
-          {!empty && (
-            <button
-              onClick={reset}
-              className="ml-auto shrink-0 rounded-full px-3 py-2 text-sm font-medium hover:bg-mist"
-            >
-              Nowa podróż
-            </button>
-          )}
+          <nav className="ml-auto flex shrink-0 flex-wrap">
+            {(!empty || listing) && (
+              <HeaderButton
+                onClick={() => {
+                  reset();
+                  setListing(false);
+                }}
+              >
+                Nowa podróż
+              </HeaderButton>
+            )}
+            <HeaderButton onClick={() => setListing(!listing)} aria-expanded={listing}>
+              Moje podróże
+            </HeaderButton>
+            {email && (
+              <HeaderButton onClick={signOut} title={email}>
+                Wyloguj
+              </HeaderButton>
+            )}
+          </nav>
         </div>
       </header>
 
+      {listing && (
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
+          <TripList current={view?.id} onOpen={(id) => open(id).then(() => setListing(false))} />
+        </main>
+      )}
+
+      {/* Only hidden, so an answer being written and an unsent message are still there. */}
       <main
+        hidden={listing}
         aria-live="polite"
         className={`mx-auto flex w-full max-w-5xl flex-1 flex-col gap-5 px-4 py-8 ${
           empty ? "justify-end sm:justify-center" : ""
@@ -93,7 +117,7 @@ export function Chat() {
         <div ref={end} className="scroll-mb-48" />
       </main>
 
-      <footer className="sticky bottom-0 bg-white/75 backdrop-blur-xl">
+      <footer hidden={listing} className="sticky bottom-0 bg-white/75 backdrop-blur-xl">
         <div className="mx-auto max-w-5xl px-4 pt-3 pb-5">
           <Composer
             busy={busy}
@@ -109,6 +133,12 @@ export function Chat() {
         </div>
       </footer>
     </div>
+  );
+}
+
+function HeaderButton(props: React.ComponentProps<"button">) {
+  return (
+    <button {...props} className="rounded-full px-3 py-2 text-sm font-medium hover:bg-mist" />
   );
 }
 

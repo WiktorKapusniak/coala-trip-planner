@@ -4,6 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auth import get_person
 from app.db import get_session
 from app.search.engine import SearchEngine
 from app.search.repository import load_offers, save_search
@@ -18,7 +19,7 @@ from app.search.schemas import (
     TripResults,
 )
 
-router = APIRouter(prefix="/api")
+router = APIRouter(prefix="/api", dependencies=[Depends(get_person)])
 
 
 def get_engine(request: Request) -> SearchEngine:
