@@ -79,8 +79,13 @@ async def find_matches(
         number = next((n for n, m in known.items() if m == saved), f"M{len(known) + 1}")
         known[number] = saved
         hour = match.hour or NOT_CONFIRMED
-        lines.append(f"{number} | {match.day} | {hour} | {match.home} (home) - {match.away}")
+        teams = f"{match.home} - {match.away}"
+        lines.append(f"{number} | {match.day} | {hour} | {teams} | {_where(match)}")
     return answer(runtime, "\n".join(lines), matches=known)
+
+
+def _where(match: Match) -> str:
+    return f"{match.home} is at home, so it is played there. {match.away} plays away"
 
 
 @tool
@@ -168,7 +173,7 @@ PLAN_TOOLS = [find_matches, choose_variant, save_day_plan]
 
 
 def searched_part(brief: TripBrief) -> dict[str, Any]:
-    return brief.model_dump(exclude={"budget", "budget_per_person", "style"})
+    return brief.model_dump(exclude={"budget", "budget_per_person", "style", "rejected"})
 
 
 def is_outdated(proposal: Proposal, brief: TripBrief) -> bool:

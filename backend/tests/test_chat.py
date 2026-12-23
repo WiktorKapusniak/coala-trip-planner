@@ -279,6 +279,7 @@ async def test_choice_and_plan_are_saved_and_checked(talk):
     assert "no comfortable variant" in answers[1]
     assert "They land 2027-05-08 10:00 and fly home 2027-05-15 09:00" in answers[2]
     assert "M1 | 2027-05-09 | hour not confirmed" in answers[3]
+    assert "Osasuna plays away" in answers[3]
     assert "Write exactly these days" in answers[4]
     assert "they are free from 2027-05-08 10:45 to 2027-05-15 07:00" in answers[5]
     assert "needs match: one of M1" in answers[6]

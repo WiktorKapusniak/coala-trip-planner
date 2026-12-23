@@ -1,4 +1,4 @@
-import type { AiStatus, ChatEvent, ChatView, Kind } from "./types";
+import type { AiStatus, ChatEvent, ChatView, Pressed } from "./types";
 
 async function json<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, init);
@@ -10,9 +10,8 @@ export const readAiStatus = () => json<AiStatus>("/api/ai");
 export const readChat = (id: string) => json<ChatView>(`/api/conversations/${id}`);
 export const startChat = () => json<ChatView>("/api/conversations", { method: "POST" });
 
-/** Sends a message. `choice` is the variant when the message comes from a button on a card. */
-export const sendMessage = (id: string, text: string, choice?: Kind) =>
-  listen(id, "messages", { text, choice });
+export const sendMessage = (id: string, text: string, pressed?: Pressed) =>
+  listen(id, "messages", { text, ...pressed });
 
 /** Asks to finish an answer that broke off. What was found before is not searched again. */
 export const retryAnswer = (id: string) => listen(id, "retry");
