@@ -213,14 +213,24 @@ async def _flights(
     if isinstance(results, BaseException):
         raise results
     offers, warnings = results.offers, results.warnings
-    # The list holds only the cheapest flights. If none is direct, ask for direct ones as well,
-    # because the comfortable variant needs them.
-    if offers and query.max_stops is None and not any(is_direct(o) for o in offers):
-        try:
-            direct = await engine.flights(query.model_copy(update={"max_stops": 0}), compare=False)
-            offers = [*offers, *direct.offers]
-        except ProviderError as error:
-            warnings = [*warnings, str(error)]
+    # The list holds only the cheapest flights, and to a far place those often change planes four
+    # times. The comfortable variant needs a direct one, or one stop where nobody flies direct.
+    if offers and query.max_stops is None:
+        limits = [n for n in (0, 1) if not any(_stops(o) <= n for o in offers)]
+        easier = await asyncio.gather(
+            *(
+                engine.flights(query.model_copy(update={"max_stops": n}), compare=False)
+                for n in limits
+            ),
+            return_exceptions=True,
+        )
+        for answer in easier:
+            if isinstance(answer, FlightResults):
+                offers = [*offers, *answer.offers]
+            elif isinstance(answer, ProviderError):
+                warnings = [*warnings, str(answer)]
+            else:
+                raise answer
     offers = sorted(offers, key=lambda o: o.total_price)
     if not brief.accept_tiring:
         offers, skipped = _without_tiring(offers)
@@ -448,6 +458,15 @@ def _has_direct_flight(pair: Pair) -> bool:
     return pair.flight is None or is_direct(pair.flight)
 
 
+def _has_few_stops(pair: Pair) -> bool:
+    return pair.flight is None or _stops(pair.flight) <= 1
+
+
+def _stops(flight: FlightOffer) -> int:
+    """Changes of plane on the way there or back, whichever has more."""
+    return max(len(flight.outbound), len(flight.inbound)) - 1
+
+
 def _has_easy_flight(pair: Pair) -> bool:
     """At most one stop with a safe wait, no leaving at dawn and no landing at night."""
     if pair.flight is None:
@@ -508,6 +527,7 @@ WISHES: dict[str, dict[str, Callable[[Pair], bool]]] = {
     "comfortable": {
         "stay rated 8.5 or more": _has_great_stay,
         "direct flight": _has_direct_flight,
+        "at most one stop each way": _has_few_stops,
         "easy flight hours": _has_easy_flight,
         "home to the same airport": _has_same_airport,
         "4 stars or a rating of 9": _has_high_standard,

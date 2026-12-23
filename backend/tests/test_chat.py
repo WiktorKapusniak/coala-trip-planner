@@ -510,6 +510,7 @@ async def test_day_tour_joins_the_trip_the_plan_and_the_pdf(talk):
     good = [week[0], day(9, outing), *week[2:], day(15)]
     lines = [*CARDS, AIMessage("Zapisane"), *TOURS, AIMessage("Dodane")]
     lines += [call("save_day_plan", days=[*week, day(15)]), call("save_day_plan", days=good)]
+    lines += [call("save_day_plan", days=good)]  # corrects itself, but only one plan is shown
     model = Script(lines=[*lines, AIMessage("Gotowe"), AIMessage("Usunięte")])
     chat = talk(model, max_steps=20, monthly_limit_per_user_usd=100, monthly_limit_usd=100)
     chat.engine.trips = [excursion()]
@@ -522,7 +523,7 @@ async def test_day_tour_joins_the_trip_the_plan_and_the_pdf(talk):
     assert [c["name"] for c in view["outings"]["cards"]] == ["Montserrat"]
     assert "cost 2700" not in model.seen[-1][-1].text  # this note has no budget
     view = (await chat.say("ułóż plan"))[-1]["view"]
-    assert "T1, Montserrat, has to be in the plan" in model.seen[-2][-1].text
+    assert "T1, Montserrat, has to be in the plan" in model.seen[-3][-1].text
     [plan] = [e["plan"] for e in view["entries"] if e["plan"]]
     assert plan["days"][1]["items"][0]["what"] == "Montserrat"
     pdf = await chat.client.get(f"/api/conversations/{chat.id}/pdf")

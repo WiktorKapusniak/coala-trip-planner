@@ -114,7 +114,10 @@ One idea at a time, without dates.
 async def show_tours(
     picks: Annotated[list[TourPick], Field(min_length=1, max_length=4)], runtime: Runtime
 ) -> Command:
-    """Show the user up to four tours as cards with prices, links and a button to add them."""
+    """Show the user up to four tours as cards with prices, links and a button to add them.
+
+    The one you recommend goes first.
+    """
     tours = dict(runtime.state.get("tours") or {})
     if unknown := [p.number for p in picks if p.number not in tours]:
         return answer(runtime, f"Not shown. There is no {', '.join(unknown)}.")

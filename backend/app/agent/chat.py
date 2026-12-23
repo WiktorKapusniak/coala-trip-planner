@@ -321,6 +321,9 @@ class ChatService:
             elif tours := _artifact(message).get("tours"):
                 entries.append(Entry(role="tours", tours=tours))
             elif plan := _artifact(message).get("plan"):
+                # The model sometimes corrects its plan at once. Only the last version counts.
+                if entries and entries[-1].role == "plan":
+                    entries.pop()
                 entries.append(Entry(role="plan", plan=plan))
         brief = brief_of(state)
         async with self._sessions() as session:
