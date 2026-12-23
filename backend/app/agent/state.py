@@ -104,7 +104,8 @@ class TripBrief(BaseModel):
         fresh = changes.model_dump(exclude={"forget", "reject"}, exclude_none=True)
         kept = {k: v for k, v in self.model_dump().items() if k not in changes.forget}
         note = type(self).model_validate(kept | fresh)
-        note.rejected += changes.reject or []
+        known = {plain(r.place) for r in note.rejected}
+        note.rejected += [r for r in changes.reject or [] if plain(r.place) not in known]
         if note.destination and note.has_rejected(note.destination):
             if changes.destination:  # They changed their mind and want it after all.
                 note.rejected = [
@@ -200,6 +201,8 @@ class CoalaState(AgentState):
     ideas: NotRequired[dict[str, Any]]
     # Fixtures seen in this conversation, by number (M1).
     matches: NotRequired[dict[str, Any]]
+    # A variant is chosen, so what is left is the plan of the days.
+    chosen: NotRequired[bool]
 
 
 def brief_of(state: dict[str, Any]) -> TripBrief:

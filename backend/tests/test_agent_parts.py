@@ -6,9 +6,11 @@ from datetime import date, datetime
 from decimal import Decimal
 
 import pytest
+from langchain.agents.middleware import ModelRequest, ModelResponse
 
 from app.agent.costs import STAND_IN, cost_usd
 from app.agent.finder import Found, best_left, find_offers, is_shared, pair_up, suggest
+from app.agent.guard import Guard
 from app.agent.model import build_model, choose_model
 from app.agent.stand_in import read_trip
 from app.agent.state import BriefChanges, TripBrief
@@ -226,6 +228,37 @@ def test_model_follows_the_key():
 def test_every_provider_can_be_built(provider):
     settings = config(**{f"{provider}_api_key": "x"}, ai_effort="low")
     assert build_model(choose_model(settings), settings)
+
+
+def test_openai_thinks_shortly_unless_told_otherwise():
+    def effort(**values):
+        settings = config(openai_api_key="x", **values)
+        return build_model(choose_model(settings), settings).reasoning_effort
+
+    assert (effort(), effort(ai_effort="high")) == ("low", "high")
+
+
+@pytest.mark.parametrize(
+    ("model", "chosen", "ai_effort", "expected"),
+    [
+        ("openai:gpt-6-luna", True, None, "medium"),
+        ("openai:gpt-6-luna", False, None, None),
+        ("openai:gpt-6-luna", True, "low", None),
+        ("anthropic:claude-haiku-5-5", True, None, None),
+    ],
+)
+async def test_plan_of_the_days_gets_more_thinking(model, chosen, ai_effort, expected):
+    asked = []
+
+    async def handler(request):
+        asked.append(request.model_settings.get("reasoning_effort"))
+        return ModelResponse(result=[])
+
+    request = ModelRequest(model=None, messages=[], state={"messages": [], "chosen": chosen})
+    guard = Guard(model, config(ai_effort=ai_effort))
+    with pytest.raises(IndexError):  # There is no answer to count.
+        await guard.awrap_model_call(request, handler)
+    assert asked == [expected]
 
 
 def test_stand_in_reads_a_simple_sentence():

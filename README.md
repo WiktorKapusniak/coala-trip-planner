@@ -58,6 +58,9 @@ docker compose up -d
 `AI_MODEL` picks another model, for example `anthropic:claude-sonnet-5-6`. A model must have its
 price in `backend/app/agent/costs.py`, because the spending limits depend on it.
 
+`AI_EFFORT` sets how long the model thinks before it writes. Without it OpenAI models work at `low`,
+and at `medium` once a variant is chosen, because then they write the plan of the days.
+
 ## Set up login
 
 Without this everybody is one person called "local", and the server answers only at `localhost`.

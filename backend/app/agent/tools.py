@@ -20,7 +20,7 @@ from app.agent.finder import (
     returns_elsewhere,
     strengths,
 )
-from app.agent.idea_tools import IDEA_TOOLS, latest_idea, with_destination
+from app.agent.idea_tools import IDEA_TOOLS, latest_idea, places_shown, with_destination
 from app.agent.plan_tools import PLAN_TOOLS, searched_part
 from app.agent.state import BriefChanges, TripBrief, brief_of
 from app.models import Proposal
@@ -60,9 +60,11 @@ async def update_trip_brief(changes: BriefChanges, runtime: Runtime) -> Command:
     update: dict[str, Any] = {"brief": after.model_dump(mode="json")}
     if searched_part(before) != searched_part(after):
         # Old offers answer an old question, so their numbers stop working.
-        update["found"] = {}
+        update |= {"found": {}, "chosen": False}
     if card and (before.departure_date is None and changes.departure_date is None):
         places.append("The dates come from the card of this place. Tell the user which they are.")
+    if after.destination is None and (seen := places_shown(runtime.state)):
+        places.append(f"Already shown, leave out of new ideas: {'; '.join(seen)}.")
     note = after.model_dump_json(exclude_defaults=True)
     missing = after.missing()
     if missing:

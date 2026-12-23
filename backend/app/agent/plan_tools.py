@@ -109,7 +109,7 @@ async def choose_variant(kind: Kind, words: str, runtime: Runtime) -> Command:
         text = "Not saved. The user did not write that. Ask which variant they choose."
         return answer(runtime, text)
     text, brief = await save_choice(runtime.context, brief_of(runtime.state), kind)
-    return answer(runtime, text, brief=brief.model_dump(mode="json"))
+    return answer(runtime, text, brief=brief.model_dump(mode="json"), chosen=True)
 
 
 def _said(words: str, messages: list[AnyMessage]) -> bool:
