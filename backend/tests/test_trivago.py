@@ -32,7 +32,7 @@ def hotel(key: str, price: int) -> dict:
 
 
 async def test_picks_the_cheapest_deal_not_the_first():
-    tool = FakeTool(load("trivago_barcelona.json"), NOTHING)
+    tool = FakeTool(load("trivago_barcelona.json"), NOTHING, NOTHING)
     offers, confirmed = await TrivagoStays(tool).search(query(), BARCELONA)
     offer = next(o for o in offers if o.name == "SM Hotel Teatre Auditori")
     assert (offer.seller, offer.total_price) == ("lastminute.com", Decimal(5451))
@@ -42,10 +42,16 @@ async def test_picks_the_cheapest_deal_not_the_first():
 
 async def test_keeps_asking_for_cheaper_until_there_is_nothing():
     tool = FakeTool(
-        {"accommodations": [hotel("a", 5451)]}, {"accommodations": [hotel("b", 2669)]}, NOTHING
+        {"accommodations": [hotel("a", 5451)]},
+        NOTHING,
+        {"accommodations": [hotel("b", 2669)]},
+        NOTHING,
     )
     offers, confirmed = await TrivagoStays(tool).search(query(), BARCELONA)
-    assert [c.get("price_range", {}).get("maxPrice") for c in tool.calls] == [None, 5450, 2668]
+    assert [c.get("price_range", {}).get("maxPrice") for c in tool.calls] == [
+        *(None, 2100),  # together: any price, and a guess for two people and seven nights
+        *(5450, 2668),
+    ]
     assert min(o.total_price for o in offers) == 2669
     assert confirmed
 
@@ -53,13 +59,15 @@ async def test_keeps_asking_for_cheaper_until_there_is_nothing():
 async def test_stops_after_a_few_rounds_and_says_so():
     tool = FakeTool(*({"accommodations": [hotel(str(i), 900 - i * 10)]} for i in range(20)))
     _, confirmed = await TrivagoStays(tool).search(query(), BARCELONA)
-    assert len(tool.calls) == MAX_ROUNDS
+    assert len(tool.calls) == MAX_ROUNDS + 1
     assert not confirmed
 
 
 async def test_other_errors_are_not_taken_for_an_empty_answer():
     with pytest.raises(ProviderError):
-        await TrivagoStays(FakeTool({"error": "Internal error"})).search(query(), BARCELONA)
+        await TrivagoStays(FakeTool({"error": "Internal error"}, NOTHING)).search(
+            query(), BARCELONA
+        )
 
 
 async def test_needs_a_city():
@@ -88,13 +96,14 @@ def test_unreadable_price_is_an_error():
 
 async def test_skips_places_for_one_sex_only():
     tool = FakeTool(
-        {"accommodations": [hotel("Rest House (Male Only)", 100), hotel("b", 300)]}, NOTHING
+        {"accommodations": [hotel("Rest House (Male Only)", 100), hotel("b", 300)]},
+        *(NOTHING, NOTHING),
     )
     offers, _ = await TrivagoStays(tool).search(query(), BARCELONA)
     assert [o.name for o in offers] == ["b"]
 
 
 async def test_stars_filter_covers_every_higher_class():
-    tool = FakeTool(NOTHING)
+    tool = FakeTool(NOTHING, NOTHING)
     await TrivagoStays(tool).search(query(min_stars=4), BARCELONA)
     assert tool.calls[0]["hotel_rating"] == {"4star": True, "5star": True}

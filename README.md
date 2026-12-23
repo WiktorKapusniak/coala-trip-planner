@@ -89,7 +89,7 @@ not start.
 1. `update_trip_brief` writes what you say in the trip note: from, to, dates, people, budget.
 2. `check_destinations` helps people who do not know where to go. The model names four to six places
    that suit them, such as Sicily or the whole of Europe. Code finds the cheapest easy flight to each
-   city there and the cheapest stay rated 8.0 or more. That takes 6–8 seconds and uses no SerpApi
+   city there and the cheapest stay rated 8.0 or more. That takes about 13 seconds and uses no SerpApi
    requests. `show_destinations` shows three or four of them with rough prices. Rejected places are
    kept in the trip note with the reason, and code never offers them again.
 3. `search_offers` runs the search engine once the note has a destination, and gives every offer a
@@ -166,6 +166,10 @@ flight on the airline's own site: the airlines forbid checking their prices auto
 - **Bags** are part of the question, because the cheapest flight with a bag is often another one.
 - **Stays**: one Trivago request returns popular hotels, not the cheapest. The engine keeps asking
   for "anything cheaper" until there is nothing left. `price_floor_confirmed` says if it got there.
+- **Time**: Trivago needs about eight seconds for a city and dates it was not asked about lately,
+  and one or two for each later question. So when the dates are fixed, the stays are asked about
+  together with the flights, and a guess at a low price together with the first question. An exact
+  search takes 9–14 seconds. Connections to Kiwi and Trivago stay open between questions.
 - **Trips** compare sums: the cheapest flight can force a more expensive stay.
 - **Not included yet**: the ride from the airport, city tax and meals.
 
