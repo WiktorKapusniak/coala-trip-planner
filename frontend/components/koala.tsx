@@ -7,7 +7,7 @@ export function Koala({ className = "w-11" }: { className?: string }) {
       src="/koala.svg"
       alt=""
       width={532}
-      height={500}
+      height={532}
       loading="eager"
       className={`h-auto shrink-0 ${className}`}
     />
