@@ -1,16 +1,19 @@
 import { checkedAt, day, duration, money, nights, plural, safeUrl, time } from "@/lib/format";
 import type { Kind, Proposal, Segment, StayOffer, Variant, Wait } from "@/lib/types";
 import { Button } from "./button";
+import { PdfButton } from "./pdf-button";
 
 const NAMES = { cheapest: "Najtańszy", sensible: "Rozsądny", comfortable: "Wygodny" };
 
 type Props = {
+  /** The conversation, for the PDF of the chosen variant. */
+  trip: string;
   proposal: Proposal;
   chosen?: Kind;
   onChoose?: (message: string, choice: Kind) => void;
 };
 
-export function ProposalCards({ proposal, chosen, onChoose }: Props) {
+export function ProposalCards({ trip, proposal, chosen, onChoose }: Props) {
   const airbnb = safeUrl(proposal.airbnb_url);
   return (
     <section aria-label="Propozycje podróży" className="flex flex-col gap-4">
@@ -19,6 +22,7 @@ export function ProposalCards({ proposal, chosen, onChoose }: Props) {
         {proposal.variants.map((variant) => (
           <VariantCard
             key={variant.kind}
+            trip={trip}
             variant={variant}
             chosen={variant.kind === chosen}
             onChoose={onChoose}
@@ -43,9 +47,14 @@ export function ProposalCards({ proposal, chosen, onChoose }: Props) {
   );
 }
 
-type CardProps = { variant: Variant; chosen: boolean; onChoose?: (message: string, choice: Kind) => void };
+type CardProps = {
+  trip: string;
+  variant: Variant;
+  chosen: boolean;
+  onChoose?: Props["onChoose"];
+};
 
-function VariantCard({ variant, chosen, onChoose }: CardProps) {
+function VariantCard({ trip, variant, chosen, onChoose }: CardProps) {
   const { flight, stay } = variant;
   return (
     <article
@@ -108,7 +117,10 @@ function VariantCard({ variant, chosen, onChoose }: CardProps) {
         <OfferLink label="Zobacz nocleg" offer={stay} />
         <div className="mt-auto flex flex-col pt-3">
           {chosen ? (
-            <p className="py-3 text-center font-semibold">Wybrany wariant</p>
+            <>
+              <p className="py-3 text-center font-semibold">Wybrany wariant</p>
+              <PdfButton id={trip} plain />
+            </>
           ) : (
             onChoose && (
               <Button

@@ -123,7 +123,8 @@ export type ChatView = {
   brief: Brief;
   missing: string[];
   entries: Entry[];
-  chosen: { proposal_id: string; kind: Kind } | null;
+  /** `has_plan` is false after a new choice, although the chat still shows the older plan. */
+  chosen: { proposal_id: string; kind: Kind; has_plan: boolean } | null;
   can_retry: boolean;
 };
 

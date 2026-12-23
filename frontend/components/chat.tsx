@@ -31,6 +31,7 @@ export function Chat({ email }: { email: string | null }) {
   const empty = entries.length === 0 && !pending;
   const start = empty && !listing;
   const latest = entries.findLast((entry) => entry.proposal)?.proposal?.id;
+  const latestPlan = entries.findLast((entry) => entry.plan);
   const latestIdeas = entries.findLast((entry) => entry.ideas);
 
   useEffect(() => {
@@ -102,12 +103,13 @@ export function Chat({ email }: { email: string | null }) {
           </>
         )}
         {entries.map((entry, index) =>
-          entry.proposal ? (
+          view && entry.proposal ? (
             <ProposalCards
               key={entry.proposal.id}
+              trip={view.id}
               proposal={entry.proposal}
               chosen={
-                view?.chosen?.proposal_id === entry.proposal.id ? view.chosen.kind : undefined
+                view.chosen?.proposal_id === entry.proposal.id ? view.chosen.kind : undefined
               }
               // Only the newest cards can be chosen: older ones answer an older question.
               onChoose={
@@ -128,7 +130,12 @@ export function Chat({ email }: { email: string | null }) {
               }
             />
           ) : entry.plan ? (
-            <DayPlan key={index} plan={entry.plan} place={view?.brief.destination ?? null} />
+            <DayPlan
+              key={index}
+              plan={entry.plan}
+              place={view?.brief.destination ?? null}
+              trip={entry === latestPlan && view?.chosen?.has_plan ? view.id : undefined}
+            />
           ) : (
             <Bubble key={index} mine={entry.role === "user"} text={entry.text} />
           ),

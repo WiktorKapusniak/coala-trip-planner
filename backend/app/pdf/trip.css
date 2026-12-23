@@ -1,0 +1,228 @@
+/* The colours of frontend/app/globals.css. Yellow is only a background, never the text. */
+@font-face {
+  font-family: Onest;
+  font-weight: 400;
+  src: url(fonts/Onest-400.ttf);
+}
+@font-face {
+  font-family: Onest;
+  font-weight: 600;
+  src: url(fonts/Onest-600.ttf);
+}
+@font-face {
+  font-family: Onest;
+  font-weight: 700;
+  src: url(fonts/Onest-700.ttf);
+}
+
+@page {
+  size: A4;
+  margin: 20mm 20mm 18mm;
+
+  @top-left {
+    content: element(running);
+  }
+  @bottom-right {
+    content: counter(page) " z " counter(pages);
+    font: 9pt Onest;
+    color: #53565d;
+  }
+}
+@page :first {
+  margin-top: 12mm;
+
+  @top-left {
+    content: none;
+  }
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+body {
+  color: #1d1d1f;
+  font: 10.5pt/1.45 Onest, "DejaVu Sans", sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: break-word;
+}
+a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 0.5pt;
+  text-underline-offset: 2pt;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+td {
+  vertical-align: top;
+}
+h1 {
+  font-size: 50pt;
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.045em;
+}
+h1.long {
+  font-size: 32pt;
+}
+h2 {
+  margin: 5.5mm 0 2mm;
+  font-size: 21pt;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+  break-after: avoid;
+}
+h3 {
+  font-size: 12.5pt;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  break-after: avoid;
+}
+.muted {
+  color: #53565d;
+}
+.small {
+  margin-top: 3mm;
+  font-size: 9pt;
+}
+.running {
+  position: running(running);
+  font-size: 9pt;
+  color: #53565d;
+}
+
+/* First page */
+.brand {
+  margin-bottom: 4.5mm;
+  font-size: 13pt;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.brand svg {
+  margin-right: 1.5mm;
+  vertical-align: -5pt;
+}
+.lead {
+  margin-top: 2mm;
+  font-size: 14pt;
+}
+.scene {
+  height: 25mm;
+  margin: 4mm -20mm 0;
+  background: url(horizon.svg) 46% 100% / auto 100% no-repeat;
+}
+.cost {
+  margin-top: 4mm;
+}
+.cost td {
+  padding: 2mm 0;
+}
+.cost tr + tr td {
+  border-top: 0.5pt solid #dfe1e5;
+}
+.price {
+  text-align: right;
+  white-space: nowrap;
+}
+.cost .total {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 3mm;
+  padding: 2.8mm 4mm;
+  border-radius: 3mm;
+  background: #fff4bf;
+  font-size: 15pt;
+  font-weight: 600;
+}
+.cost .each {
+  margin-left: 2mm;
+  font-size: 10.5pt;
+  font-weight: 400;
+}
+
+/* Flights */
+.leg {
+  margin-top: 3.5mm;
+  break-inside: avoid;
+}
+.segment {
+  margin-top: 2mm;
+}
+.segment td {
+  vertical-align: middle;
+}
+.segment .end {
+  width: 34mm;
+  font-size: 13pt;
+}
+.segment .end strong {
+  font-weight: 600;
+}
+.segment .line {
+  padding-right: 5mm;
+}
+.segment .line span {
+  display: block;
+  height: 1pt;
+  background: #dfe1e5;
+}
+.segment .carrier {
+  width: 42mm;
+  font-size: 9pt;
+  line-height: 1.3;
+  text-align: right;
+}
+.wait {
+  margin-top: 2mm;
+  font-size: 9.5pt;
+  color: #53565d;
+}
+.tiring {
+  padding: 0.6mm 2.5mm;
+  border-radius: 1.5mm;
+  background: #fff4bf;
+  color: #1d1d1f;
+}
+
+.stay {
+  break-inside: avoid;
+}
+
+/* Plan of the days */
+.day {
+  position: relative;
+  padding: 4.5mm 0 3.5mm 30mm;
+  border-top: 0.5pt solid #dfe1e5;
+  break-inside: avoid;
+}
+.day .date {
+  position: absolute;
+  top: 4mm;
+  left: 0;
+  font-size: 9pt;
+  color: #53565d;
+}
+.day .date strong {
+  display: block;
+  color: #1d1d1f;
+  font-size: 22pt;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+.day tr {
+  break-inside: avoid;
+}
+.day td {
+  padding-top: 2mm;
+}
+.day .hour {
+  width: 15mm;
+  font-weight: 600;
+}
