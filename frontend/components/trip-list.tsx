@@ -4,12 +4,13 @@ import { useEffect, useState } from "react";
 import { listTrips } from "@/lib/api";
 import { checkedAt, day } from "@/lib/format";
 import type { TripSummary } from "@/lib/types";
+import { Button } from "./button";
 import { Scene } from "./scene";
 
-type Props = { current?: string; onOpen: (id: string) => void };
+type Props = { current?: string; onOpen: (id: string) => void; onNew: () => void };
 
 /** The next trip in a large picture, then the other saved ones, the last used first. */
-export function TripList({ current, onOpen }: Props) {
+export function TripList({ current, onOpen, onNew }: Props) {
   const [trips, setTrips] = useState<TripSummary[] | null>(null);
   const [failed, setFailed] = useState(false);
   const next = trips && nextTrip(trips);
@@ -32,10 +33,20 @@ export function TripList({ current, onOpen }: Props) {
           Nie mogę wczytać podróży. Spróbuj za chwilę.
         </p>
       )}
+      {!trips && !failed && (
+        <div role="status" className="flex animate-pulse flex-col gap-6">
+          <span className="sr-only">Wczytuję podróże</span>
+          <div className="h-100 rounded-[2.125rem] bg-ink/5 sm:rounded-[2.5rem]" />
+          <div className="h-28 rounded-4xl bg-ink/5" />
+        </div>
+      )}
       {trips?.length === 0 && (
-        <p className="text-lg text-pretty text-muted">
-          Nie ma tu jeszcze żadnej podróży. Zapisują się same w trakcie rozmowy.
-        </p>
+        <div className="flex flex-col items-start gap-5">
+          <p className="text-lg text-pretty text-muted">
+            Nie ma tu jeszcze żadnej podróży. Zapisują się same w trakcie rozmowy.
+          </p>
+          <Button onClick={onNew}>Zaplanuj pierwszą podróż</Button>
+        </div>
       )}
 
       {next && (

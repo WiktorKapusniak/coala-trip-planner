@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import { checkedAt, day, duration, money, nights, plural, safeUrl, time } from "@/lib/format";
 import type {
   ChatView,
@@ -13,6 +16,7 @@ import type {
 import { Button } from "./button";
 import { OfferLink } from "./offer-link";
 import { PdfButton } from "./pdf-button";
+import { SellerPhoto } from "./seller-photo";
 
 const NAMES = { cheapest: "Najtańszy", sensible: "Rozsądny", comfortable: "Wygodny" };
 
@@ -32,22 +36,39 @@ type Props = {
   chosen?: ChatView["chosen"];
   /** Day tours in the trip. They belong to the chosen variant. */
   outings: ChatView["outings"];
+  /** An answer is being written, so the buttons wait. */
+  busy: boolean;
+  /** The variant whose button was just pressed and is not saved yet. */
+  pressed?: Kind;
   onChoose?: (message: string, choice: Kind) => void;
 };
 
-export function ProposalCards({ trip, proposal, chosen, outings, onChoose }: Props) {
+export function ProposalCards(props: Props) {
+  const { trip, proposal, chosen, outings, busy, pressed, onChoose } = props;
   const airbnb = safeUrl(proposal.airbnb_url);
+  // All cards open together, so the same facts stay next to each other. After the choice the
+  // links are the next step, so they show at once.
+  const [opened, setOpened] = useState<boolean>();
+  const open = opened ?? Boolean(chosen);
   return (
     <section aria-label="Propozycje podróży" className="flex flex-col gap-4">
       {/* One sheet of glass. The shared rows keep the same facts next to each other. */}
-      <div className="glass-panel swipe grid w-fit max-w-full scroll-px-2.5 auto-cols-[min(88%,21rem)] grid-flow-col grid-rows-[repeat(4,auto)] rounded-[2.25rem] p-2.5 lg:auto-cols-[minmax(0,24rem)]">
+      <div className="glass-panel swipe grid w-fit max-w-full scroll-px-2.5 auto-cols-[min(88%,21rem)] grid-flow-col grid-rows-[repeat(5,auto)] rounded-[2.25rem] p-2.5 lg:auto-cols-[minmax(0,24rem)]">
         {proposal.variants.map((variant) => (
           <VariantCard
             key={variant.kind}
             trip={trip}
             variant={variant}
-            chosen={variant.kind === chosen?.kind ? chosen : undefined}
+            chosen={
+              variant.kind === chosen?.kind && (!pressed || pressed === chosen.kind)
+                ? chosen
+                : undefined
+            }
             outings={outings}
+            busy={busy}
+            pressed={variant.kind === pressed}
+            open={open}
+            onToggle={() => setOpened(!open)}
             onChoose={onChoose}
           />
         ))}
@@ -61,7 +82,7 @@ export function ProposalCards({ trip, proposal, chosen, outings, onChoose }: Pro
           <p key={warning}>{warning}.</p>
         ))}
         {airbnb && (
-          <a href={airbnb} target="_blank" rel="noreferrer" className="inline-block py-2 text-ink underline decoration-1 underline-offset-4">
+          <a href={airbnb} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-ink underline decoration-1 underline-offset-4">
             Porównaj z Airbnb na te same daty
           </a>
         )}
@@ -75,21 +96,40 @@ type CardProps = {
   variant: Variant;
   chosen?: Props["chosen"];
   outings: Props["outings"];
+  busy: boolean;
+  pressed: boolean;
+  open: boolean;
+  onToggle: () => void;
   onChoose?: Props["onChoose"];
 };
 
-function VariantCard({ trip, variant, chosen, outings, onChoose }: CardProps) {
+function VariantCard(props: CardProps) {
+  const { trip, variant, chosen, outings, busy, pressed, open, onToggle, onChoose } = props;
   const { flight, stay, after, tour } = variant;
+  const recommended = variant.kind === "sensible";
+  const selected = Boolean(chosen) || pressed;
+  // The flight already says when the trip is. Two stays need their own dates.
+  const dates = !flight || Boolean(after);
   return (
     <article
-      className={`row-span-full grid grid-rows-subgrid rounded-[1.75rem] px-4 pt-5 pb-4 ring-ink sm:px-5.5 ${
-        variant.kind === "sensible" ? "bg-white shadow-[0_26px_44px_-28px_rgb(84_66_0/0.45)]" : ""
-      } ${chosen ? "ring-2" : ""}`}
+      className={`row-span-full grid grid-rows-subgrid rounded-[1.75rem] px-4 pt-4 pb-2 ring-ink sm:px-5.5 ${
+        recommended ? "bg-white shadow-[0_26px_44px_-28px_rgb(84_66_0/0.45)]" : ""
+      } ${
+        // A phone shows one card and a half, so the one that matters comes first there.
+        selected ? "ring-2 max-lg:-order-2" : recommended ? "max-lg:-order-1" : ""
+      }`}
     >
-      <header className="pb-4">
-        <h2 className="text-[1.6875rem] leading-[1.1] font-semibold tracking-[-0.03em]">
-          {NAMES[variant.kind]}
-        </h2>
+      <header className="pb-3.5">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-[1.6875rem] leading-[1.1] font-semibold tracking-[-0.03em]">
+            {NAMES[variant.kind]}
+          </h2>
+          {recommended && (
+            <span className="rounded-full bg-ink px-2.5 py-1 text-sm leading-none font-medium text-white">
+              Polecany
+            </span>
+          )}
+        </div>
         <p className="mt-1 text-[2.625rem] leading-[1.1] font-semibold tracking-[-0.04em] tabular-nums">
           {money(variant.total_price, variant.currency)}
         </p>
@@ -103,7 +143,7 @@ function VariantCard({ trip, variant, chosen, outings, onChoose }: CardProps) {
       </header>
 
       {/* Stays empty without a flight, so that the rows below still match. */}
-      <div className={flight ? "flex flex-col gap-3 border-t border-line py-4" : ""}>
+      <div className={flight ? "flex flex-col gap-2.5 border-t border-line py-3.5" : ""}>
         {flight && (
           <>
             <Leg segments={flight.outbound} waits={flight.outbound_waits} />
@@ -111,14 +151,14 @@ function VariantCard({ trip, variant, chosen, outings, onChoose }: CardProps) {
               <Leg segments={flight.inbound} waits={flight.inbound_waits} />
             )}
             <OtherAirport flight={flight} />
-            <AirlineLinks links={variant.airline_links} />
           </>
         )}
       </div>
 
-      <div className="border-t border-line py-4">
-        <StayPhoto kind={variant.kind} stay={stay} />
-        <Stay stay={stay} />
+      <div className="border-t border-line py-3.5">
+        <Stay stay={stay} dates={dates}>
+          <StayPhoto kind={variant.kind} stay={stay} />
+        </Stay>
         {tour && (
           <div className="mt-3">
             <h3 className="font-medium text-pretty">{tour.name}</h3>
@@ -133,63 +173,81 @@ function VariantCard({ trip, variant, chosen, outings, onChoose }: CardProps) {
         )}
         {after && (
           <div className="mt-3">
-            <Stay stay={after} />
+            <Stay stay={after} dates />
           </div>
         )}
       </div>
 
       <div className="flex flex-col">
-        {flight &&
-          (flight.tickets.length ? (
-            flight.tickets.map((ticket) => (
-              <OfferLink
-                key={ticket.route}
-                label={`Bilet ${ticket.route}`}
-                offer={{ ...ticket, seller: flight.seller, currency: flight.currency }}
-              />
-            ))
-          ) : (
-            <OfferLink label="Zobacz lot" offer={flight} />
-          ))}
-        <OfferLink label={after ? "Pierwszy nocleg" : "Zobacz nocleg"} offer={stay} />
-        {tour && <OfferLink label="Zobacz wycieczkę" offer={tour} />}
-        {after && <OfferLink label="Drugi nocleg" offer={after} />}
-        {chosen &&
-          outings.cards.map((card) => (
-            <OfferLink key={card.number} label={card.name} offer={card} />
-          ))}
-        <div className="mt-auto flex flex-col pt-3">
-          {chosen ? (
-            <>
-              {outings.cards.length > 0 && (
-                <p className="flex flex-wrap justify-between gap-x-3 rounded-xl bg-sun-soft px-3 py-2 font-medium">
-                  <span>Razem z wycieczkami</span>
-                  <span className="tabular-nums">
-                    {money(chosen.total_price, variant.currency)}
+        {chosen ? (
+          <>
+            {outings.cards.length > 0 && (
+              <p className="flex flex-wrap justify-between gap-x-3 rounded-xl bg-sun-soft px-3 py-2 font-medium">
+                <span>Razem z wycieczkami</span>
+                <span className="tabular-nums">{money(chosen.total_price, variant.currency)}</span>
+                {chosen.over_budget && (
+                  <span className="w-full text-[0.9375rem] font-normal">
+                    {money(chosen.over_budget, variant.currency)} ponad budżet
                   </span>
-                  {chosen.over_budget && (
-                    <span className="w-full text-[0.9375rem] font-normal">
-                      {money(chosen.over_budget, variant.currency)} ponad budżet
-                    </span>
-                  )}
-                </p>
-              )}
-              <p className="py-3 text-center font-semibold">Wybrany wariant</p>
-              <PdfButton id={trip} plain />
-            </>
-          ) : (
-            onChoose && (
-              <Button
-                plain={variant.kind !== "sensible"}
-                onClick={() =>
-                  onChoose(`Wybieram wariant ${NAMES[variant.kind].toLowerCase()}`, variant.kind)
-                }
-              >
-                Wybieram
-              </Button>
-            )
-          )}
-        </div>
+                )}
+              </p>
+            )}
+            <p className="py-3 text-center font-semibold">Wybrany wariant</p>
+            <PdfButton id={trip} plain />
+          </>
+        ) : (
+          onChoose && (
+            <Button
+              plain={!recommended}
+              disabled={busy}
+              onClick={() =>
+                onChoose(`Wybieram wariant ${NAMES[variant.kind].toLowerCase()}`, variant.kind)
+              }
+            >
+              {pressed ? "Zapisuję wybór…" : `Wybierz ${NAMES[variant.kind].toLowerCase()}`}
+            </Button>
+          )
+        )}
+        <button
+          onClick={onToggle}
+          aria-expanded={open}
+          className="mt-auto min-h-11 rounded-full font-medium hover:bg-ink/5"
+        >
+          {open ? "Zwiń szczegóły" : "Szczegóły i linki"}
+          <span className="sr-only">, wariant {NAMES[variant.kind].toLowerCase()}</span>
+        </button>
+      </div>
+
+      <div className={open ? "border-t border-line pt-2" : ""}>
+        {open && (
+          <>
+            {!dates && (
+              <p className="py-2 text-[0.9375rem] text-muted">
+                Nocleg {stayDates(stay)}
+              </p>
+            )}
+            {flight &&
+              (flight.tickets.length ? (
+                flight.tickets.map((ticket) => (
+                  <OfferLink
+                    key={ticket.route}
+                    label={`Bilet ${ticket.route}`}
+                    offer={{ ...ticket, seller: flight.seller, currency: flight.currency }}
+                  />
+                ))
+              ) : (
+                <OfferLink label="Zobacz lot" offer={flight} />
+              ))}
+            <AirlineLinks links={variant.airline_links} />
+            <OfferLink label={after ? "Pierwszy nocleg" : "Zobacz nocleg"} offer={stay} />
+            {tour && <OfferLink label="Zobacz wycieczkę" offer={tour} />}
+            {after && <OfferLink label="Drugi nocleg" offer={after} />}
+            {chosen &&
+              outings.cards.map((card) => (
+                <OfferLink key={card.number} label={card.name} offer={card} />
+              ))}
+          </>
+        )}
       </div>
     </article>
   );
@@ -199,55 +257,49 @@ function VariantCard({ trip, variant, chosen, outings, onChoose }: CardProps) {
 function ExtraMoney({ variant }: { variant: Variant }) {
   if (!Number(variant.extra_price) || !variant.gains.length) return null;
   return (
-    <div className="mt-2.5 text-[0.9375rem]">
-      <p className="font-medium">
-        Za {money(variant.extra_price!, variant.currency)} więcej niż najtańszy
-      </p>
-      <ul className="mt-0.5 list-disc pl-4.5 text-muted">
-        {variant.gains.map((gain) => (
-          <li key={gain}>{gain}</li>
-        ))}
-      </ul>
-    </div>
+    <p className="mt-2 text-[0.9375rem] text-pretty text-muted">
+      <span className="font-medium text-ink">
+        {money(variant.extra_price!, variant.currency)} więcej niż najtańszy:
+      </span>{" "}
+      {sentence(variant.gains)}
+    </p>
   );
 }
 
-function Stay({ stay }: { stay: StayOffer }) {
+const stayDates = (stay: StayOffer) =>
+  `${day(stay.check_in)} – ${day(stay.check_out)}, ${nights(stay.check_in, stay.check_out)}`;
+
+type StayProps = { stay: StayOffer; dates: boolean; children?: React.ReactNode };
+
+/** `children` is the photo. */
+function Stay({ stay, dates, children }: StayProps) {
   return (
     <>
-      <h3 className="font-medium text-pretty">{stay.name}</h3>
-      <p className="text-[0.9375rem] text-muted">
-        {day(stay.check_in)} – {day(stay.check_out)}, {nights(stay.check_in, stay.check_out)}
+      <div className="flex gap-3">
+        {children}
+        <div className="min-w-0">
+          <h3 className="font-medium text-pretty">{stay.name}</h3>
+          {dates && <p className="text-[0.9375rem] text-muted">{stayDates(stay)}</p>}
+          <p className="text-[0.9375rem] text-pretty text-muted">{describe(stay)}</p>
+        </div>
+      </div>
+      <p className="mt-1.5 text-[0.9375rem] text-pretty text-muted">
+        {sentence([stay.location_hint, beach(stay), ...stay.conditions].filter((p) => p != null))}
       </p>
-      <p className="text-[0.9375rem] text-muted">
-        {[describe(stay), stay.location_hint, beach(stay)].filter(Boolean).join(", ")}
-      </p>
-      {stay.conditions.length > 0 && (
-        <p className="text-[0.9375rem] text-muted">{sentence(stay.conditions)}</p>
-      )}
     </>
   );
 }
 
-/** A drawn house stands in when the seller sent no photo. */
+/** A drawn house stands in when there is no photo. */
 function StayPhoto({ kind, stay }: { kind: Kind; stay: StayOffer }) {
-  const source = safeUrl(stay.image_url);
   return (
-    <div
-      className="mb-3 h-36 overflow-hidden rounded-[1.125rem] bg-mist bg-cover bg-center"
-      style={source ? undefined : { backgroundImage: `url(/scenes/stay-${kind}.svg)` }}
-    >
-      {source && (
-        // A plain img: the photos live on the booking site and next/image would copy them here.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={source}
-          alt=""
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          className="size-full object-cover"
+    <div className="size-18 shrink-0 overflow-hidden rounded-2xl bg-mist">
+      <SellerPhoto url={stay.image_url} className="size-full">
+        <div
+          className="size-full bg-cover bg-center"
+          style={{ backgroundImage: `url(/scenes/stay-${kind}.svg)` }}
         />
-      )}
+      </SellerPhoto>
     </div>
   );
 }
@@ -265,7 +317,7 @@ function AirlineLinks({ links }: { links: Variant["airline_links"] }) {
             href={safeUrl(link.url)}
             target="_blank"
             rel="noreferrer"
-            className="inline-block whitespace-nowrap underline decoration-1 underline-offset-4"
+            className="inline-flex min-h-11 items-center whitespace-nowrap underline decoration-1 underline-offset-4"
           >
             {link.airline} {link.route}
           </a>

@@ -42,7 +42,7 @@ must come from the same block of dates.
 5. The cards list what the dearer variants cost more and give for it, so your reason on a card \
 says whom the variant suits or what is special in it. After the cards appear, say in one or two \
 sentences how the variants differ and what to decide. \
-Each card has a "Wybieram" button and links to the flight, the stay and the airline.
+Each card has a "Wybierz" button and links to the flight, the stay and the airline.
 6. Tours and activities, wherever they go: a guided visit, a day trip, a boat, a class, a safari.
    - Wishes for a day or a few hours do not change the flights or the stay, so find those after \
 the user has chosen a variant. If they have not mentioned any, ask once then if they want \

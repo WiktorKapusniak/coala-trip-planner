@@ -2,17 +2,20 @@ import { checkedAt, duration, money, plural, safeUrl } from "@/lib/format";
 import type { Pressed, Tour } from "@/lib/types";
 import { Button } from "./button";
 import { Scene } from "./scene";
+import { SellerPhoto } from "./seller-photo";
 
 type Props = {
   place: string | null;
   cards: Tour[];
   /** Offers that are already in the trip. */
   added: (string | undefined)[];
+  /** An answer is being written, so the buttons wait. */
+  busy: boolean;
   onPress?: (message: string, pressed: Pressed) => void;
 };
 
 /** Tours and activities at the destination. On a phone the cards lie in one row to swipe. */
-export function TourCards({ place, cards, added, onPress }: Props) {
+export function TourCards({ place, cards, added, busy, onPress }: Props) {
   return (
     <section aria-label="Wycieczki na miejscu" className="flex flex-col gap-4">
       <ul className="glass-panel swipe grid w-fit max-w-full scroll-px-2.5 auto-cols-[min(88%,21rem)] grid-flow-col grid-rows-[repeat(3,auto)] gap-x-2.5 rounded-[2.25rem] p-2.5 lg:auto-cols-[minmax(0,22rem)]">
@@ -22,6 +25,7 @@ export function TourCards({ place, cards, added, onPress }: Props) {
             card={card}
             place={place}
             added={added.includes(card.offer_id)}
+            busy={busy}
             onPress={onPress}
           />
         ))}
@@ -34,10 +38,9 @@ export function TourCards({ place, cards, added, onPress }: Props) {
   );
 }
 
-type CardProps = Pick<Props, "place" | "onPress"> & { card: Tour; added: boolean };
+type CardProps = Pick<Props, "place" | "busy" | "onPress"> & { card: Tour; added: boolean };
 
-function TourCard({ card, place, added, onPress }: CardProps) {
-  const image = safeUrl(card.image_url);
+function TourCard({ card, place, added, busy, onPress }: CardProps) {
   const each = card.price_per_person !== card.total_price;
   return (
     <li
@@ -46,21 +49,14 @@ function TourCard({ card, place, added, onPress }: CardProps) {
       }`}
     >
       <header className="pb-4">
-        {image ? (
-          // A plain img: the photos live on the seller's site and next/image would copy them here.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={image}
-            alt=""
-            loading="lazy"
-            referrerPolicy="no-referrer"
-            className="mb-3 h-40 w-full rounded-[1.125rem] bg-mist object-cover"
-          />
-        ) : (
+        <SellerPhoto
+          url={card.image_url}
+          className="mb-3 h-40 w-full rounded-[1.125rem] bg-mist"
+        >
           <div className="relative mb-3 h-40 overflow-hidden rounded-[1.125rem] bg-mist">
             <Scene place={place} className="absolute inset-0" />
           </div>
-        )}
+        </SellerPhoto>
         <h2 className="text-[1.375rem] leading-[1.15] font-semibold tracking-[-0.02em] text-pretty">
           {card.name}
         </h2>
@@ -118,6 +114,7 @@ function TourCard({ card, place, added, onPress }: CardProps) {
           {onPress && (
             <Button
               plain={added}
+              disabled={busy}
               onClick={() =>
                 added
                   ? onPress(`Usuń wycieczkę: ${card.name}`, { drop_tour: card.number })

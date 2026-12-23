@@ -6,11 +6,13 @@ import { differentPictures, Scene, type Picture } from "./scene";
 type Props = {
   ideas: Ideas;
   chosen: string | null;
+  /** An answer is being written, so the buttons wait. */
+  busy: boolean;
   onChoose?: (name: string) => void;
 };
 
 /** Places to go with rough prices. On a phone the cards lie in one row to swipe. */
-export function DestinationList({ ideas, chosen, onChoose }: Props) {
+export function DestinationList({ ideas, chosen, busy, onChoose }: Props) {
   const pictures = differentPictures(ideas.cards.map((card) => card.name));
   return (
     <section aria-label="Pomysły na kierunek" className="flex flex-col gap-4">
@@ -27,6 +29,7 @@ export function DestinationList({ ideas, chosen, onChoose }: Props) {
             idea={idea}
             picture={pictures[index]}
             chosen={idea.name === chosen}
+            busy={busy}
             onChoose={onChoose}
           />
         ))}
@@ -44,10 +47,11 @@ type CardProps = {
   idea: Idea;
   picture: Picture;
   chosen: boolean;
+  busy: boolean;
   onChoose?: (name: string) => void;
 };
 
-function Destination({ idea, picture, chosen, onChoose }: CardProps) {
+function Destination({ idea, picture, chosen, busy, onChoose }: CardProps) {
   const [city, country] = idea.name.split(", ");
   return (
     <li
@@ -86,8 +90,9 @@ function Destination({ idea, picture, chosen, onChoose }: CardProps) {
           <p className="mt-auto py-3 text-center font-semibold">Wybrany kierunek</p>
         ) : (
           onChoose && (
-            <Button onClick={() => onChoose(idea.name)} className="mt-auto">
-              Sprawdź dokładnie
+            <Button disabled={busy} onClick={() => onChoose(idea.name)} className="mt-auto">
+              {idea.flight_price ? "Pokaż loty i noclegi" : "Pokaż noclegi"}
+              <span className="sr-only">, {city}</span>
             </Button>
           )
         )}

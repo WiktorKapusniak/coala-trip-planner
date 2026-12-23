@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { readChat, retryAnswer, sendMessage, startChat } from "./api";
-import type { ChatEvent, ChatView, Pressed } from "./types";
+import type { ChatEvent, ChatView, Pressed, Step } from "./types";
 
 const BROKEN = "Ostatnia odpowiedź się urwała. Rozmowa i wyniki są zapisane.";
 const LOST = "Połączenie z serwerem się urwało. Odśwież stronę za chwilę, odpowiedź może już tam być.";
@@ -12,17 +12,19 @@ export function useChat() {
   const [view, setView] = useState<ChatView | null>(null);
   const [pending, setPending] = useState<string | null>(null); // sent, not saved yet
   const [draft, setDraft] = useState(""); // the answer being written right now
-  const [status, setStatus] = useState<string | null>(null);
+  const [steps, setSteps] = useState<Step[]>([]); // what the agent did for this answer
+  const [pressed, setPressed] = useState<Pressed | null>(null); // a card button, not saved yet
   const [error, setError] = useState<string | null>(null);
   const [canRetry, setCanRetry] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Known from the first moment, so a saved trip never flashes the empty start screen.
+  const [loading, setLoading] = useState(() => savedId() !== null);
   // Changes with every new trip, so late events of the previous one are ignored.
   const session = useRef(0);
 
   useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get("c");
-    if (!id) return;
-    load(id);
+    const id = savedId();
+    if (id) load(id);
   }, []);
 
   function load(id: string) {
@@ -36,26 +38,36 @@ export function useChat() {
       })
       .catch(() => {
         if (session.current === mine) setError("Nie mogę otworzyć tej podróży. Zacznij nową.");
+      })
+      .finally(() => {
+        if (session.current === mine) setLoading(false);
       });
   }
 
   /** Shows a saved trip. The next message goes on with it. */
   async function open(id: string) {
     reset();
+    setLoading(true);
     window.history.replaceState(null, "", `?c=${id}`);
     await load(id);
   }
 
   const send = (text: string, pressed?: Pressed) =>
-    run(text, (id) => sendMessage(id, text, pressed));
+    run(text, (id) => sendMessage(id, text, pressed), pressed);
 
   const retry = () => run(null, retryAnswer);
 
-  async function run(text: string | null, ask: (id: string) => AsyncGenerator<ChatEvent>) {
+  async function run(
+    text: string | null,
+    ask: (id: string) => AsyncGenerator<ChatEvent>,
+    button: Pressed | null = null,
+  ) {
     const mine = ++session.current;
     const current = () => session.current === mine;
     setBusy(true);
     setPending(text);
+    setPressed(button);
+    setSteps([]);
     setError(null);
     setCanRetry(false);
     setDraft("");
@@ -72,13 +84,14 @@ export function useChat() {
         if (!current()) return;
         if (event.type === "view" && event.view) {
           setView(event.view);
+          setSteps(finished);
           setDraft("");
           if (event.view.entries.length) setPending(null);
         } else if (event.type === "delta") {
-          setStatus(null);
+          setSteps(finished);
           setDraft((before) => before + event.text);
         } else if (event.type === "status") {
-          setStatus(event.text);
+          setSteps((before) => [...finished(before), { text: event.text, done: false }]);
           setDraft(""); // an answer that broke off starts again
         } else if (event.type === "error") {
           setError(event.text);
@@ -90,7 +103,8 @@ export function useChat() {
     } finally {
       if (current()) {
         setBusy(false);
-        setStatus(null);
+        setPressed(null);
+        setSteps([]);
         setDraft("");
       }
     }
@@ -100,13 +114,34 @@ export function useChat() {
     session.current++;
     setView(null);
     setPending(null);
+    setPressed(null);
     setDraft("");
-    setStatus(null);
+    setSteps([]);
     setError(null);
     setCanRetry(false);
     setBusy(false);
+    setLoading(false);
     window.history.replaceState(null, "", window.location.pathname);
   }
 
-  return { view, pending, draft, status, error, canRetry, busy, send, retry, open, reset };
+  return {
+    view,
+    pending,
+    pressed,
+    draft,
+    steps,
+    error,
+    canRetry,
+    busy,
+    loading,
+    send,
+    retry,
+    open,
+    reset,
+  };
 }
+
+/** The conversation in the address. */
+const savedId = () => new URLSearchParams(window.location.search).get("c");
+
+const finished = (steps: Step[]) => steps.map((step) => ({ ...step, done: true }));

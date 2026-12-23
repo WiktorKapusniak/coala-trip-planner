@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { readAiStatus } from "@/lib/api";
 import { signOut } from "@/lib/auth";
-import type { AiStatus } from "@/lib/types";
+import type { AiStatus, Entry, Step } from "@/lib/types";
 import { useChat } from "@/lib/use-chat";
+import { useTurnScroll } from "@/lib/use-turn-scroll";
 import { Button } from "./button";
 import { Composer } from "./composer";
 import { DayPlan } from "./day-plan";
@@ -23,13 +24,13 @@ const IDEAS = [
 
 /** `email` is empty when the app runs without login on somebody's own computer. */
 export function Chat({ email }: { email: string | null }) {
-  const { view, pending, draft, status, error, canRetry, busy, send, retry, open, reset } =
-    useChat();
+  const chat = useChat();
+  const { view, pending, pressed, draft, steps, error, canRetry, busy, loading } = chat;
+  const { send, retry, open, reset } = chat;
   const [ai, setAi] = useState<AiStatus | null>(null);
   const [listing, setListing] = useState(false);
-  const end = useRef<HTMLDivElement>(null);
   const entries = view?.entries ?? [];
-  const empty = entries.length === 0 && !pending;
+  const empty = entries.length === 0 && !pending && !loading;
   const start = empty && !listing;
   const latest = entries.findLast((entry) => entry.proposal)?.proposal?.id;
   const latestPlan = entries.findLast((entry) => entry.plan);
@@ -40,13 +41,20 @@ export function Chat({ email }: { email: string | null }) {
     readAiStatus().then(setAi, () => setAi(null));
   }, []);
 
-  useEffect(() => {
-    if (!empty) end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [entries.length, pending, draft, status, error, empty]);
+  const { header, turn } = useTurnScroll({
+    id: view?.id,
+    hidden: listing,
+    entries: entries.length,
+    pending,
+    draft,
+    steps: steps.length,
+    error,
+  });
+  const newest = pending ? -1 : turnStart(entries);
 
   return (
     <div className={`flex min-h-dvh flex-col ${start ? "horizon" : ""}`}>
-      <header className="sticky top-0 z-10 px-2.5 pt-2 sm:px-5 sm:pt-3">
+      <header ref={header} className="sticky top-0 z-10 px-2.5 pt-2 sm:px-5 sm:pt-3">
         <div className="glass mx-auto flex max-w-290 flex-wrap items-center gap-x-4 gap-y-1.5 rounded-[1.875rem] py-1.5 pr-2 pl-4 lg:flex-nowrap">
           <span className="flex min-h-11 shrink-0 items-center gap-2.5 text-lg font-bold tracking-tight">
             <Koala />
@@ -81,7 +89,17 @@ export function Chat({ email }: { email: string | null }) {
 
       {listing && (
         <main className="mx-auto w-full max-w-290 flex-1 px-4 py-8 sm:px-5">
-          <TripList current={view?.id} onOpen={(id) => open(id).then(() => setListing(false))} />
+          <TripList
+            current={view?.id}
+            onOpen={(id) => {
+              setListing(false);
+              open(id);
+            }}
+            onNew={() => {
+              reset();
+              setListing(false);
+            }}
+          />
         </main>
       )}
 
@@ -104,56 +122,76 @@ export function Chat({ email }: { email: string | null }) {
             </p>
           </>
         )}
-        {entries.map((entry, index) =>
-          view && entry.proposal ? (
-            <ProposalCards
-              key={entry.proposal.id}
-              trip={view.id}
-              proposal={entry.proposal}
-              chosen={
-                view.chosen?.proposal_id === entry.proposal.id ? view.chosen : undefined
-              }
-              outings={view.outings}
-              // Only the newest cards can be chosen: older ones answer an older question.
-              onChoose={
-                entry.proposal.id === latest && !busy
-                  ? (message, choice) => send(message, { choice })
-                  : undefined
-              }
-            />
-          ) : entry.ideas ? (
-            <DestinationList
-              key={index}
-              ideas={entry.ideas}
-              chosen={view?.brief.destination ?? null}
-              onChoose={
-                entry === latestIdeas && !busy
-                  ? (name) => send(`Wybieram kierunek: ${name}`, { destination: name })
-                  : undefined
-              }
-            />
-          ) : view && entry.tours ? (
-            <TourCards
-              key={index}
-              place={view.brief.destination}
-              cards={entry.tours.cards}
-              added={[...view.outings.cards.map((card) => card.offer_id), view.brief.tour?.offer_id]}
-              onPress={entry === latestTours && !busy ? send : undefined}
-            />
-          ) : entry.plan ? (
-            <DayPlan
-              key={index}
-              plan={entry.plan}
-              place={view?.brief.destination ?? null}
-              trip={entry === latestPlan && view?.chosen?.has_plan ? view.id : undefined}
-            />
-          ) : (
-            <Bubble key={index} mine={entry.role === "user"} text={entry.text} />
-          ),
+        {!empty && <h1 className="sr-only">Rozmowa o podróży</h1>}
+        {loading && <LoadingChat />}
+        {entries.map((entry, index) => (
+          <div
+            key={entry.proposal?.id ?? index}
+            ref={index === newest ? turn : undefined}
+            className="flex flex-col"
+          >
+            {view && entry.proposal ? (
+              <ProposalCards
+                trip={view.id}
+                proposal={entry.proposal}
+                chosen={
+                  view.chosen?.proposal_id === entry.proposal.id ? view.chosen : undefined
+                }
+                outings={view.outings}
+                // Only the newest cards can be chosen: older ones answer an older question.
+                onChoose={
+                  entry.proposal.id === latest
+                    ? (message, choice) => send(message, { choice })
+                    : undefined
+                }
+                busy={busy}
+                pressed={
+                  entry.proposal.id === latest && pressed && "choice" in pressed
+                    ? pressed.choice
+                    : undefined
+                }
+              />
+            ) : entry.ideas ? (
+              <DestinationList
+                ideas={entry.ideas}
+                chosen={
+                  entry === latestIdeas && pressed && "destination" in pressed
+                    ? pressed.destination
+                    : (view?.brief.destination ?? null)
+                }
+                busy={busy}
+                onChoose={
+                  entry === latestIdeas
+                    ? (name) => send(`Wybieram kierunek: ${name}`, { destination: name })
+                    : undefined
+                }
+              />
+            ) : view && entry.tours ? (
+              <TourCards
+                place={view.brief.destination}
+                cards={entry.tours.cards}
+                added={[...view.outings.cards.map((card) => card.offer_id), view.brief.tour?.offer_id]}
+                busy={busy}
+                onPress={entry === latestTours ? send : undefined}
+              />
+            ) : entry.plan ? (
+              <DayPlan
+                plan={entry.plan}
+                place={view?.brief.destination ?? null}
+                trip={entry === latestPlan && view?.chosen?.has_plan ? view.id : undefined}
+              />
+            ) : (
+              <Bubble mine={entry.role === "user"} text={entry.text} />
+            )}
+          </div>
+        ))}
+        {pending && (
+          <div ref={turn} className="flex flex-col">
+            <Bubble mine text={pending} />
+          </div>
         )}
-        {pending && <Bubble mine text={pending} />}
         {draft && <Bubble text={draft} />}
-        {busy && !draft && <Working text={status ?? "Myślę"} />}
+        {busy && !draft && <Working steps={steps} />}
         {error && (
           <div
             role="alert"
@@ -165,7 +203,6 @@ export function Chat({ email }: { email: string | null }) {
             )}
           </div>
         )}
-        <div ref={end} className="scroll-mb-48" />
       </main>
 
       <footer
@@ -174,7 +211,7 @@ export function Chat({ email }: { email: string | null }) {
       >
         <div className="mx-auto flex max-w-190 flex-col gap-2">
           <Composer
-            busy={busy}
+            busy={busy || loading}
             hint={empty ? "Mam wolny tydzień w maju" : "Odpowiedz albo coś zmień"}
             onSend={send}
           />
@@ -229,11 +266,55 @@ function Bubble({ text, mine = false }: { text: string; mine?: boolean }) {
   );
 }
 
-function Working({ text }: { text: string }) {
+/** What the agent has done for this answer and what it does now. A search takes up to a minute. */
+function Working({ steps }: { steps: Step[] }) {
+  // Between two steps the model decides what to do next.
+  const thinking = steps.every((step) => step.done);
   return (
-    <p className="flex items-center gap-3 text-muted">
-      <span className="size-3.5 animate-rise rounded-full bg-sun" aria-hidden />
-      {text}…
-    </p>
+    <ul aria-label="Postęp" className="flex flex-col gap-2.5">
+      {steps.map((step, index) => (
+        <WorkingStep key={index} {...step} />
+      ))}
+      {thinking && <WorkingStep text="Myślę" done={false} />}
+    </ul>
   );
+}
+
+function WorkingStep({ text, done }: Step) {
+  return (
+    <li className={`flex items-center gap-3 ${done ? "text-muted" : ""}`}>
+      <span className="grid size-5 shrink-0 place-items-center" aria-hidden>
+        {done ? (
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <path d="m3 8.5 3.2 3.2L13 4.8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        ) : (
+          <span className="size-3.5 animate-rise rounded-full bg-sun" />
+        )}
+      </span>
+      <span>
+        {text}
+        {done ? <span className="sr-only">, gotowe</span> : "…"}
+      </span>
+    </li>
+  );
+}
+
+function LoadingChat() {
+  return (
+    <div role="status" className="flex animate-pulse flex-col gap-6">
+      <span className="sr-only">Wczytuję rozmowę</span>
+      <div className="h-13 w-3/5 max-w-96 self-end rounded-[1.625rem] rounded-br-lg bg-ink/10" />
+      <div className="h-6 w-4/5 max-w-140 rounded-full bg-ink/7" />
+      <div className="h-6 w-3/5 max-w-100 rounded-full bg-ink/7" />
+      <div className="h-80 rounded-[2.25rem] bg-ink/5" />
+    </div>
+  );
+}
+
+/** The newest cards of the last turn, or the message that started it when it has no cards. */
+function turnStart(entries: Entry[]): number {
+  const asked = entries.findLastIndex((entry) => entry.role === "user");
+  const cards = entries.findLastIndex((entry) => entry.role !== "user" && entry.role !== "assistant");
+  return Math.max(asked, cards, 0);
 }
