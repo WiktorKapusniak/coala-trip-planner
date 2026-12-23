@@ -44,6 +44,7 @@ export type StayOffer = Offer & {
   reviews: number | null;
   location_hint: string | null;
   image_url: string | null;
+  conditions: string[];
 };
 
 export type Kind = "cheapest" | "sensible" | "comfortable";

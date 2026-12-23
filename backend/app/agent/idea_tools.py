@@ -1,7 +1,7 @@
 """Tools for people who do not know yet where to go: rough prices first, then cards."""
 
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Any
 
 from langchain.tools import tool
 from langgraph.types import Command
@@ -9,7 +9,8 @@ from pydantic import BaseModel, Field
 
 from app.agent.context import Runtime, answer
 from app.agent.explorer import Area, Idea, explore
-from app.agent.state import TripBrief, brief_of
+from app.agent.state import BriefChanges, TripBrief, brief_of
+from app.search.places import plain
 from app.search.providers.base import ProviderError
 
 
@@ -90,6 +91,24 @@ async def show_destinations(
         cards.append(idea.model_dump(mode="json") | {"why": pick.why, "over_budget": over})
     shown = {"people": (brief.adults or 2) + len(brief.children_ages), "cards": cards}
     return answer(runtime, "The destinations are on the screen.", artifact={"ideas": shown})
+
+
+def latest_idea(state: dict[str, Any], name: str) -> Idea | None:
+    """The card of a place, also when the user wrote only the city: "Katania"."""
+    ideas = [Idea.model_validate(i) for i in (state.get("ideas") or {}).values()]
+    return next((i for i in reversed(ideas) if plain(name) in _names(i)), None)
+
+
+def with_destination(brief: TripBrief, idea: Idea) -> TripBrief:
+    changes = BriefChanges(destination=idea.name)
+    if not (brief.departure_date and brief.return_date):
+        # The card showed these dates, so choosing it means agreeing to them.
+        changes.departure_date, changes.return_date = idea.departure, idea.back
+    return brief.updated(changes)
+
+
+def _names(idea: Idea) -> set[str]:
+    return {plain(idea.name), plain(idea.name.split(",")[0])}
 
 
 IDEA_TOOLS = [check_destinations, show_destinations]

@@ -17,8 +17,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.agent.context import AgentContext
 from app.agent.explorer import Idea
 from app.agent.failures import explain
+from app.agent.idea_tools import latest_idea, with_destination
 from app.agent.plan_tools import Kind, is_outdated, save_choice
-from app.agent.state import BriefChanges, TripBrief, brief_of
+from app.agent.state import TripBrief, brief_of
 from app.models import Proposal, Trip
 from app.search.airlines import AirlineLink, airline_links
 from app.search.engine import SearchEngine
@@ -160,10 +161,13 @@ class ChatService:
             state = (await self._agent.aget_state(config)).values
             brief = brief_of(state)
             if choice:
-                saved = await save_choice(context, brief, choice)
-                return {"messages": [_user_message(text, brief, saved)]}
-            if destination and (idea := _latest_idea(state, destination)):
-                brief = _with_destination(brief, idea)
+                saved, brief = await save_choice(context, brief, choice)
+                return {
+                    "messages": [_user_message(text, brief, saved)],
+                    "brief": brief.model_dump(mode="json"),
+                }
+            if destination and (idea := latest_idea(state, destination)):
+                brief = with_destination(brief, idea)
                 message = _user_message(text, brief, _next_step(brief))
                 return {
                     "messages": [message],
@@ -274,8 +278,10 @@ class ChatService:
         async with self._sessions() as session:
             trip = await session.get(Trip, conversation_id)
             # A choice made for another city or other dates no longer counts.
-            if trip and is_outdated(await session.get_one(Proposal, trip.proposal_id), brief):
-                trip = None
+            if trip:
+                proposal = await session.get_one(Proposal, trip.proposal_id)
+                if is_outdated(proposal, brief, trip.kind):
+                    trip = None
         return ChatView(
             id=conversation_id,
             brief=brief,
@@ -308,23 +314,10 @@ def _config(conversation_id: uuid.UUID) -> dict[str, Any]:
     return {"configurable": {"thread_id": str(conversation_id)}}
 
 
-def _latest_idea(state: dict[str, Any], name: str) -> Idea | None:
-    ideas = [Idea.model_validate(i) for i in (state.get("ideas") or {}).values()]
-    return next((i for i in reversed(ideas) if i.name == name), None)
-
-
 def _next_step(brief: TripBrief) -> str:
     if missing := brief.missing():
         return f"The destination is in the note now. Ask about: {', '.join(missing)}."
     return "The destination is in the note now and nothing is missing. Call search_offers."
-
-
-def _with_destination(brief: TripBrief, idea: Idea) -> TripBrief:
-    changes = BriefChanges(destination=idea.name)
-    if not (brief.departure_date and brief.return_date):
-        # The card showed these dates, so choosing it means agreeing to them.
-        changes.departure_date, changes.return_date = idea.departure, idea.back
-    return brief.updated(changes)
 
 
 def _user_message(text: str, brief: TripBrief, pressed: str | None = None) -> HumanMessage:
