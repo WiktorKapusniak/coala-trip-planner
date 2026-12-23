@@ -18,19 +18,29 @@ from app.search.places import PlaceResolver
 from app.search.providers.base import PlaceError, ProviderError
 from app.search.providers.kiwi import KiwiFlights
 from app.search.providers.mcp_tools import McpToolCaller
+from app.search.providers.nbp import Rates
 from app.search.providers.openfootball import Fixtures
 from app.search.providers.serpapi import SerpApiFlights
+from app.search.providers.tourradar import TourRadarTours
 from app.search.providers.trivago import TrivagoStays
+from app.search.providers.viator import ViatorTours
+from app.search.tours import TourSearch
 
 
 def build_engine(config: Settings, client: httpx.AsyncClient) -> SearchEngine:
     timeout = config.provider_timeout_seconds
     google = SerpApiFlights(client, config.serpapi_api_key) if config.serpapi_api_key else None
+    places = PlaceResolver(client)
     return SearchEngine(
-        places=PlaceResolver(client),
+        places=places,
         kiwi=KiwiFlights(McpToolCaller(config.kiwi_mcp_url, timeout)),
         trivago=TrivagoStays(McpToolCaller(config.trivago_mcp_url, timeout)),
         google=google,
+        tours=TourSearch(
+            places,
+            ViatorTours(McpToolCaller(config.viator_mcp_url, timeout)),
+            TourRadarTours(McpToolCaller(config.tourradar_mcp_url, timeout), Rates(client)),
+        ),
     )
 
 

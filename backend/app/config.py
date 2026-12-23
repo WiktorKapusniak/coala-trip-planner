@@ -29,6 +29,8 @@ class Settings(BaseSettings):
 
     kiwi_mcp_url: str = "https://mcp.kiwi.com"
     trivago_mcp_url: str = "https://mcp.trivago.com/mcp"
+    viator_mcp_url: str = "https://exp-app-mcp.prod.ep.viator.com/mcp"
+    tourradar_mcp_url: str = "https://ai.tourradar.com/mcp/v2/main"
     # Without a key the second flight source is simply switched off.
     serpapi_api_key: str | None = None
     provider_timeout_seconds: float = 45

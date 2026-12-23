@@ -11,9 +11,10 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from weasyprint import HTML
 from weasyprint.urls import URLFetcher, URLFetcherResponse
 
-from app.agent.chat import PlanView, Variant
+from app.agent.chat import Outings, PlanView, Variant
 from app.agent.state import TripBrief
-from app.search.schemas import FlightOffer, Segment, StayOffer, Wait
+from app.agent.tour_card import TourCard
+from app.search.schemas import FlightOffer, Segment, Wait
 
 HERE = Path(__file__).parent
 WARSAW = ZoneInfo("Europe/Warsaw")
@@ -45,28 +46,37 @@ class OwnFiles(URLFetcher):
         return super().fetch(url, headers)
 
 
-def render_trip(brief: TripBrief, variant: Variant, plan: PlanView | None) -> bytes:
+def render_trip(
+    brief: TripBrief, variant: Variant, plan: PlanView | None, outings: Outings | None = None
+) -> bytes:
     """Takes about a second of pure computing, so call it in a thread."""
+    outings = outings or Outings()
+    tours = [variant.tour] if variant.tour else []
+    tours += outings.cards
+    offers = [variant.flight, variant.stay, variant.after, *tours]
     html = pages.get_template("trip.html").render(
         place=brief.destination or variant.stay.name,
         people=(brief.adults or 1) + len(brief.children_ages),
         variant=variant,
         flight=variant.flight,
-        stay=variant.stay,
+        stays=[stay for stay in (variant.stay, variant.after) if stay],
+        tours=tours,
+        total=variant.total_price + outings.total_price,
         plan=plan,
-        dates=travel_dates(variant.flight, variant.stay),
-        checked_at=min(o.checked_at for o in (variant.flight, variant.stay) if o),
+        dates=travel_dates(variant),
+        checked_at=min(offer.checked_at for offer in offers if offer),
     )
     return HTML(string=html, base_url=HERE.as_uri() + "/", url_fetcher=OwnFiles()).write_pdf(
         pdf_tags=True
     )
 
 
-def travel_dates(flight: FlightOffer | None, stay: StayOffer) -> tuple[date, date]:
+def travel_dates(variant: Variant) -> tuple[date, date]:
     """From the tickets, because flexible dates may differ from the ones in the trip note."""
+    flight, check_out = variant.flight, (variant.after or variant.stay).check_out
     if flight is None:
-        return stay.check_in, stay.check_out
-    last = flight.inbound[-1].arrival.date() if flight.inbound else stay.check_out
+        return variant.stay.check_in, check_out
+    last = flight.inbound[-1].arrival.date() if flight.inbound else check_out
     return flight.outbound[0].departure.date(), last
 
 
@@ -114,6 +124,12 @@ def checked(moment: datetime) -> str:
     return f"{day(local)} {local.year}, {local:%H:%M}"
 
 
+def length(tour: TourCard) -> str:
+    if tour.days > 1:
+        return plural(tour.days, "dzień", "dni", "dni")
+    return duration(tour.minutes) if tour.minutes else ""
+
+
 def stops(leg: Sequence[Segment]) -> str:
     count = len(leg) - 1
     return plural(count, "przesiadka", "przesiadki", "przesiadek") if count else "bez przesiadek"
@@ -159,6 +175,8 @@ pages.filters |= {
     "checked": checked,
     "day": day,
     "duration": duration,
+    # `length` is taken: Jinja counts items with it.
+    "length_of": length,
     "money": money,
     "stops": stops,
     "waiting": waiting,

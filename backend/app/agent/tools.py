@@ -9,27 +9,33 @@ from pydantic import BaseModel, Field, ValidationError
 
 from app.agent.context import Runtime, answer
 from app.agent.finder import (
+    OFFER_KEYS,
     Found,
     Pair,
     best_left,
     find_offers,
     is_direct,
     pair_up,
+    splits,
     strengths,
 )
 from app.agent.idea_tools import IDEA_TOOLS
 from app.agent.plan_tools import PLAN_TOOLS, searched_part
 from app.agent.state import BriefChanges, TripBrief, brief_of
+from app.agent.tour_tools import TOUR_TOOLS
 from app.models import Proposal
 from app.search.engine import SearchEngine
 from app.search.providers.base import PlaceError, ProviderError
 from app.search.repository import load_offers, save_search
-from app.search.schemas import FlightOffer, Segment, StayOffer, Wait
+from app.search.schemas import FlightOffer, Segment, StayOffer, TourOffer, Wait
 
 
 class Choice(BaseModel):
     flight: str | None = Field(None, description="Flight number from the list, such as F2")
     stay: str = Field(description="Stay number from the list, such as S5")
+    second_stay: str | None = Field(
+        None, description="Only when the note has a tour: the stay after it, such as S9"
+    )
     why: str = Field(
         max_length=200,
         description="One sentence for the user: why this pair. Nothing about the price or budget",
@@ -55,6 +61,11 @@ async def update_trip_brief(changes: BriefChanges, runtime: Runtime) -> Command:
     if searched_part(before) != searched_part(after):
         # Old offers answer an old question, so their numbers stop working.
         update["found"] = {}
+    if before.group_and_dates() != after.group_and_dates():
+        # The same goes for tours: they were found for that place, those days and that group.
+        update |= {"tours": {}, "outings": []}
+        if runtime.state.get("outings") or before.tour:
+            places.append("The tours are gone from the trip. Offer to look for them again.")
     note = after.model_dump_json(exclude_defaults=True)
     missing = after.missing()
     if missing:
@@ -77,7 +88,8 @@ async def search_offers(runtime: Runtime) -> Command:
         runtime.stream_writer({"status": text})
 
     try:
-        found = await find_offers(runtime.context.engine, brief, report)
+        tour = await _tour_of(runtime, brief)
+        found = await find_offers(runtime.context.engine, brief, report, tour)
     except (ProviderError, ValidationError) as error:
         return answer(runtime, f"Search failed: {error}")
     offers = [*found.flights, *found.stays]
@@ -120,6 +132,7 @@ Nothing about the price or budget.
     if not numbers:
         return answer(runtime, "No current offers. Call search_offers first.")
     brief = brief_of(runtime.state)
+    tour = await _tour_of(runtime, brief)
     async with runtime.context.sessions() as session:
         by_id = await load_offers(session, [uuid.UUID(i) for i in numbers.values()])
         offers = {number: by_id[uuid.UUID(i)] for number, i in numbers.items()}
@@ -128,6 +141,7 @@ Nothing about the price or budget.
             [o for o in allowed if isinstance(o, FlightOffer)],
             [o for o in allowed if isinstance(o, StayOffer)],
             brief,
+            tour,
         )
         if not pairs:
             return answer(runtime, "Nothing is left after these exclusions. Search again.")
@@ -139,7 +153,7 @@ Nothing about the price or budget.
             if choice is None:
                 continue
             try:
-                pair = _pair(choice, offers, brief)
+                pair = _pair(choice, offers, brief, tour)
                 _check_standard(kind, pair, best_left(kind, pairs, taken), offers, brief)
             except ValueError as error:
                 return answer(runtime, f"Not shown. {kind}: {error}")
@@ -168,10 +182,32 @@ Nothing about the price or budget.
     return answer(runtime, text, artifact={"proposal_id": str(proposal.id)})
 
 
-TOOLS = [update_trip_brief, *IDEA_TOOLS, search_offers, propose_trip, *PLAN_TOOLS]
+TOOLS = [
+    update_trip_brief,
+    *IDEA_TOOLS,
+    search_offers,
+    propose_trip,
+    *TOUR_TOOLS,
+    *PLAN_TOOLS,
+]
 
 
-def _pair(choice: Choice, offers: dict[str, FlightOffer | StayOffer], brief: TripBrief) -> Pair:
+async def _tour_of(runtime: Runtime, brief: TripBrief) -> TourOffer | None:
+    """The tour of a few days from the note, with its price on every date."""
+    if brief.tour is None:
+        return None
+    async with runtime.context.sessions() as session:
+        return (await load_offers(session, [brief.tour.offer_id]))[brief.tour.offer_id]
+
+
+def _pair(
+    choice: Choice,
+    offers: dict[str, FlightOffer | StayOffer],
+    brief: TripBrief,
+    tour: TourOffer | None,
+) -> Pair:
+    if tour:
+        return _pair_with_tour(choice, offers, brief, tour)
     stay = offers.get(choice.stay)
     if not isinstance(stay, StayOffer):
         raise ValueError(f"there is no stay {choice.stay} in the latest results")
@@ -195,6 +231,31 @@ def _pair(choice: Choice, offers: dict[str, FlightOffer | StayOffer], brief: Tri
     return Pair(flight, stay)
 
 
+def _pair_with_tour(
+    choice: Choice,
+    offers: dict[str, FlightOffer | StayOffer],
+    brief: TripBrief,
+    tour: TourOffer,
+) -> Pair:
+    stays = [offers.get(number or "") for number in (choice.stay, choice.second_stay)]
+    if not all(isinstance(stay, StayOffer) for stay in stays):
+        raise ValueError("give stay and second_stay from the latest results: before and after")
+    flight = offers.get(choice.flight or "")
+    if brief.transport == "own":
+        flight = None
+    elif not isinstance(flight, FlightOffer):
+        raise ValueError(f"there is no flight {choice.flight} in the latest results")
+    elif flight.tiring:
+        raise ValueError(f"{choice.flight} is TIRING, so it can only be the cheapest variant")
+    allowed = splits(flight, brief, tour)
+    if tuple((s.check_in, s.check_out) for s in stays) not in allowed:
+        options = " or ".join(
+            f"stay {a[0]} to {a[1]} and second_stay {b[0]} to {b[1]}" for a, b in allowed
+        )
+        raise ValueError(f"these dates do not fit together. Use {options or 'another flight'}")
+    return Pair(flight, *stays, tour)
+
+
 def _check_standard(
     kind: str,
     pair: Pair,
@@ -211,7 +272,7 @@ def _check_standard(
     too_dear = budget is not None and pair.total <= budget < best.total
     if weaker and not too_dear:
         numbers = {offer.id: number for number, offer in offers.items()}
-        ids = " + ".join(numbers[o.id] for o in (best.flight, best.stay) if o)
+        ids = " + ".join(numbers[o.id] for o in (best.flight, *best.stays) if o)
         raise ValueError(
             f"{ids} for {best.total} PLN is better, because this one lacks: {', '.join(lacks)}. "
             "Use it, or put its number in exclude if the user ruled it out"
@@ -236,12 +297,7 @@ async def _read_places(engine: SearchEngine, before: TripBrief, after: TripBrief
 
 
 def _variant(kind: str, pair: Pair, why: str) -> dict[str, Any]:
-    return {
-        "kind": kind,
-        "flight_id": str(pair.flight.id) if pair.flight else None,
-        "stay_id": str(pair.stay.id),
-        "why": why,
-    }
+    return {"kind": kind, **pair.ids, "why": why}
 
 
 def _budget_note(kind: str, pair: Pair, brief: TripBrief) -> str | None:
@@ -253,7 +309,7 @@ def _budget_note(kind: str, pair: Pair, brief: TripBrief) -> str | None:
 
 
 def _same_offers(one: dict[str, Any], other: dict[str, Any]) -> bool:
-    return all(one[key] == other[key] for key in ("flight_id", "stay_id"))
+    return all(one[key] == other[key] for key in OFFER_KEYS)
 
 
 def describe(found: Found, numbers: dict[str, str], brief: TripBrief) -> str:
@@ -261,15 +317,25 @@ def describe(found: Found, numbers: dict[str, str], brief: TripBrief) -> str:
     flights = {numbers[str(f.id)]: f for f in found.flights}
     stays = {numbers[str(s.id)]: s for s in found.stays}
     lines = ["A flight and a stay fit together only within one block of dates."]
+    if brief.tour:
+        lines = [
+            f"The tour {brief.tour.name} takes {brief.tour.days} days, so a variant has two stays: "
+            "stay until it starts and second_stay from the day it ends. The sums include the tour.",
+            *(
+                f"{n} | {f.dates[0]} to {f.dates[1]} | {_flight_line(f)}"
+                for n, f in flights.items()
+            ),
+        ]
     for dates in dict.fromkeys((s.check_in, s.check_out) for s in found.stays):
         lines.append(f"== {dates[0]} to {dates[1]} ==")
-        lines += [f"{n} | {_flight_line(f)}" for n, f in flights.items() if f.dates == dates]
+        if not brief.tour:
+            lines += [f"{n} | {_flight_line(f)}" for n, f in flights.items() if f.dates == dates]
         lines += [
             f"{n} | {_stay_line(s)}" for n, s in stays.items() if (s.check_in, s.check_out) == dates
         ]
     lines.append("== Suggested pairs ==")
     for kind, pair in found.suggestions.items():
-        ids = [str(o.id) for o in (pair.flight, pair.stay) if o]
+        ids = [str(o.id) for o in (pair.flight, *pair.stays) if o]
         line = f"{kind}: {' + '.join(numbers[i] for i in ids)} = {pair.total} PLN"
         if note := _budget_note(kind, pair, brief):
             line += f" ({note})"

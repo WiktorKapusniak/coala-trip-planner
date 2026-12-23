@@ -25,7 +25,8 @@ from app.config import Settings
 from app.main import app
 from app.models import ModelCall
 from app.search.providers.openfootball import Match
-from tests.test_agent_parts import FLIGHTS, STAYS, FakeEngine
+from app.search.schemas import TourOffer
+from tests.test_agent_parts import FLIGHTS, STAYS, FakeEngine, stay
 
 HAIKU = "anthropic:claude-haiku-5-5"
 SENTENCE = "Warszawa - Barcelona, 2027-05-08 do 2027-05-15, 2 osoby, 2000 zł"
@@ -290,6 +291,8 @@ async def test_choice_and_plan_are_saved_and_checked(talk):
         "proposal_id": proposal["id"],
         "kind": "sensible",
         "has_plan": True,
+        "total_price": "2100",
+        "over_budget": None,
     }
     [plan] = [e["plan"] for e in view["entries"] if e["role"] == "plan"]
     assert [i["hour"] for i in plan["days"][0]["items"]] == ["10:00", "17:00"]
@@ -416,3 +419,107 @@ async def test_island_is_not_saved_as_a_city(talk):
     view = (await talk(model).say("na Kretę"))[-1]["view"]
     assert "duża wyspa" in model.seen[-1][-1].text
     assert view["brief"]["destination"] is None
+
+
+def excursion(days=1) -> TourOffer:
+    return TourOffer(
+        provider="viator",
+        seller="Viator",
+        total_price=Decimal(600),
+        currency="PLN",
+        url=f"https://example.com/tour/{days}",
+        code="X1",
+        name="Montserrat Day Trip from Barcelona",
+        people=2,
+        price_per_person=Decimal(300),
+        days=days,
+        minutes=600,
+        excluded=["Lunch", "Basilica entrance"],
+    )
+
+
+PICK = {"number": "T1", "name": "Montserrat", "why": "Góry", "extra": "Bilet do bazyliki"}
+TOURS = [
+    call("search_tours", wish="Montserrat day trip"),
+    call("show_tours", picks=[PICK]),
+    AIMessage("Którą wybierasz?"),
+]
+
+
+async def test_day_tour_joins_the_trip_the_plan_and_the_pdf(talk):
+    outing = {"what": "Wycieczka", "hour": "08:00", "place": "Montserrat", "tour": "T1"}
+    week = [day(n, WALK) for n in range(8, 15)]
+    good = [week[0], day(9, outing), *week[2:], day(15)]
+    lines = [*CARDS, AIMessage("Zapisane"), *TOURS, AIMessage("Dodane")]
+    lines += [call("save_day_plan", days=[*week, day(15)]), call("save_day_plan", days=good)]
+    model = Script(lines=[*lines, AIMessage("Gotowe"), AIMessage("Usunięte")])
+    chat = talk(model, max_steps=20, monthly_limit_per_user_usd=100, monthly_limit_usd=100)
+    chat.engine.trips = [excursion()]
+    await chat.say("hej")
+    await chat.say("Wybieram", choice="sensible")
+    [shown] = [e for e in (await chat.say("a wycieczka?"))[-1]["view"]["entries"] if e["tours"]]
+    assert shown["tours"]["cards"][0]["extra"] == "Bilet do bazyliki"
+    view = (await chat.say("Dodaj", tour="T1"))[-1]["view"]
+    assert view["chosen"]["total_price"] == "2700"
+    assert [c["name"] for c in view["outings"]["cards"]] == ["Montserrat"]
+    assert "cost 2700" not in model.seen[-1][-1].text  # this note has no budget
+    view = (await chat.say("ułóż plan"))[-1]["view"]
+    assert "T1, Montserrat, has to be in the plan" in model.seen[-2][-1].text
+    [plan] = [e["plan"] for e in view["entries"] if e["plan"]]
+    assert plan["days"][1]["items"][0]["what"] == "Montserrat"
+    pdf = await chat.client.get(f"/api/conversations/{chat.id}/pdf")
+    assert pdf.status_code == 200
+    view = (await chat.say("Usuń", drop_tour="T1"))[-1]["view"]
+    assert view["outings"]["cards"] == []
+    assert view["chosen"]["total_price"] == "2100"
+
+
+async def test_tour_is_not_added_without_the_words_of_the_user(talk):
+    model = Script(
+        lines=[
+            call("update_trip_brief", changes=NOTE),
+            *TOURS,
+            call("add_tour", tour="T1", words="biorę Montserrat"),
+            AIMessage("ok"),
+        ]
+    )
+    chat = talk(model)
+    chat.engine.trips = [excursion()]
+    await chat.say("hej")
+    view = (await chat.say("ładnie tam?"))[-1]["view"]
+    assert view["outings"]["cards"] == []
+
+
+async def test_long_tour_gives_two_stays_and_a_new_date_removes_it(talk):
+    def nights(price: int, start: int, end: int):
+        return stay(price, 9.0, 4, date(2027, 5, start), date(2027, 5, end))
+
+    pair = {"flight": "F2", "stay": "S1", "second_stay": "S2", "why": "ok"}
+    wrong = pair | {"second_stay": "S1"}
+    model = Script(
+        lines=[
+            call("update_trip_brief", changes=NOTE),
+            call("search_tours", wish="Pyrenees trek", min_days=2, max_days=3),
+            *TOURS[1:],
+            call("search_offers"),
+            call("propose_trip", cheapest_why="x", sensible=wrong, comfortable=None),
+            call("propose_trip", cheapest_why="x", sensible=pair, comfortable=None),
+            AIMessage("Wybierz"),
+            call("update_trip_brief", changes={"return_date": "2027-05-16"}),
+            AIMessage("Szukam"),
+        ]
+    )
+    chat = talk(model, max_steps=20, monthly_limit_per_user_usd=100, monthly_limit_usd=100)
+    chat.engine.trips = [excursion(3)]
+    chat.engine.hotels = [nights(100, 8, 9), nights(400, 11, 15)]
+    await chat.say("hej")
+    view = (await chat.say("Dodaj", tour="T1"))[-1]["view"]
+    refused = [m.text for m in model.seen[-2] if isinstance(m, ToolMessage)][-1]
+    assert "these dates do not fit together" in refused
+    [cards] = [e["proposal"]["variants"] for e in view["entries"] if e["proposal"]]
+    assert [Decimal(v["total_price"]) for v in cards] == [1500, 1700]
+    assert cards[0]["after"]["check_in"] == "2027-05-11"
+    assert (cards[0]["tour"]["name"], cards[0]["tour"]["start"]) == ("Montserrat", "2027-05-09")
+    view = (await chat.say("wracamy dzień później"))[-1]["view"]
+    assert view["brief"]["tour"] is None
+    assert "The tours are gone" in model.seen[-1][-1].text

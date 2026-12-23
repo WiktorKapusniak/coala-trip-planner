@@ -1,0 +1,104 @@
+{
+ "search": {
+  "tours": [
+   {
+    "tour_id": 144365,
+    "name": "3 Days Sahara Desert Tour from Marrakech",
+    "operator": "Guided Morocco Tours",
+    "days": 3,
+    "route": "Marrakesh",
+    "rating": "5/5 (8 reviews)",
+    "price_from": "EUR 566 (was 809, -30%), departing 2027-05-08",
+    "url": "https://www.tourradar.com/t/144365?utm_source=tourradar&utm_medium=mcp-test%2F0&utm_campaign=search_tours"
+   }
+  ]
+ },
+ "tour": {
+  "tour_id": 144365,
+  "name": "3 Days Sahara Desert Tour from Marrakech",
+  "days": 3,
+  "route": "Marrakesh",
+  "ages": "1–99 years",
+  "start_point": "Pick up from your accommodation, Marrakech - Tensift - Al Haouz, Morocco, at 07:30 - 20:00",
+  "itinerary": [
+   {
+    "days": "Day 1",
+    "title": "Marrakesh - Boumalne Dades",
+    "places": "Marrakesh, Boumalne Dades",
+    "optional_activities": [
+     "We will visit the Telouet Kasbah",
+     "We will also visit the Ait Ben Haddou Kasbah"
+    ],
+    "summary": "Pick-up is at your Marrakech accommodation before crossing the High Atlas, with viewpoints at Tickha peak. Telouet and Ait Ben Haddou Kasbahs are optional visits, entry fees not included, and you overnight in Boumalne Dades."
+   },
+   {
+    "days": "Day 2",
+    "title": "Boumalne Dades - Merzouga",
+    "places": "Boumalne Dades, Erfoud, Rissani, Merzouga",
+    "meals": "Breakfast, Dinner",
+    "summary": "You drive via Todra Gorge, Erfoud and Rissani to the desert edge, then ride camels or a 4WD into the dunes. Sleep in Berber tents, with optional drumming lessons and shooting stars only if luck permits."
+   },
+   {
+    "days": "Day 3",
+    "title": "Merzouga - Marrakech",
+    "places": "Merzouga, Alnif, Marrakesh",
+    "meals": "Breakfast",
+    "summary": "The drive runs via Alnif, Tazarin Agdez and the Ait Sawen mountains to Marrakech. Your driver helps with luggage and drops you at your accommodation."
+   }
+  ],
+  "included": {
+   "accommodation": [
+    "Boumalne Dades: Riad Dar Blues or similar",
+    "Desert camp of Merzouga: Tiziri camp or similar"
+   ],
+   "guide": [
+    "Professional tour driver & guide"
+   ],
+   "meals": [
+    "Dinners & Breakfasts",
+    "Food options: jain, vegetarian, vegan, halal, meat"
+   ],
+   "transport": [
+    "Private Touristic Air Conditioning / Heated vehicle"
+   ]
+  },
+  "not_included": {
+   "other": [
+    "Lunches",
+    "Drinks",
+    "Entry fees to the historical sites"
+   ]
+  },
+  "reviews_count": 8,
+  "url": "https://www.tourradar.com/t/144365?utm_source=tourradar&utm_medium=mcp-test%2F0&utm_campaign=get_tour"
+ },
+ "dates": {
+  "departures": [
+   {
+    "date": "2027-05-08",
+    "price": "EUR 566 (was 809, -30%)",
+    "price_based_on": "Double Room"
+   },
+   {
+    "date": "2027-05-09",
+    "price": "EUR 566 (was 809, -30%)",
+    "price_based_on": "Double Room"
+   },
+   {
+    "date": "2027-05-10",
+    "price": "EUR 566 (was 809, -30%)",
+    "price_based_on": "Double Room"
+   },
+   {
+    "date": "2027-05-11",
+    "price": "EUR 566 (was 809, -30%)",
+    "price_based_on": "Double Room"
+   },
+   {
+    "date": "2027-05-12",
+    "price": "EUR 566 (was 809, -30%)",
+    "price_based_on": "Double Room"
+   }
+  ]
+ }
+}

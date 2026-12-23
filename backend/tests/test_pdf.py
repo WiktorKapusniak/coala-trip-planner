@@ -10,15 +10,16 @@ import pytest
 from pypdf import PdfReader
 
 from app import db
-from app.agent.chat import PlanView, Variant
+from app.agent.chat import Outings, PlanView, Variant
 from app.agent.stand_in import StandInModel
 from app.agent.state import TripBrief
+from app.agent.tour_card import TourCard
 from app.api.chat import get_user_key
 from app.main import app
 from app.models import Trip
 from app.pdf.render import HERE, OwnFiles, money, period, plural, render_trip
 from app.search.airlines import airline_links
-from app.search.schemas import FlightOffer, Segment, StayOffer, Ticket
+from app.search.schemas import FlightOffer, Segment, StayOffer, Ticket, TourOffer
 from tests import test_chat
 from tests.conftest import FIXTURES
 
@@ -150,6 +151,46 @@ def test_everything_from_the_offers_is_there():
         "https://example.com/mapa?q=Via+Etnea",
     } <= links(reader)
     assert any(url.startswith("https://www.ryanair.com/") for url in links(reader))
+
+
+def test_tours_and_what_they_leave_out():
+    first, second = FIRST + timedelta(days=1), FIRST + timedelta(days=3)
+    etna = tour_card("T1", "Wejście na Etnę", 1, extra="Bilet na kolejkę, 50 EUR")
+    islands = tour_card("T2", "Rejs po wyspach", 3, start=first)
+    variant = trip(check_out=first)
+    after = variant.stay.model_copy(update={"check_in": second, "name": "Drugi nocleg"})
+    variant = variant.model_copy(update={"after": after, "tour": islands})
+    outings = Outings(cards=[etna], total_price=etna.total_price)
+    reader, text = read(render_trip(BRIEF, variant, plan(), outings))
+    text = text.replace("\xa0", " ")
+    for part in (
+        "Nocleg przed wycieczką",
+        "Nocleg po wycieczce",
+        "5 404 zł",  # 4504.40 and the tour of one day
+        "Bilet na kolejkę, 50 EUR",
+        "od 9 maja, 3 dni",
+        "Nie w cenie, słowami organizatora: Cable car 50 EUR",
+    ):
+        assert part in text
+    assert {"https://example.com/T1", "https://example.com/T2"} <= links(reader)
+
+
+def tour_card(number: str, name: str, days: int, **more) -> TourCard:
+    offer = TourOffer(
+        provider="viator",
+        seller="Viator",
+        total_price=Decimal(900),
+        currency="PLN",
+        url=f"https://example.com/{number}",
+        checked_at=CHECKED,
+        code=number,
+        name="Etna Tour",
+        people=3,
+        price_per_person=Decimal(300),
+        days=days,
+        excluded=["Cable car 50 EUR"],
+    )
+    return TourCard.of(offer, number, name=name, why="x", **more)
 
 
 def test_polish_letters_use_the_bundled_font():

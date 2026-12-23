@@ -14,7 +14,15 @@ from app.agent.stand_in import read_trip
 from app.agent.state import BriefChanges, TripBrief
 from app.config import Settings
 from app.search.providers.base import PlaceError, ProviderError
-from app.search.schemas import FlightOffer, FlightResults, Segment, StayOffer, StayResults
+from app.search.schemas import (
+    FlightOffer,
+    FlightResults,
+    Segment,
+    StayOffer,
+    StayResults,
+    TourOffer,
+    TourResults,
+)
 
 START, END = date(2027, 5, 8), date(2027, 5, 15)
 BRIEF = TripBrief(
@@ -78,13 +86,18 @@ class FakeEngine:
 
     def __init__(self, flights, stays, nearby=()) -> None:
         self.offers, self.hotels, self.nearby = flights, stays, list(nearby)
-        self.flight_queries, self.stay_queries = [], []
+        self.trips: list[TourOffer] = []
+        self.flight_queries, self.stay_queries, self.tour_queries = [], [], []
         self.asked = asyncio.Event()
 
     async def check_place(self, text: str) -> str:
         if text == "Kreta":
             raise PlaceError("Kreta to duża wyspa, a potrzebne jest miasto")
         return text
+
+    async def tours(self, query) -> TourResults:
+        self.tour_queries.append(query)
+        return TourResults(offers=[t for t in self.trips if t.days <= query.max_days])
 
     async def flights(self, query, compare=True) -> FlightResults:
         self.flight_queries.append(query)

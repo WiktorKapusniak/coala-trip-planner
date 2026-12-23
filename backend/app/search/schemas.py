@@ -200,6 +200,83 @@ class StayOffer(OfferBase):
     conditions: list[str] = []
 
 
+class TourQuery(BaseModel):
+    """Guided tours and activities in one city, from an hour long to a few days."""
+
+    destination: PlaceName
+    wish: Annotated[str, Field(min_length=3, max_length=100)]
+    start: date
+    end: date
+    adults: int = Field(2, ge=1, le=8)
+    children_ages: Annotated[list[Annotated[int, Field(ge=0, le=17)]], Field(max_length=7)] = []
+    min_days: int = Field(1, ge=1, le=21)
+    max_days: int = Field(1, ge=1, le=21)
+
+    @model_validator(mode="after")
+    def check(self) -> Self:
+        if self.start < date.today():
+            raise ValueError("start is in the past")
+        if self.end < self.start:
+            raise ValueError("end must not be before start")
+        if self.max_days < self.min_days:
+            raise ValueError("max_days must not be smaller than min_days")
+        return self
+
+    @property
+    def people(self) -> int:
+        return self.adults + len(self.children_ages)
+
+
+class Departure(BaseModel):
+    day: date
+    price_per_person: Decimal
+
+
+class TourDay(BaseModel):
+    title: str
+    summary: str | None = None
+    meals: str | None = None
+
+
+class TourOffer(OfferBase):
+    """The total is the price of one person times the group, with children as adults."""
+
+    kind: Literal["tour"] = "tour"
+    code: str = Field(description="How the source calls this tour")
+    name: str
+    people: int
+    price_per_person: Decimal = Field(description="The cheapest option, the real one can cost more")
+    original_price: Decimal | None = Field(None, description="Before changing the currency")
+    original_currency: Currency | None = None
+    minutes: int | None = None
+    days: int = 1
+    starts_in: str | None = None
+    starts_elsewhere: bool = Field(False, description="Not in the city they asked about")
+    # Some private tours cost the same for the whole group, and the source does not say which.
+    private: bool = False
+    rating: float | None = Field(None, description="Out of 5")
+    reviews: int | None = None
+    included: list[str] = []
+    excluded: list[str] = Field([], description="Not in the price, in the words of the organiser")
+    meeting_point: str | None = None
+    pickup: bool = False
+    free_cancellation: bool = False
+    min_age: int | None = None
+    image_url: str | None = None
+    # Empty when the source does not list the days, which means asking on its page.
+    departures: list[Departure] = []
+    itinerary: list[TourDay] = []
+
+    @property
+    def nights(self) -> int:
+        return self.days - 1
+
+    def total_on(self, day: date) -> Decimal:
+        """The price for everybody when the tour starts on this day."""
+        price = next((d.price_per_person for d in self.departures if d.day == day), None)
+        return price * self.people if price is not None else self.total_price
+
+
 class CityFlight(BaseModel):
     """A city found while looking around, with the cheapest flight. None means going by car."""
 
@@ -229,6 +306,11 @@ class StayResults(BaseModel):
         False, description="True when the source has nothing cheaper for these criteria"
     )
     airbnb_url: str
+    warnings: list[str] = []
+
+
+class TourResults(BaseModel):
+    offers: list[TourOffer]
     warnings: list[str] = []
 
 
