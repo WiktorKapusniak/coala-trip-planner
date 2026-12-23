@@ -37,6 +37,7 @@ def build_model(name: str, config: Settings) -> BaseChatModel:
         "api_key": _keys(config)[provider],
         "max_tokens": config.max_answer_tokens,
         "timeout": 90,
+        # Only for the start of an answer. Guard repeats the ones broken in the middle.
         "max_retries": 2,
     }
     if config.ai_effort:

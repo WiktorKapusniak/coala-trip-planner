@@ -23,6 +23,8 @@ ISO_DATE = re.compile(r"\b(\d{4})-(\d{1,2})-(\d{1,2})\b")
 POLISH_DATE = re.compile(r"\b(\d{1,2})\.(\d{1,2})\.(\d{4})\b")
 PEOPLE = re.compile(r"(\d)\s*(?:os|doros)", re.IGNORECASE)
 BUDGET = re.compile(r"(\d[\d ]*)\s*(?:zł|pln)", re.IGNORECASE)
+CHOICE = re.compile(r"wybieram.*?(najta|rozs|wygod)", re.IGNORECASE)
+KINDS = {"najta": "cheapest", "rozs": "sensible", "wygod": "comfortable"}
 PAIR = re.compile(r"^(\w+): (?:(F\d+) \+ )?(S\d+) =", re.MULTILINE)
 
 
@@ -49,14 +51,21 @@ class StandInModel(BaseChatModel):
 def _answer(messages: list[BaseMessage]) -> AIMessage:
     last = messages[-1]
     if isinstance(last, HumanMessage):
-        changes = read_trip(last.content[-1]["text"] if last.content else "")
+        text = last.content[-1]["text"] if last.content else ""
+        if "pressed the button" in last.text:
+            return AIMessage("Zapisałem Twój wybór.")
+        if choice := CHOICE.search(text):
+            return _call("choose_variant", kind=KINDS[choice[1].lower()], words=choice[0])
+        changes = read_trip(text)
         return _call("update_trip_brief", changes=changes) if changes else AIMessage(HELP)
     if not isinstance(last, ToolMessage):
         return AIMessage(HELP)
     if last.name == "update_trip_brief":
-        if "Complete" in last.text:
-            return _call("search_offers")
-        return AIMessage(f"Czegoś mi jeszcze brakuje. {HELP}")
+        if "Missing" in last.text or "Not saved" in last.text:
+            return AIMessage(f"Czegoś mi jeszcze brakuje. {HELP}")
+        return _call("search_offers")
+    if last.name == "choose_variant" and last.text.startswith("Saved"):
+        return AIMessage("Zapisałem Twój wybór.")
     if last.name == "search_offers":
         pairs = {kind: (flight, stay) for kind, flight, stay in PAIR.findall(last.text)}
         if not pairs:

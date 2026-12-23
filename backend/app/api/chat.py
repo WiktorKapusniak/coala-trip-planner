@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.chat import ChatService, ChatView, Event
 from app.agent.costs import STAND_IN, spent_this_month
+from app.agent.plan_tools import Kind
 from app.config import settings
 from app.db import get_session
 from app.models import Conversation
@@ -45,6 +46,7 @@ ConversationId = Annotated[uuid.UUID, Depends(own_conversation)]
 
 class NewMessage(BaseModel):
     text: str = Field(min_length=1, max_length=4000, pattern=r"\S")
+    choice: Kind | None = None
 
 
 class AiStatus(BaseModel):
@@ -82,5 +84,13 @@ async def read_conversation(conversation_id: ConversationId, chat: Chat) -> Chat
 async def send_message(
     conversation_id: ConversationId, message: NewMessage, chat: Chat, user_key: UserKey
 ) -> AsyncIterator[Event]:
-    async for event in chat.send(conversation_id, user_key, message.text.strip()):
+    async for event in chat.send(conversation_id, user_key, message.text.strip(), message.choice):
+        yield event
+
+
+@router.post("/conversations/{conversation_id}/retry", response_class=EventSourceResponse)
+async def retry_answer(
+    conversation_id: ConversationId, chat: Chat, user_key: UserKey
+) -> AsyncIterator[Event]:
+    async for event in chat.retry(conversation_id, user_key):
         yield event

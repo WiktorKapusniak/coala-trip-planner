@@ -12,12 +12,14 @@ Next.js  ──►  FastAPI  ──►  agent (LangChain)  ──►  search eng
    │             │                                   compares, sorts     Trivago (MCP): stays
 Google login     └──►  PostgreSQL: trips, chats, offers                  SerpApi: second flight price
 (Supabase)                                                               Airbnb: a ready search link
+                                                                         openfootball: match dates
 ```
 
 ## Status
 
 - [x] **1. Search engine**: flights, stays, both together, offers saved in the database
-- [x] **2. Agent and chat**: LangChain, trip note, spending limits, first screen with offer cards
+- [x] **2. Agent and chat**: LangChain, trip note, spending limits, offer cards, chosen variant,
+  plan of the days
 - [ ] **3. Accounts**: Google login by invitation, trip history and editing
 - [ ] **4. Look and PDF**: glass interface in white and yellow, map, mobile, export
 - [ ] **5. Extras**: Apple login, price alerts, sharing and voting
@@ -60,9 +62,25 @@ price in `backend/app/agent/costs.py`, because the spending limits depend on it.
 1. `update_trip_brief` writes what you say in the trip note: from, to, dates, people, budget.
 2. `search_offers` runs the search engine for that note and gives every offer a short number.
 3. `propose_trip` shows three variants. Code picks the cheapest. The model points to the other two
-   by number, and the prices and links on the cards come from the database.
+   by number, and the prices and links on the cards come from the database. Code refuses a pair that
+   is weaker than the one it suggested, unless the user ruled that one out or it breaks the budget.
+4. The "Wybieram" button saves the choice in the `trips` table without the model. `choose_variant`
+   does it for a choice made in words, and the model has to quote them.
+5. `find_matches` reads the league schedule. There is no source for concerts and cups yet, so the
+   agent has to say that it does not know.
+6. `save_day_plan` takes a plan written by the model. Code checks that it covers every day from
+   landing to the flight home, adds the flights and matches with their real hours, and makes the
+   map links.
 
-The limits: 8 model calls for one message, 60,000 tokens in one conversation, and 20 USD a month
+A flight with a night at an airport or a change of airport between flights is skipped when there is
+another one, and the cards say how much cheaper it was. The agent also checks two days earlier and
+later and suggests moving the trip when that saves at least 10%.
+
+When the provider of the model is overloaded, the server asks again up to three times. If that does
+not help, the chat shows "Spróbuj ponownie", which goes on from the last saved step without a new
+search.
+
+The limits: 20 model calls for one message, 90,000 tokens in one conversation, and 20 USD a month
 for everybody or 3 USD for one person. The cost of each call is saved in the `model_calls` table.
 The amount is checked before a call, so the last one can go slightly over the limit.
 
@@ -94,12 +112,17 @@ Example body for `/api/search/trips`:
 
 **Second flight source (optional, recommended).** Get a key at [serpapi.com](https://serpapi.com)
 and put `SERPAPI_API_KEY=...` in `.env`. A return search uses two of the 250 free requests a month,
-or four when the agent also has to ask for direct flights.
+and the answers are remembered for three hours. When the best flight is with low-cost airlines, the
+two ways are priced as separate tickets, otherwise as one return ticket. It shows Ryanair and Wizz
+Air too, often 7–8% cheaper than Kiwi. The cards also link to the same
+flight on the airline's own site: the airlines forbid checking their prices automatically.
 
 ## How the search finds low prices
 
 - **Place names** are translated first. Kiwi reads the Polish "Rzym" as Tobago, so it gets "Rome",
-  and offers to a wrong city are dropped.
+  and offers to a wrong city, or with a return from another city, are dropped. Airports have their
+  Polish names too: "Modlin" is WMI. Countries, big islands and continents are refused, because the
+  middle of Crete is not a place to look for a hotel.
 - **Dates**: `flex_days` moves the whole trip and keeps its length. The exact dates are always
   asked about as well.
 - **Bags** are part of the question, because the cheapest flight with a bag is often another one.
@@ -131,10 +154,12 @@ uv run python -m scripts.check_routes      # ten real searches with live prices
 | Path in `backend/` | Role |
 | --- | --- |
 | `app/agent/graph.py` | Puts the agent together: model, tools, limits, memory |
-| `app/agent/tools.py` | The three things the model can do |
+| `app/agent/tools.py` | Trip note, search and cards |
+| `app/agent/plan_tools.py` | Matches, the chosen variant and the plan of the days |
 | `app/agent/finder.py` | Searches for a trip note and builds the three variants |
-| `app/agent/guard.py`, `costs.py` | Limits and prices of the models |
+| `app/agent/guard.py`, `costs.py` | Limits, asking again after a failure, prices of the models |
 | `app/search/engine.py` | Asks the sources, compares, sorts |
+| `app/search/airlines.py` | Links to Ryanair and Wizz Air |
 | `app/search/providers/` | One file per source, so each can be replaced |
 | `app/search/schemas.py` | What a question and an offer look like |
 | `app/api/` | Web addresses of the API |

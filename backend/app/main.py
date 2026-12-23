@@ -17,6 +17,7 @@ from app.search.places import PlaceResolver
 from app.search.providers.base import PlaceError, ProviderError
 from app.search.providers.kiwi import KiwiFlights
 from app.search.providers.mcp_tools import McpToolCaller
+from app.search.providers.openfootball import Fixtures
 from app.search.providers.serpapi import SerpApiFlights
 from app.search.providers.trivago import TrivagoStays
 
@@ -41,7 +42,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             agent = build_agent(build_model(model_name, settings), model_name, settings, memory)
             app.state.search_engine = engine
             app.state.model_name = model_name
-            app.state.chat = ChatService(agent, engine, SessionFactory)
+            app.state.chat = ChatService(agent, engine, Fixtures(client), SessionFactory)
             yield
             await app.state.chat.close()
 

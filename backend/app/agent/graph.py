@@ -1,4 +1,4 @@
-"""Puts the agent together: a model, three tools, limits and a memory in the database."""
+"""Puts the agent together: a model, tools, limits and a memory in the database."""
 
 from typing import Any
 
@@ -8,10 +8,11 @@ from langchain_core.language_models import BaseChatModel
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph.state import CompiledStateGraph
 
+from app.agent.context import AgentContext
 from app.agent.guard import Guard
 from app.agent.prompt import SYSTEM_PROMPT
 from app.agent.state import CoalaState
-from app.agent.tools import TOOLS, AgentContext
+from app.agent.tools import TOOLS
 from app.config import Settings
 
 

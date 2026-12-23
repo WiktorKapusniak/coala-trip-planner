@@ -58,20 +58,50 @@ def google(handler) -> SerpApiFlights:
 
 
 async def test_same_flight_from_two_sources_becomes_one_offer():
+    asked = []
+
     def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.params)
         back = "departure_token" in request.url.params
         return httpx.Response(
             200, json=load("serpapi_way_back.json" if back else "serpapi_way_there.json")
         )
 
-    results = await engine(
-        FakeTool({"itineraries": [itinerary(734)]}), google=google(answer)
-    ).flights(FLIGHT)
-    assert len(results.offers) == 1
+    # LOT is the cheapest and is no low-cost airline, so Google is asked about return tickets.
+    lot = itinerary(650)
+    lot["outbound"]["segments"][0]["flightNumber"] = "LO435"
+    kiwi = FakeTool({"itineraries": [itinerary(734), lot]})
+    results = await engine(kiwi, google=google(answer)).flights(FLIGHT)
+    assert [p["type"] for p in asked] == ["1", "1"]
+    assert len(results.offers) == 2
     offer = results.offers[0]
     assert (offer.provider, offer.total_price) == ("google_flights", Decimal(640))
     assert [(p.provider, p.total_price) for p in offer.other_prices] == [("kiwi", Decimal(734))]
     assert results.warnings == []
+
+
+async def test_low_cost_ways_are_bought_separately_and_remembered():
+    asked = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.params)
+        back = request.url.params["departure_id"] == "BCN"
+        return httpx.Response(
+            200, json=load("serpapi_way_back.json" if back else "serpapi_way_there.json")
+        )
+
+    kiwi = FakeTool(*[{"itineraries": [itinerary(1300)]}] * 2)
+    search = engine(kiwi, google=google(answer))
+    first = await search.flights(FLIGHT)
+    # Two ways there and one way back give two pairs.
+    assert [o.total_price for o in first.offers] == [1280, 1820]
+    assert [(t.route, t.total_price) for t in first.offers[0].tickets] == [
+        ("WMI–BCN", 640),
+        ("BCN–WMI", 640),
+    ]
+    again = await search.flights(FLIGHT)
+    assert [p["type"] for p in asked] == ["2", "2"]
+    assert again.offers[0].checked_at == first.offers[0].checked_at
 
 
 async def test_second_source_failure_is_a_warning_and_hides_the_key():
@@ -79,7 +109,7 @@ async def test_second_source_failure_is_a_warning_and_hides_the_key():
         FakeTool({"itineraries": [itinerary(734)]}), google=google(lambda _: httpx.Response(429))
     ).flights(FLIGHT)
     assert results.offers[0].total_price == 734
-    assert "429" in results.warnings[0]
+    assert "limit SerpApi" in results.warnings[0]
     assert "secret-key" not in results.warnings[0]
 
 

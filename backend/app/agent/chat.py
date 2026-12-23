@@ -3,7 +3,7 @@
 import asyncio
 import logging
 import uuid
-from collections.abc import AsyncIterator, Iterable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Literal
@@ -14,29 +14,34 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.agent.context import AgentContext
+from app.agent.failures import explain
+from app.agent.plan_tools import Kind, is_outdated, save_choice
 from app.agent.state import TripBrief, brief_of
-from app.agent.tools import AgentContext
-from app.models import Proposal
+from app.models import Proposal, Trip
+from app.search.airlines import AirlineLink, airline_links
 from app.search.engine import SearchEngine
+from app.search.providers.openfootball import Fixtures
 from app.search.repository import load_offers
 from app.search.schemas import FlightOffer, StayOffer
 
 log = logging.getLogger(__name__)
 
 BUSY = "Jeszcze odpowiadam na poprzednią wiadomość. Poczekaj chwilę."
-BAD_KEY = "Klucz API do modelu AI jest nieprawidłowy. Sprawdź plik .env i uruchom serwer ponownie."
-TRY_LATER = "Model AI chwilowo nie przyjmuje pytań: limit albo przeciążenie. Spróbuj za minutę."
-FAILED = "Coś się zepsuło po mojej stronie. Spróbuj jeszcze raz."
+NOTHING_TO_RETRY = "Ta rozmowa nie ma przerwanej odpowiedzi. Napisz, co dalej."
+# docker-compose.yml gives the server a little more time than this before stopping it by force.
+FINISH_SECONDS = 90
 
 
 class Variant(BaseModel):
-    kind: Literal["cheapest", "sensible", "comfortable"]
+    kind: Kind
     why: str
     flight: FlightOffer | None
     stay: StayOffer
     total_price: Decimal
     currency: str
     over_budget: Decimal | None = None
+    airline_links: list[AirlineLink] = []
 
 
 class ProposalView(BaseModel):
@@ -44,13 +49,37 @@ class ProposalView(BaseModel):
     variants: list[Variant]
     airbnb_url: str | None
     warnings: list[str]
-    created_at: datetime
+    checked_at: datetime
+
+
+class PlanItemView(BaseModel):
+    hour: str | None
+    what: str
+    note: str | None
+    place: str | None
+    map_url: str | None
+
+
+class PlanDayView(BaseModel):
+    day: date
+    title: str
+    items: list[PlanItemView]
+
+
+class PlanView(BaseModel):
+    days: list[PlanDayView]
 
 
 class Entry(BaseModel):
-    role: Literal["user", "assistant", "proposal"]
+    role: Literal["user", "assistant", "proposal", "plan"]
     text: str = ""
     proposal: ProposalView | None = None
+    plan: PlanView | None = None
+
+
+class ChosenVariant(BaseModel):
+    proposal_id: uuid.UUID
+    kind: Kind
 
 
 class ChatView(BaseModel):
@@ -58,14 +87,28 @@ class ChatView(BaseModel):
     brief: TripBrief
     missing: list[str]
     entries: list[Entry]
+    chosen: ChosenVariant | None = None
+    can_retry: bool = False
 
 
 class Event(BaseModel):
-    """`view` replaces everything on the screen, `delta` adds letters to the current answer."""
+    """`view` replaces everything on the screen, `delta` adds letters to the current answer.
+
+    `status` says what is going on and drops the letters of an unfinished answer.
+    """
 
     type: Literal["view", "delta", "status", "error"]
     text: str = ""
     view: ChatView | None = None
+    can_retry: bool = False
+
+
+class NothingToRetry(Exception):
+    pass
+
+
+# Prepares the input of one turn. None means going on from the last saved step.
+Prepare = Callable[[AgentContext, dict[str, Any]], Awaitable[dict[str, Any] | None]]
 
 
 class ChatService:
@@ -73,19 +116,47 @@ class ChatService:
         self,
         agent: CompiledStateGraph[Any, AgentContext, Any, Any],
         engine: SearchEngine,
+        fixtures: Fixtures,
         sessions: async_sessionmaker[AsyncSession],
     ) -> None:
         self._agent = agent
         self._engine = engine
+        self._fixtures = fixtures
         self._sessions = sessions
         self._running: dict[uuid.UUID, asyncio.Task[None]] = {}
 
     async def view(self, conversation_id: uuid.UUID) -> ChatView:
         state = await self._agent.aget_state(_config(conversation_id))
-        return await self._to_view(conversation_id, state.values)
+        view = await self._to_view(conversation_id, state.values)
+        view.can_retry = bool(state.next) and conversation_id not in self._running
+        return view
 
     async def send(
-        self, conversation_id: uuid.UUID, user_key: str, text: str
+        self, conversation_id: uuid.UUID, user_key: str, text: str, choice: Kind | None = None
+    ) -> AsyncIterator[Event]:
+        """Answers a message. `choice` comes from the button on a card, so no model guesses it."""
+
+        async def prepare(context: AgentContext, config: dict[str, Any]) -> dict[str, Any]:
+            await self._close_open_calls(config)
+            brief = brief_of((await self._agent.aget_state(config)).values)
+            chosen = await save_choice(context, brief, choice) if choice else None
+            return {"messages": [_user_message(text, brief, chosen)]}
+
+        async for event in self._answer(conversation_id, user_key, prepare):
+            yield event
+
+    async def retry(self, conversation_id: uuid.UUID, user_key: str) -> AsyncIterator[Event]:
+        """Goes on from the step that failed. Everything before it is saved and not repeated."""
+
+        async def prepare(context: AgentContext, config: dict[str, Any]) -> None:
+            if not (await self._agent.aget_state(config)).next:
+                raise NothingToRetry
+
+        async for event in self._answer(conversation_id, user_key, prepare):
+            yield event
+
+    async def _answer(
+        self, conversation_id: uuid.UUID, user_key: str, prepare: Prepare
     ) -> AsyncIterator[Event]:
         if conversation_id in self._running:
             yield Event(type="error", text=BUSY)
@@ -93,32 +164,33 @@ class ChatService:
         events: asyncio.Queue[Event | None] = asyncio.Queue()
         # A separate task: closing the page must not cut a search in half and leave the
         # saved conversation with a question that has no answer.
-        task = asyncio.create_task(self._run(conversation_id, user_key, text, events))
+        task = asyncio.create_task(self._run(conversation_id, user_key, prepare, events))
         self._running[conversation_id] = task
-        task.add_done_callback(lambda _: self._running.pop(conversation_id, None))
         while (event := await events.get()) is not None:
             yield event
 
     async def close(self) -> None:
-        for task in list(self._running.values()):
-            task.cancel()
-        await asyncio.gather(*self._running.values(), return_exceptions=True)
+        """Lets the answers being written finish, so a restart does not cut them in half."""
+        if running := list(self._running.values()):
+            _, late = await asyncio.wait(running, timeout=FINISH_SECONDS)
+            for task in late:
+                task.cancel()
+            await asyncio.gather(*late, return_exceptions=True)
 
     async def _run(
         self,
         conversation_id: uuid.UUID,
         user_key: str,
-        text: str,
+        prepare: Prepare,
         events: asyncio.Queue[Event | None],
     ) -> None:
-        context = AgentContext(self._engine, self._sessions, conversation_id, user_key)
+        context = AgentContext(
+            self._engine, self._fixtures, self._sessions, conversation_id, user_key
+        )
         config = _config(conversation_id)
         try:
-            await self._close_open_calls(config)
-            state = (await self._agent.aget_state(config)).values
-            message = _user_message(text, brief_of(state))
             async for mode, data in self._agent.astream(
-                {"messages": [message]},
+                await prepare(context, config),
                 config,
                 context=context,
                 stream_mode=["values", "messages", "custom"],
@@ -130,10 +202,14 @@ class ChatService:
                     events.put_nowait(Event(type="status", text=data["status"]))
                 elif isinstance(data[0], AIMessageChunk) and data[0].text:
                     events.put_nowait(Event(type="delta", text=data[0].text))
+        except NothingToRetry:
+            events.put_nowait(Event(type="error", text=NOTHING_TO_RETRY))
         except Exception as error:
             log.exception("Conversation %s failed", conversation_id)
-            events.put_nowait(Event(type="error", text=_explain(error)))
+            events.put_nowait(Event(type="error", text=explain(error), can_retry=True))
         finally:
+            # Before the end is announced, so the next message can come at once.
+            self._running.pop(conversation_id, None)
             events.put_nowait(None)
 
     async def _close_open_calls(self, config: dict[str, Any]) -> None:
@@ -160,8 +236,21 @@ class ChatService:
                 entries.append(Entry(role="assistant", text=message.text.strip()))
             elif proposal := proposals.get(_proposal_id(message)):
                 entries.append(Entry(role="proposal", proposal=proposal))
+            elif plan := _artifact(message).get("plan"):
+                entries.append(Entry(role="plan", plan=plan))
         brief = brief_of(state)
-        return ChatView(id=conversation_id, brief=brief, missing=brief.missing(), entries=entries)
+        async with self._sessions() as session:
+            trip = await session.get(Trip, conversation_id)
+            # A choice made for another city or other dates no longer counts.
+            if trip and is_outdated(await session.get_one(Proposal, trip.proposal_id), brief):
+                trip = None
+        return ChatView(
+            id=conversation_id,
+            brief=brief,
+            missing=brief.missing(),
+            entries=entries,
+            chosen=ChosenVariant(proposal_id=trip.proposal_id, kind=trip.kind) if trip else None,
+        )
 
     async def _proposals(self, ids: Iterable[uuid.UUID]) -> dict[uuid.UUID | None, ProposalView]:
         if not (wanted := list(ids)):
@@ -183,20 +272,29 @@ def _config(conversation_id: uuid.UUID) -> dict[str, Any]:
     return {"configurable": {"thread_id": str(conversation_id)}}
 
 
-def _user_message(text: str, brief: TripBrief) -> HumanMessage:
+def _user_message(text: str, brief: TripBrief, chosen: str | None) -> HumanMessage:
     note = brief.model_dump_json(exclude_defaults=True)
-    context = f"<context>Today is {date.today():%A, %Y-%m-%d}. Trip note: {note}</context>"
+    context = f"Today is {date.today():%A, %Y-%m-%d}. Trip note: {note}"
+    if chosen:
+        context += f"\nThe user pressed the button on a card. {chosen}"
+    context = f"<context>{context}</context>"
     return HumanMessage([{"type": "text", "text": context}, {"type": "text", "text": text}])
 
 
+def _artifact(message: AnyMessage) -> dict[str, Any]:
+    """What a tool prepared for the screen."""
+    return (message.artifact if isinstance(message, ToolMessage) else None) or {}
+
+
 def _proposal_id(message: AnyMessage) -> uuid.UUID | None:
-    artifact = message.artifact if isinstance(message, ToolMessage) else None
-    return uuid.UUID(artifact["proposal_id"]) if artifact else None
+    saved = _artifact(message).get("proposal_id")
+    return uuid.UUID(saved) if saved else None
 
 
 def _proposal_view(row: Proposal, offers: dict[uuid.UUID, FlightOffer | StayOffer]) -> ProposalView:
     variants = []
-    budget = TripBrief.model_validate(row.brief).total_budget()
+    brief = TripBrief.model_validate(row.brief)
+    budget = brief.total_budget()
     for saved in row.variants:
         flight = offers[uuid.UUID(saved["flight_id"])] if saved["flight_id"] else None
         stay = offers[uuid.UUID(saved["stay_id"])]
@@ -210,6 +308,9 @@ def _proposal_view(row: Proposal, offers: dict[uuid.UUID, FlightOffer | StayOffe
                 total_price=total,
                 currency=stay.currency,
                 over_budget=total - budget if budget and total > budget else None,
+                airline_links=airline_links(flight, brief.adults or 1, brief.children_ages)
+                if flight
+                else [],
             )
         )
     return ProposalView(
@@ -217,14 +318,6 @@ def _proposal_view(row: Proposal, offers: dict[uuid.UUID, FlightOffer | StayOffe
         variants=variants,
         airbnb_url=row.airbnb_url,
         warnings=row.warnings,
-        created_at=row.created_at,
+        # Some prices are remembered for a few hours, so show the oldest check.
+        checked_at=min(o.checked_at for v in variants for o in (v.flight, v.stay) if o),
     )
-
-
-def _explain(error: Exception) -> str:
-    status = getattr(error, "status_code", None) or getattr(error, "code", None)
-    if status in (401, 403):
-        return BAD_KEY
-    if status in (429, 503, 529):
-        return TRY_LATER
-    return FAILED

@@ -26,9 +26,9 @@ class Settings(BaseSettings):
     # Safety limits. The first two are in USD and start again every month.
     monthly_limit_usd: float = Field(20, ge=0)
     monthly_limit_per_user_usd: float = Field(3, ge=0)
-    max_steps: int = Field(8, ge=1, description="Model calls allowed for one user message")
-    max_context_tokens: int = Field(60_000, ge=5_000)
-    max_answer_tokens: int = Field(6_000, ge=500)
+    max_steps: int = Field(20, ge=1, description="Model calls allowed for one user message")
+    max_context_tokens: int = Field(90_000, ge=5_000)
+    max_answer_tokens: int = Field(12_000, ge=500)
 
 
 settings = Settings()

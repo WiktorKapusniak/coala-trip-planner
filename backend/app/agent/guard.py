@@ -1,5 +1,7 @@
 """Keeps the agent within its limits: steps, length of the conversation and money."""
 
+import asyncio
+import logging
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -14,17 +16,23 @@ from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolMes
 from langgraph.runtime import Runtime
 from langgraph.types import Command
 
+from app.agent.context import AgentContext
 from app.agent.costs import cache_written, cost_usd, spent_this_month
+from app.agent.failures import is_temporary
 from app.agent.state import CoalaState
-from app.agent.tools import AgentContext
 from app.config import Settings
 from app.models import ModelCall
+
+log = logging.getLogger(__name__)
 
 TOO_MANY_STEPS = "Zatrzymałem się, bo to zadanie zajęło zbyt wiele kroków. Napisz, co dalej."
 TOO_LONG = "Ta rozmowa jest już bardzo długa, a przez to droga. Zacznij nową podróż."
 NO_MONEY = "Wspólny limit na AI w tym miesiącu się skończył. Wróć pierwszego dnia miesiąca."
 NO_MONEY_FOR_USER = "Twój limit na AI w tym miesiącu się skończył. Wróć pierwszego dnia miesiąca."
 NO_ANSWER = "Nie umiem na to odpowiedzieć. Spróbuj napisać to inaczej."
+ASKING_AGAIN = "Model AI jest przeciążony, próbuję jeszcze raz"
+# Seconds before the second, third and fourth attempt.
+WAITS = (2, 6, 15)
 
 
 class Guard(AgentMiddleware[CoalaState, AgentContext]):
@@ -75,13 +83,31 @@ class Guard(AgentMiddleware[CoalaState, AgentContext]):
         if self._model_name.startswith(("anthropic:", "openai:")):
             settings = {**request.model_settings, "parallel_tool_calls": False}
             request = request.override(model_settings=settings)
-        response = await handler(request)
+        response = await self._ask(request, handler)
         answer = response.result[-1]
         if isinstance(answer, AIMessage):
             await self._record(answer, request.runtime.context)
             if not answer.tool_calls and not answer.text.strip():
                 return AIMessage(NO_ANSWER, usage_metadata=answer.usage_metadata)
         return response
+
+    async def _ask(
+        self,
+        request: ModelRequest[AgentContext],
+        handler: Callable[[ModelRequest[AgentContext]], Awaitable[ModelResponse]],
+    ) -> ModelResponse:
+        """Asks again when the provider is overloaded, also when the answer broke off half way."""
+        for seconds in WAITS:
+            try:
+                return await handler(request)
+            except Exception as error:
+                if not is_temporary(error):
+                    raise
+                log.warning("Model failed, next attempt in %s s: %r", seconds, error)
+            # The screen also drops the unfinished answer when it gets a status.
+            request.runtime.stream_writer({"status": ASKING_AGAIN})
+            await asyncio.sleep(seconds)
+        return await handler(request)
 
     async def _record(self, answer: AIMessage, context: AgentContext) -> None:
         usage = answer.usage_metadata

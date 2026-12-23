@@ -35,7 +35,7 @@ class KiwiFlights:
                 f"Kiwi pomyliło miasta na trasie {origin.name}–{destination.name}; "
                 f"odrzucone oferty: {len(items) - len(right)}"
             )
-        return [parse(item, query) for item in right], warnings
+        return [parse(item, query) for item in right if comes_back(item)], warnings
 
 
 def build_arguments(query: FlightQuery, origin: Place, destination: Place) -> dict[str, Any]:
@@ -83,6 +83,14 @@ def goes_between(item: dict[str, Any], origin: Place, destination: Place) -> boo
     return _is_place(first["fromCity"], first["fromCountry"], origin) and _is_place(
         last["toCity"], last["toCountry"], destination
     )
+
+
+def comes_back(item: dict[str, Any]) -> bool:
+    """Kiwi may fly to Oslo and return from Vilnius, which is useless with one hotel."""
+    if not item.get("inbound"):
+        return True
+    there, back = item["outbound"]["segments"], item["inbound"]["segments"]
+    return (there[0]["fromCity"], there[-1]["toCity"]) == (back[-1]["toCity"], back[0]["fromCity"])
 
 
 def _is_place(city: str | None, country: str | None, place: Place) -> bool:

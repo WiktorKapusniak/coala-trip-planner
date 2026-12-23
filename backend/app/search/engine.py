@@ -4,7 +4,7 @@ from urllib.parse import quote, urlencode
 from app.search.places import Place, PlaceResolver
 from app.search.providers.base import ProviderError
 from app.search.providers.kiwi import KiwiFlights
-from app.search.providers.serpapi import SerpApiFlights
+from app.search.providers.serpapi import SerpApiFlights, only_low_cost
 from app.search.providers.trivago import TrivagoStays
 from app.search.schemas import (
     FlightOffer,
@@ -43,11 +43,19 @@ class SearchEngine:
         self._trivago = trivago
         self._google = google
 
-    async def flights(self, query: FlightQuery) -> FlightResults:
-        offers, warnings = await self._compare_flights(query)
+    async def check_place(self, text: str) -> str:
+        """How the sources will read this name. Raises PlaceError when it is not one city."""
+        place = await self._places.resolve(text)
+        return ", ".join(filter(None, [place.name, place.country]))
+
+    async def flights(self, query: FlightQuery, compare: bool = True) -> FlightResults:
+        """With compare=False only Kiwi is asked, which saves the monthly limit of SerpApi."""
+        offers, warnings = await self._compare_flights(query, compare)
         return FlightResults(offers=offers[:MAX_FLIGHTS], warnings=warnings)
 
-    async def _compare_flights(self, query: FlightQuery) -> tuple[list[FlightOffer], list[str]]:
+    async def _compare_flights(
+        self, query: FlightQuery, compare: bool = True
+    ) -> tuple[list[FlightOffer], list[str]]:
         destination, *origins = await asyncio.gather(
             self._places.resolve(query.destination),
             *(self._places.resolve(o) for o in query.origins),
@@ -79,7 +87,7 @@ class SearchEngine:
                 warnings += [w for w in answer[1] if w not in warnings]
         if failures == len(answers):
             raise ProviderError("; ".join(warnings))
-        if offers:
+        if offers and compare:
             more, problem = await self._second_opinion(query, offers)
             offers += more
             warnings += problem
@@ -92,7 +100,7 @@ class SearchEngine:
             return [], ["Ceny lotów pochodzą tylko z Kiwi, bez porównania z Google Flights"]
         if query.checked_bags:
             return [], ["Ceny lotów pochodzą tylko z Kiwi: Google Flights nie liczy dużych bagaży"]
-        best = min(offers, key=lambda o: o.total_price)
+        best = min(offers, key=lambda o: (o.tiring, o.total_price))
         try:
             found = await self._google.search(
                 query,
@@ -100,6 +108,7 @@ class SearchEngine:
                 destinations={o.outbound[-1].to_airport for o in offers},
                 departure=best.outbound[0].departure.date(),
                 back=best.dates[1],
+                separate=only_low_cost(best),
             )
         except ProviderError as error:
             return [], [str(error)]
