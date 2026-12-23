@@ -9,8 +9,13 @@ from app.config import settings
 from app.db import Base
 
 
+def ours(name: str | None, kind: str, _: dict) -> bool:
+    """LangGraph creates and updates its own checkpoint tables, so leave them alone."""
+    return not (kind == "table" and name and name.startswith("checkpoint"))
+
+
 def run(connection: Connection) -> None:
-    context.configure(connection=connection, target_metadata=Base.metadata)
+    context.configure(connection=connection, target_metadata=Base.metadata, include_name=ours)
     with context.begin_transaction():
         context.run_migrations()
 

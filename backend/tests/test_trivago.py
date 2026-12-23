@@ -92,3 +92,9 @@ async def test_skips_places_for_one_sex_only():
     )
     offers, _ = await TrivagoStays(tool).search(query(), BARCELONA)
     assert [o.name for o in offers] == ["b"]
+
+
+async def test_stars_filter_covers_every_higher_class():
+    tool = FakeTool(NOTHING)
+    await TrivagoStays(tool).search(query(min_stars=4), BARCELONA)
+    assert tool.calls[0]["hotel_rating"] == {"4star": True, "5star": True}

@@ -32,8 +32,8 @@ class KiwiFlights:
         warnings = []
         if len(right) < len(items):
             warnings.append(
-                f"Kiwi matched {origin.name}–{destination.name} to other cities; "
-                f"dropped {len(items) - len(right)} offers"
+                f"Kiwi pomyliło miasta na trasie {origin.name}–{destination.name}; "
+                f"odrzucone oferty: {len(items) - len(right)}"
             )
         return [parse(item, query) for item in right], warnings
 

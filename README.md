@@ -17,8 +17,8 @@ Google login     └──►  PostgreSQL: trips, chats, offers                 
 ## Status
 
 - [x] **1. Search engine**: flights, stays, both together, offers saved in the database
-- [ ] **2. Agent and chat**: LangChain, trip state, first screen with offer cards
-- [ ] **3. Accounts**: Google login by invitation, spending limits, trip history and editing
+- [x] **2. Agent and chat**: LangChain, trip note, spending limits, first screen with offer cards
+- [ ] **3. Accounts**: Google login by invitation, trip history and editing
 - [ ] **4. Look and PDF**: glass interface in white and yellow, map, mobile, export
 - [ ] **5. Extras**: Apple login, price alerts, sharing and voting
 
@@ -32,7 +32,41 @@ You need Docker.
 docker compose up --build
 ```
 
-Open <http://localhost:8000/docs>: every endpoint can be tried out from that page.
+Open <http://localhost:3000> for the chat. The server's own test page is at
+<http://localhost:8000/docs>. Saving a file reloads the running app. After changing packages or
+migrations run the command again.
+
+## Connect a language model
+
+Without a key the app uses a free stand-in. Its searches and prices are real, but it understands
+only sentences like `Warszawa - Barcelona, 2027-05-08 do 2027-05-15, 2 osoby, 5000 zł`.
+
+```bash
+cp .env.example .env      # then paste one key into .env
+docker compose up -d
+```
+
+| Key in `.env` | Model used by default | Cost of 1M tokens in / out |
+| --- | --- | --- |
+| `ANTHROPIC_API_KEY` | Claude Haiku 5.5 | 0.10 / 0.50 USD |
+| `OPENAI_API_KEY` | GPT-6 Luna | 0.10 / 0.50 USD |
+| `GOOGLE_API_KEY` | Gemini 3.5 Flash-Lite | free tier, for your own tests only |
+
+`AI_MODEL` picks another model, for example `anthropic:claude-sonnet-5-6`. A model must have its
+price in `backend/app/agent/costs.py`, because the spending limits depend on it.
+
+## How the agent works
+
+1. `update_trip_brief` writes what you say in the trip note: from, to, dates, people, budget.
+2. `search_offers` runs the search engine for that note and gives every offer a short number.
+3. `propose_trip` shows three variants. Code picks the cheapest. The model points to the other two
+   by number, and the prices and links on the cards come from the database.
+
+The limits: 8 model calls for one message, 60,000 tokens in one conversation, and 20 USD a month
+for everybody or 3 USD for one person. The cost of each call is saved in the `model_calls` table.
+The amount is checked before a call, so the last one can go slightly over the limit.
+
+## Search endpoints
 
 | Endpoint | What it does |
 | --- | --- |
@@ -58,9 +92,9 @@ Example body for `/api/search/trips`:
 }
 ```
 
-**Second flight source (optional, recommended).** Get a key at [serpapi.com](https://serpapi.com),
-then put `SERPAPI_API_KEY=...` in a `.env` file next to `docker-compose.yml`. A return search uses
-two of the 250 free requests a month. The `.env` file is ignored by git.
+**Second flight source (optional, recommended).** Get a key at [serpapi.com](https://serpapi.com)
+and put `SERPAPI_API_KEY=...` in `.env`. A return search uses two of the 250 free requests a month,
+or four when the agent also has to ask for direct flights.
 
 ## How the search finds low prices
 
@@ -76,7 +110,7 @@ two of the 250 free requests a month. The `.env` file is ignored by git.
 
 "Cheapest" means the lowest price in the sources checked at the time in `checked_at`.
 
-## Work on the backend
+## Work on the code
 
 You need [uv](https://docs.astral.sh/uv/).
 
@@ -89,17 +123,21 @@ uv run uvicorn app.main:app --reload
 ```
 
 ```bash
-uv run pytest                              # does not use the internet
+uv run pytest                              # no internet, no paid model, its own database
 uv run ruff check . && uv run ruff format .
 uv run python -m scripts.check_routes      # ten real searches with live prices
 ```
 
 | Path in `backend/` | Role |
 | --- | --- |
+| `app/agent/graph.py` | Puts the agent together: model, tools, limits, memory |
+| `app/agent/tools.py` | The three things the model can do |
+| `app/agent/finder.py` | Searches for a trip note and builds the three variants |
+| `app/agent/guard.py`, `costs.py` | Limits and prices of the models |
 | `app/search/engine.py` | Asks the sources, compares, sorts |
 | `app/search/providers/` | One file per source, so each can be replaced |
 | `app/search/schemas.py` | What a question and an offer look like |
 | `app/api/` | Web addresses of the API |
 | `app/models.py`, `migrations/` | Database tables and their changes |
 
-The frontend is still the empty Next.js starter in `frontend/`.
+The website is described in [`frontend/README.md`](frontend/README.md).

@@ -1,8 +1,19 @@
+# ruff: noqa: E402
 import json
+import os
+import subprocess
+import sys
 from datetime import date
 from pathlib import Path
 from typing import Any
 
+SERVER = os.environ.get("TEST_DATABASE_SERVER", "postgresql://coala:coala@localhost:5433")
+# Set before the app reads its settings: tests get their own database and never a paid model.
+os.environ["DATABASE_URL"] = f"{SERVER.replace('://', '+psycopg://')}/coala_test"
+for name in ("AI_MODEL", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GOOGLE_API_KEY"):
+    os.environ[name] = "stand-in" if name == "AI_MODEL" else ""
+
+import psycopg
 import pytest
 
 from app.search import schemas
@@ -47,3 +58,15 @@ def fixed_today(monkeypatch: pytest.MonkeyPatch) -> None:
             return cls(2026, 12, 23)
 
     monkeypatch.setattr(schemas, "date", FixedDate)
+
+
+@pytest.fixture(scope="session")
+def database() -> None:
+    try:
+        with psycopg.connect(f"{SERVER}/postgres", autocommit=True, connect_timeout=3) as server:
+            found = server.execute("select 1 from pg_database where datname = 'coala_test'")
+            if not found.fetchone():
+                server.execute("create database coala_test")
+    except psycopg.OperationalError:
+        pytest.skip("database is not running")
+    subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], check=True)

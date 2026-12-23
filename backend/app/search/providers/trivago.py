@@ -25,7 +25,7 @@ class TrivagoStays:
         "anything below the best price so far?" until the answer is no.
         """
         if place.latitude is None or place.longitude is None:
-            raise PlaceError("Stays need a city name, not an airport code")
+            raise PlaceError("Do szukania noclegów potrzebna jest nazwa miasta, a nie kod lotniska")
         offers: dict[str, StayOffer] = {}
         limit = query.max_total
         for _ in range(MAX_ROUNDS):
@@ -36,7 +36,7 @@ class TrivagoStays:
             if items is None:
                 if "No accommodations" in str(data.get("error")):
                     return list(offers.values()), True
-                raise ProviderError(f"Trivago: {data.get('error', 'unexpected answer')}")
+                raise ProviderError(f"Trivago: {data.get('error', 'nieoczekiwana odpowiedź')}")
             found = {i["accommodation_id"]: o for i in items if (o := parse(i, query))}
             for key, offer in found.items():
                 if key not in offers or offer.total_price < offers[key].total_price:
@@ -68,6 +68,9 @@ def build_arguments(query: StayQuery, place: Place, limit: int | None) -> dict[s
         arguments["children_ages"] = "-".join(map(str, query.children_ages))
     if query.min_rating:
         arguments["review_rating"] = {f"rating{query.min_rating.replace('.', '')}": True}
+    if query.min_stars:
+        stars = range(query.min_stars, 6)
+        arguments["hotel_rating"] = {f"{n}star": True for n in stars}
     if limit is not None:
         arguments["price_range"] = {"budgetType": "PRICE_PER_STAY", "maxPrice": limit}
     return arguments
@@ -116,5 +119,5 @@ def parse_price(text: str) -> Decimal:
     number = re.sub(r"[^\d.,]", "", text)
     match = re.fullmatch(r"([\d.,]*?)(?:[.,](\d{1,2}))?", number)
     if not match or not match[1]:
-        raise ProviderError(f"Trivago: unreadable price {text!r}")
+        raise ProviderError(f"Trivago: nieczytelna cena {text!r}")
     return Decimal(f"{re.sub(r'[.,]', '', match[1])}.{match[2] or '0'}")

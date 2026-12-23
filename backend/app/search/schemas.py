@@ -10,6 +10,8 @@ PlaceName = Annotated[
     str, Field(min_length=2, max_length=100, description="City in any language, or an IATA code")
 ]
 
+EARLY_MORNING = 5
+
 
 class FlightQuery(BaseModel):
     origins: Annotated[list[PlaceName], Field(min_length=1, max_length=3)]
@@ -51,6 +53,7 @@ class StayQuery(BaseModel):
     children_ages: Annotated[list[Annotated[int, Field(ge=0, le=17)]], Field(max_length=7)] = []
     rooms: int = Field(1, ge=1, le=6)
     min_rating: Literal["7.0", "7.5", "8.0", "8.5"] | None = None
+    min_stars: int | None = Field(None, ge=1, le=5)
     max_total: int | None = Field(None, ge=1, description="Highest price for the whole stay")
     currency: Currency = "PLN"
 
@@ -134,8 +137,11 @@ class FlightOffer(OfferBase):
     @property
     def dates(self) -> tuple[date, date | None]:
         """First night at the destination and the day of the flight home."""
+        landing = self.outbound[-1].arrival
+        # Landing at 1 a.m. still needs a bed for that night, so check-in is the day before.
+        first_night = landing.date() - timedelta(days=landing.hour < EARLY_MORNING)
         back = self.inbound[0].departure.date() if self.inbound else None
-        return self.outbound[-1].arrival.date(), back
+        return first_night, back
 
 
 class StayOffer(OfferBase):

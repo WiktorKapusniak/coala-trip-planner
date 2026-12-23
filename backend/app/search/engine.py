@@ -26,7 +26,10 @@ STAYS_PER_DATE = 3
 
 
 class SearchEngine:
-    """Asks the sources, compares prices and sorts. No language model takes part in it."""
+    """Asks the sources, compares prices and sorts. No language model takes part in it.
+
+    Warnings and source errors are in Polish, because the screen shows them to the user.
+    """
 
     def __init__(
         self,
@@ -86,9 +89,9 @@ class SearchEngine:
         self, query: FlightQuery, offers: list[FlightOffer]
     ) -> tuple[list[FlightOffer], list[str]]:
         if self._google is None:
-            return [], ["Only Kiwi was checked: the second flight source has no key"]
+            return [], ["Ceny lotów pochodzą tylko z Kiwi, bez porównania z Google Flights"]
         if query.checked_bags:
-            return [], ["Only Kiwi was checked: Google Flights cannot price checked bags"]
+            return [], ["Ceny lotów pochodzą tylko z Kiwi: Google Flights nie liczy dużych bagaży"]
         best = min(offers, key=lambda o: o.total_price)
         try:
             found = await self._google.search(

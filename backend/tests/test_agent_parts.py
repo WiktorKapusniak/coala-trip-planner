@@ -1,0 +1,217 @@
+"""The parts of the agent that need neither a model nor a database."""
+
+import uuid
+from datetime import date, datetime
+from decimal import Decimal
+
+import pytest
+
+from app.agent.costs import STAND_IN, cost_usd
+from app.agent.finder import find_offers, pair_up, suggest
+from app.agent.model import build_model, choose_model
+from app.agent.stand_in import read_trip
+from app.agent.state import BriefChanges, TripBrief
+from app.config import Settings
+from app.search.providers.base import ProviderError
+from app.search.schemas import FlightOffer, FlightResults, Segment, StayOffer, StayResults
+
+START, END = date(2027, 5, 8), date(2027, 5, 15)
+BRIEF = TripBrief(
+    origins=["Warszawa"],
+    destination="Barcelona",
+    departure_date=START,
+    return_date=END,
+    adults=2,
+    budget=5000,
+)
+
+
+def flight(price: int, stops: int = 0, hour: int = 9, start: date = START, end: date = END):
+    def leg(day: date, a: str, b: str) -> list[Segment]:
+        return [
+            Segment(
+                carrier="LOT",
+                flight_number=f"LO{price}{i}",
+                from_airport=a,
+                to_airport=b,
+                departure=datetime(day.year, day.month, day.day, hour + i),
+                arrival=datetime(day.year, day.month, day.day, hour + i + 1),
+            )
+            for i in range(stops + 1)
+        ]
+
+    return FlightOffer(
+        provider="kiwi",
+        seller="Kiwi.com",
+        total_price=Decimal(price),
+        currency="PLN",
+        url="https://kiwi.com/x",
+        outbound=leg(start, "WAW", "BCN"),
+        inbound=leg(end, "BCN", "WAW"),
+    )
+
+
+def stay(price: int, rating: float, stars: int = 3, start: date = START, end: date = END):
+    return StayOffer(
+        provider="trivago",
+        seller="Booking.com",
+        total_price=Decimal(price),
+        currency="PLN",
+        url="https://trivago.com/x",
+        name=f"Hotel {price}",
+        check_in=start,
+        check_out=end,
+        rating=rating,
+        reviews=500,
+        stars=stars,
+    )
+
+
+def fresh(offers):
+    """Every search saves new offers, so each answer needs new ids."""
+    return [o.model_copy(update={"id": uuid.uuid4()}) for o in offers]
+
+
+class FakeEngine:
+    """Answers like the search engine, from prepared offers."""
+
+    def __init__(self, flights, stays) -> None:
+        self.offers, self.hotels = flights, stays
+        self.flight_queries, self.stay_queries = [], []
+
+    async def flights(self, query) -> FlightResults:
+        self.flight_queries.append(query)
+        fits = [o for o in self.offers if query.max_stops != 0 or len(o.outbound) == 1]
+        return FlightResults(offers=fresh(fits))
+
+    async def stays(self, query) -> StayResults:
+        self.stay_queries.append(query)
+        if isinstance(self.hotels, Exception):
+            raise self.hotels
+        fits = [
+            h
+            for h in self.hotels
+            if (h.check_in, h.check_out) == (query.check_in, query.check_out)
+            and h.rating >= float(query.min_rating or 0)
+            and h.stars >= (query.min_stars or 0)
+        ]
+        return StayResults(
+            offers=fresh(fits), price_floor_confirmed=True, airbnb_url="https://airbnb.pl"
+        )
+
+
+FLIGHTS = [flight(400, stops=1, hour=4), flight(600), flight(900)]
+STAYS = [stay(1000, 6.0), stay(1500, 8.2), stay(3000, 9.0, stars=4)]
+
+
+async def test_three_variants_get_better_and_more_expensive():
+    engine = FakeEngine(FLIGHTS, STAYS)
+    steps: list[str] = []
+    found = await find_offers(engine, BRIEF, steps.append)
+    totals = {kind: pair.total for kind, pair in found.suggestions.items()}
+    assert totals == {"cheapest": 1400, "sensible": 2100, "comfortable": 3600}
+    assert len(steps) == 3
+
+
+async def test_cheapest_counts_the_sum_not_the_flight_alone():
+    later = {"start": date(2027, 5, 9), "end": date(2027, 5, 16)}
+    engine = FakeEngine([flight(300, **later), flight(400)], [stay(2000, 8, **later), stay(900, 8)])
+    found = await find_offers(engine, BRIEF.model_copy(update={"flex_days": 1}), print)
+    assert found.suggestions["cheapest"].total == 1300
+
+
+async def test_same_hotel_from_many_searches_is_listed_once():
+    found = await find_offers(FakeEngine(FLIGHTS, STAYS), BRIEF, print)
+    assert len({s.name for s in found.stays}) == len(found.stays) == 3
+
+
+async def test_own_transport_asks_only_about_stays():
+    engine = FakeEngine([], STAYS)
+    brief = TripBrief(
+        transport="own", destination="Sopot", departure_date=START, return_date=END, adults=2
+    )
+    assert brief.missing() == []
+    found = await find_offers(engine, brief, print)
+    assert engine.flight_queries == []
+    assert found.suggestions["cheapest"].flight is None
+
+
+async def test_failed_stays_are_an_error_not_an_empty_answer():
+    engine = FakeEngine(FLIGHTS, ProviderError("Trivago is down"))
+    with pytest.raises(ProviderError, match="Trivago is down"):
+        await find_offers(engine, BRIEF, print)
+
+
+def test_one_pair_gives_one_variant():
+    assert list(suggest(pair_up([flight(100)], [stay(100, 9)], BRIEF))) == ["cheapest"]
+
+
+def test_note_keeps_old_answers_and_forgets_on_request():
+    changed = BRIEF.updated(BriefChanges(adults=3, forget=["budget"]))
+    assert (changed.adults, changed.budget, changed.destination) == (3, None, "Barcelona")
+
+
+def test_note_refuses_dates_in_the_past():
+    with pytest.raises(ValueError, match="past"):
+        BRIEF.updated(BriefChanges(departure_date=date(2025, 5, 8))).check()
+    with pytest.raises(ValueError, match="past"):
+        TripBrief(return_date=date(2025, 5, 8)).check()
+
+
+def test_cached_tokens_are_cheaper_and_long_questions_dearer():
+    usage = {
+        "input_tokens": 10_000,
+        "output_tokens": 1_000,
+        "total_tokens": 11_000,
+        "input_token_details": {"cache_read": 8_000, "ephemeral_5m_input_tokens": 1_000},
+    }
+    haiku = "anthropic:claude-haiku-5-5"
+    # 1000 * 0.10 + 8000 * 0.01 + 1000 * 0.125 + 1000 * 0.50, per million
+    assert cost_usd(haiku, usage) == pytest.approx(Decimal("0.000805"))
+    long = {"input_tokens": 200_000, "output_tokens": 0, "total_tokens": 200_000}
+    assert cost_usd(haiku, long) == pytest.approx(Decimal("0.1"))
+
+
+def config(**values) -> Settings:
+    return Settings(_env_file=None, **({"ai_model": ""} | values))
+
+
+def test_model_follows_the_key():
+    assert choose_model(config()) == STAND_IN
+    assert choose_model(config(google_api_key="x")) == "google_genai:gemini-3.5-flash-lite"
+    both = config(google_api_key="x", anthropic_api_key="x")
+    assert choose_model(both) == "anthropic:claude-haiku-5-5"
+    with pytest.raises(ValueError, match="no price"):
+        choose_model(config(ai_model="openai:something-new"))
+    with pytest.raises(ValueError, match="needs an API key"):
+        choose_model(config(ai_model="openai:gpt-6-luna"))
+
+
+@pytest.mark.parametrize("provider", ["anthropic", "openai", "google"])
+def test_every_provider_can_be_built(provider):
+    settings = config(**{f"{provider}_api_key": "x"}, ai_effort="low")
+    assert build_model(choose_model(settings), settings)
+
+
+def test_stand_in_reads_a_simple_sentence():
+    assert read_trip("Warszawa - Barcelona, 8.05.2027 - 15.05.2027, 2 osoby, 5 000 zł") == {
+        "origins": ["Warszawa"],
+        "destination": "Barcelona",
+        "departure_date": "2027-05-08",
+        "return_date": "2027-05-15",
+        "adults": 2,
+        "budget": 5000,
+    }
+
+
+def test_landing_after_midnight_still_needs_a_bed_that_night():
+    late = flight(500)
+    late.outbound[-1].arrival = datetime(2027, 5, 9, 0, 55)
+    assert late.dates == (START, END)
+    late.outbound[-1].arrival = datetime(2027, 5, 9, 7, 0)
+    assert late.dates == (date(2027, 5, 9), END)
+
+
+def test_budget_for_each_person_is_multiplied():
+    each = BRIEF.model_copy(update={"budget_per_person": True, "children_ages": [5]})
+    assert (BRIEF.total_budget(), each.total_budget()) == (5000, 15000)

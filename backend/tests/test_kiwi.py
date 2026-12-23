@@ -38,7 +38,7 @@ async def test_drops_offers_to_a_wrong_city():
         query(), WARSAW, Place("Rome", "Italy", 41.9, 12.5)
     )
     assert offers == []
-    assert "dropped 3 offers" in warnings[0]
+    assert "odrzucone oferty: 3" in warnings[0]
 
 
 def test_flexible_dates_keep_the_length_of_the_stay():

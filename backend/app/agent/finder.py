@@ -1,0 +1,221 @@
+"""Finds offers for a trip note and prepares three variants. Plain code, no language model."""
+
+import asyncio
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
+from datetime import date
+from decimal import Decimal
+
+from app.agent.state import TripBrief
+from app.search.engine import SearchEngine, cheapest_per_dates
+from app.search.providers.base import ProviderError
+from app.search.schemas import FlightOffer, StayOffer, StayResults
+
+DATE_OPTIONS = 3
+GOOD_RATING = 8.0
+GREAT_RATING = 8.5
+MIN_REVIEWS = 50
+
+Dates = tuple[date, date]
+Report = Callable[[str], None]
+
+
+@dataclass(frozen=True)
+class Pair:
+    """A stay and the flight that fits its dates. No flight means travelling on their own."""
+
+    flight: FlightOffer | None
+    stay: StayOffer
+
+    @property
+    def total(self) -> Decimal:
+        return self.stay.total_price + (self.flight.total_price if self.flight else 0)
+
+
+@dataclass
+class Found:
+    flights: list[FlightOffer] = field(default_factory=list)
+    stays: list[StayOffer] = field(default_factory=list)
+    suggestions: dict[str, Pair] = field(default_factory=dict)
+    airbnb_url: str | None = None
+    warnings: list[str] = field(default_factory=list)
+
+
+async def find_offers(engine: SearchEngine, brief: TripBrief, report: Report) -> Found:
+    flights: list[FlightOffer] = []
+    warnings: list[str] = []
+    if brief.transport == "plane":
+        report("Porównuję ceny lotów")
+        flights, warnings = await _flights(engine, brief)
+        by_dates = cheapest_per_dates(flights)[:DATE_OPTIONS]
+        if not by_dates:
+            return Found(warnings=warnings)
+        dates = [offer.dates for offer in by_dates]
+    else:
+        dates = [(brief.departure_date, brief.return_date)]
+
+    report("Szukam najtańszych noclegów")
+    stays, airbnb_url, problems = await _stays(engine, brief, [(d, None, None) for d in dates])
+    warnings += problems
+    pairs = pair_up(flights, stays, brief)
+    if not pairs:
+        return Found(flights=flights[:DATE_OPTIONS], airbnb_url=airbnb_url, warnings=warnings)
+
+    report("Sprawdzam noclegi z najlepszymi ocenami")
+    cheapest = min(pairs, key=lambda p: p.total)
+    best = (cheapest.stay.check_in, cheapest.stay.check_out)
+    better, _, problems = await _stays(
+        engine, brief, [(best, "8.0", None), (best, "8.5", 4)], required=False
+    )
+    warnings += problems
+    stays = unique_stays([*stays, *better])
+    suggestions = suggest(pair_up(flights, stays, brief))
+    return Found(
+        flights=_short_flights(flights, best, suggestions),
+        stays=_short_stays(stays, best, suggestions),
+        suggestions=suggestions,
+        airbnb_url=airbnb_url,
+        warnings=list(dict.fromkeys(warnings)),
+    )
+
+
+async def _flights(engine: SearchEngine, brief: TripBrief) -> tuple[list[FlightOffer], list[str]]:
+    query = brief.flight_query()
+    results = await engine.flights(query)
+    offers, warnings = results.offers, results.warnings
+    # The list holds only the cheapest flights. If none is direct, ask for direct ones as well,
+    # because the comfortable variant needs them.
+    if offers and query.max_stops is None and not any(is_direct(o) for o in offers):
+        try:
+            direct = await engine.flights(query.model_copy(update={"max_stops": 0}))
+            offers = [*offers, *direct.offers]
+        except ProviderError as error:
+            warnings = [*warnings, str(error)]
+    return sorted(offers, key=lambda o: o.total_price), warnings
+
+
+async def _stays(
+    engine: SearchEngine,
+    brief: TripBrief,
+    searches: list[tuple[Dates, str | None, int | None]],
+    required: bool = True,
+) -> tuple[list[StayOffer], str | None, list[str]]:
+    answers = await asyncio.gather(
+        *(engine.stays(brief.stay_query(*dates, *wishes)) for dates, *wishes in searches),
+        return_exceptions=True,
+    )
+    offers: list[StayOffer] = []
+    warnings: list[str] = []
+    url = None
+    for answer in answers:
+        if isinstance(answer, StayResults):
+            offers += answer.offers
+            url = url or answer.airbnb_url
+            if not answer.price_floor_confirmed and required:
+                warnings.append("Trivago może mieć jeszcze tańszy nocleg")
+        elif isinstance(answer, ProviderError):
+            warnings.append(str(answer))
+        else:
+            raise answer
+    if required and url is None:
+        raise ProviderError("; ".join(dict.fromkeys(warnings)))
+    return unique_stays(offers), url, warnings
+
+
+def unique_stays(offers: Iterable[StayOffer]) -> list[StayOffer]:
+    """The same hotel comes back from several searches, so keep its cheapest price once."""
+    best: dict[tuple[str, date, date], StayOffer] = {}
+    for offer in sorted(offers, key=lambda o: o.total_price):
+        best.setdefault((offer.name, offer.check_in, offer.check_out), offer)
+    return list(best.values())
+
+
+def pair_up(
+    flights: Iterable[FlightOffer], stays: Iterable[StayOffer], brief: TripBrief
+) -> list[Pair]:
+    if brief.transport == "own":
+        return [Pair(None, stay) for stay in stays]
+    flights = list(flights)
+    return [
+        Pair(flight, stay)
+        for stay in stays
+        for flight in flights
+        if flight.dates == (stay.check_in, stay.check_out)
+    ]
+
+
+def suggest(pairs: list[Pair]) -> dict[str, Pair]:
+    """Cheapest always wins on price alone. The other two are the cheapest that are also good."""
+    if not pairs:
+        return {}
+    chosen = {"cheapest": min(pairs, key=lambda p: p.total)}
+    wishes: dict[str, list[Callable[[Pair], bool]]] = {
+        "sensible": [_has_good_stay, _has_easy_flight],
+        "comfortable": [_has_great_stay, _has_direct_flight, _has_easy_flight, _has_stars],
+    }
+    for name, tests in wishes.items():
+        left = [p for p in pairs if p not in chosen.values()]
+        if left:
+            chosen[name] = min(left, key=lambda p: (-sum(t(p) for t in tests), p.total))
+    return chosen
+
+
+def is_direct(flight: FlightOffer) -> bool:
+    return len(flight.outbound) == 1 and len(flight.inbound) <= 1
+
+
+def _has_good_stay(pair: Pair) -> bool:
+    return (pair.stay.rating or 0) >= GOOD_RATING and (pair.stay.reviews or 0) >= MIN_REVIEWS
+
+
+def _has_great_stay(pair: Pair) -> bool:
+    return (pair.stay.rating or 0) >= GREAT_RATING and (pair.stay.reviews or 0) >= MIN_REVIEWS
+
+
+def _has_stars(pair: Pair) -> bool:
+    return (pair.stay.stars or 0) >= 4
+
+
+def _has_direct_flight(pair: Pair) -> bool:
+    return pair.flight is None or is_direct(pair.flight)
+
+
+def _has_easy_flight(pair: Pair) -> bool:
+    """At most one stop, no leaving before 6 and no landing after 23."""
+    if pair.flight is None:
+        return True
+    legs = [leg for leg in (pair.flight.outbound, pair.flight.inbound) if leg]
+    return all(
+        len(leg) <= 2 and leg[0].departure.hour >= 6 and 6 <= leg[-1].arrival.hour < 23
+        for leg in legs
+    )
+
+
+def _short_flights(
+    flights: list[FlightOffer], best: Dates, suggestions: dict[str, Pair]
+) -> list[FlightOffer]:
+    """The model reads only a handful: every extra line costs tokens in each later question."""
+    same_dates = [f for f in flights if f.dates == best]
+    picked = [p.flight for p in suggestions.values() if p.flight]
+    picked += cheapest_per_dates(flights)[:DATE_OPTIONS]
+    picked += same_dates[:3] + [f for f in same_dates if is_direct(f)][:3]
+    return _unique_by_id(picked)
+
+
+def _short_stays(
+    stays: list[StayOffer], best: Dates, suggestions: dict[str, Pair]
+) -> list[StayOffer]:
+    same_dates = [s for s in stays if (s.check_in, s.check_out) == best]
+    pairs = [Pair(None, s) for s in same_dates]
+    picked = [p.stay for p in suggestions.values()]
+    picked += same_dates[:3]
+    picked += [p.stay for p in pairs if _has_good_stay(p)][:4]
+    picked += [p.stay for p in pairs if _has_great_stay(p) and _has_stars(p)][:3]
+    others: dict[Dates, StayOffer] = {}
+    for stay in stays:
+        others.setdefault((stay.check_in, stay.check_out), stay)
+    return _unique_by_id([*picked, *others.values()])
+
+
+def _unique_by_id[T: (FlightOffer, StayOffer)](offers: list[T]) -> list[T]:
+    return sorted({o.id: o for o in offers}.values(), key=lambda o: o.total_price)

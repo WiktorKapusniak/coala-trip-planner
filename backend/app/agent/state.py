@@ -1,0 +1,161 @@
+from datetime import date
+from typing import Annotated, Any, Literal, NotRequired, Self
+
+from langchain.agents import AgentState
+from pydantic import BaseModel, Field
+
+from app.search.schemas import FlightQuery, PlaceName, StayQuery
+
+Rating = Literal["7.0", "7.5", "8.0", "8.5"]
+Age = Annotated[int, Field(ge=0, le=17)]
+
+
+class TripBrief(BaseModel):
+    """The trip note: everything known so far about the trip being planned.
+
+    Searches read it instead of trusting the model to repeat every detail in each question.
+    """
+
+    transport: Literal["plane", "own"] = "plane"
+    origins: list[PlaceName] = []
+    destination: PlaceName | None = None
+    departure_date: date | None = None
+    return_date: date | None = None
+    flex_days: int = 0
+    adults: int | None = None
+    children_ages: list[Age] = []
+    rooms: int = 1
+    cabin_bags: int = 0
+    checked_bags: int = 0
+    max_stops: int | None = None
+    min_rating: Rating | None = None
+    min_stars: int | None = None
+    budget: int | None = None
+    budget_per_person: bool = False
+    style: str | None = None
+
+    def total_budget(self) -> int | None:
+        """The limit for the whole group, also when the user gave one for each person."""
+        if self.budget is None or not self.budget_per_person:
+            return self.budget
+        return self.budget * ((self.adults or 1) + len(self.children_ages))
+
+    def missing(self) -> list[str]:
+        """What we still have to ask about before a search makes sense."""
+        needed = ["destination", "departure_date", "return_date", "adults"]
+        if self.transport == "plane":
+            needed.insert(0, "origins")
+        return [name for name in needed if not getattr(self, name)]
+
+    def check(self) -> None:
+        """Raises ValueError for past dates and for a complete note that makes no sense."""
+        for day in (self.departure_date, self.return_date):
+            if day and day < date.today():
+                raise ValueError(
+                    f"{day} is in the past. Without a year from the user, use the next such day"
+                )
+        if self.missing():
+            return
+        if self.transport == "plane":
+            self.flight_query()
+        self.stay_query(self.departure_date, self.return_date)
+
+    def flight_query(self) -> FlightQuery:
+        return FlightQuery(
+            origins=self.origins,
+            destination=self.destination,
+            departure_date=self.departure_date,
+            return_date=self.return_date,
+            flex_days=self.flex_days,
+            adults=self.adults,
+            children=len(self.children_ages),
+            cabin_bags=self.cabin_bags,
+            checked_bags=self.checked_bags,
+            max_stops=self.max_stops,
+        )
+
+    def stay_query(
+        self,
+        check_in: date,
+        check_out: date,
+        min_rating: Rating | None = None,
+        min_stars: int | None = None,
+    ) -> StayQuery:
+        return StayQuery(
+            destination=self.destination,
+            check_in=check_in,
+            check_out=check_out,
+            adults=self.adults,
+            children_ages=self.children_ages,
+            rooms=self.rooms,
+            min_rating=max(filter(None, [min_rating, self.min_rating]), default=None),
+            min_stars=max(filter(None, [min_stars, self.min_stars]), default=None),
+        )
+
+    def updated(self, changes: "BriefChanges") -> Self:
+        fresh = changes.model_dump(exclude={"forget"}, exclude_none=True)
+        kept = {k: v for k, v in self.model_dump().items() if k not in changes.forget}
+        return type(self).model_validate(kept | fresh)
+
+
+class BriefChanges(BaseModel):
+    """What the model may write down. A field left out keeps its value."""
+
+    transport: Literal["plane", "own"] | None = Field(
+        None, description="'own' when they go by car, train or coach and need only a stay"
+    )
+    origins: list[PlaceName] | None = Field(
+        None,
+        min_length=1,
+        max_length=3,
+        description="Cities they can fly from, basic form of the name: Warszawa, not Warszawy",
+    )
+    destination: PlaceName | None = Field(
+        None, description="A real city the user chose, basic form of the name. Wishes go in style"
+    )
+    departure_date: date | None = Field(
+        None,
+        description="Only when the user gave a day. Leave out if they named just a month or season",
+    )
+    return_date: date | None = Field(
+        None, description="From the user, or the departure date plus the length of stay they gave"
+    )
+    flex_days: int | None = Field(
+        None, ge=0, le=7, description="How many days the whole trip may move either way"
+    )
+    adults: int | None = Field(None, ge=1, le=8)
+    children_ages: list[Age] | None = Field(None, max_length=7)
+    rooms: int | None = Field(None, ge=1, le=6)
+    cabin_bags: int | None = Field(
+        None, ge=0, le=8, description="Larger cabin bags, for the whole group"
+    )
+    checked_bags: int | None = Field(None, ge=0, le=16, description="For the whole group")
+    max_stops: int | None = Field(None, ge=0, le=3, description="0 means direct flights only")
+    min_rating: Rating | None = Field(None, description="Lowest guest rating of the stay")
+    min_stars: int | None = Field(None, ge=1, le=5, description="Lowest hotel standard")
+    budget: int | None = Field(
+        None, ge=1, description="The amount the user gave, in PLN, for flights and stay"
+    )
+    budget_per_person: bool | None = Field(
+        None, description="Send with every budget: true if it is for each person, false if for all"
+    )
+    style: str | None = Field(
+        None, max_length=300, description="Wishes in a few words: beach, quiet, good food"
+    )
+    forget: list[
+        Literal[
+            "flex_days", "children_ages", "max_stops", "min_rating", "min_stars", "budget", "style"
+        ]
+    ] = Field([], description="Fields to clear because the user no longer wants them")
+
+
+class CoalaState(AgentState):
+    """What LangGraph saves after every step of a conversation, next to the messages."""
+
+    brief: NotRequired[dict[str, Any]]
+    # Result of the last search: short numbers (F1, S1) pointing to offers in the database.
+    found: NotRequired[dict[str, Any]]
+
+
+def brief_of(state: dict[str, Any]) -> TripBrief:
+    return TripBrief.model_validate(state.get("brief") or {})

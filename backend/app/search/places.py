@@ -39,7 +39,7 @@ class PlaceResolver:
     async def _look_up(self, text: str) -> Place:
         found = await self._get("search", {"name": text, "count": 1, "language": "pl"})
         if not found.get("results"):
-            raise PlaceError(f"Unknown place: {text}")
+            raise PlaceError(f"Nieznane miejsce: {text}")
         city = await self._get("get", {"id": found["results"][0]["id"], "language": "en"})
         return Place(city["name"], city.get("country"), city["latitude"], city["longitude"])
 
@@ -49,4 +49,4 @@ class PlaceResolver:
             response.raise_for_status()
             return response.json()
         except (httpx.HTTPError, ValueError) as error:
-            raise ProviderError("Place lookup is not responding") from error
+            raise ProviderError("Wyszukiwarka miejsc nie odpowiada") from error
