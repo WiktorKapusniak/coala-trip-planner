@@ -4,6 +4,7 @@ from datetime import date
 from typing import Annotated, Any
 
 from langchain.tools import tool
+from langchain_core.messages import AnyMessage, ToolMessage
 from langgraph.types import Command
 from pydantic import BaseModel, Field
 
@@ -61,11 +62,13 @@ async def check_destinations(
     if not found:
         return answer(runtime, "Nothing found there on these dates. Try other places.")
     ideas = dict(runtime.state.get("ideas") or {})
+    seen = places_shown(runtime.state)
     lines = [f"Rough prices for {_people(trip)}, flight and a stay rated 8.0 or more:"]
     for idea in found:
         number = f"D{len(ideas) + 1}"
         ideas[number] = idea.model_dump(mode="json")
-        lines.append(f"{number} | {_line(idea, trip)}")
+        again = " | ALREADY SHOWN" if idea.name in seen else ""
+        lines.append(f"{number} | {_line(idea, trip)}{again}")
     if brief.adults is None:
         lines.append("The number of people is assumed. Ask about it.")
     lines.append("Now call show_destinations.")
@@ -91,6 +94,16 @@ async def show_destinations(
         cards.append(idea.model_dump(mode="json") | {"why": pick.why, "over_budget": over})
     shown = {"people": (brief.adults or 2) + len(brief.children_ages), "cards": cards}
     return answer(runtime, "The destinations are on the screen.", artifact={"ideas": shown})
+
+
+def places_shown(state: dict[str, Any]) -> list[str]:
+    """Names on all the cards so far. The model forgets them and calls the same places new."""
+    shown = [m.artifact["ideas"] for m in state["messages"] if _has_cards(m)]
+    return list(dict.fromkeys(card["name"] for ideas in shown for card in ideas["cards"]))
+
+
+def _has_cards(message: AnyMessage) -> bool:
+    return isinstance(message, ToolMessage) and "ideas" in (message.artifact or {})
 
 
 def latest_idea(state: dict[str, Any], name: str) -> Idea | None:

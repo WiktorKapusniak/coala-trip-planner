@@ -165,6 +165,7 @@ class ChatService:
                 return {
                     "messages": [_user_message(text, brief, saved)],
                     "brief": brief.model_dump(mode="json"),
+                    "chosen": True,
                 }
             if destination and (idea := latest_idea(state, destination)):
                 brief = with_destination(brief, idea)
@@ -173,6 +174,7 @@ class ChatService:
                     "messages": [message],
                     "brief": brief.model_dump(mode="json"),
                     "found": {},
+                    "chosen": False,
                 }
             return {"messages": [_user_message(text, brief)]}
 

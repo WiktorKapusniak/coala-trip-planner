@@ -79,6 +79,8 @@ def test_rejecting_the_chosen_city_and_changing_ones_mind():
     assert note.destination is None
     note = note.updated(BriefChanges(destination="Barcelona"))
     assert (note.destination, note.rejected) == ("Barcelona", [])
+    twice = BRIEF.updated(BriefChanges(reject=[Rejected(place="Majorka")]))
+    assert len(twice.updated(BriefChanges(reject=[Rejected(place="majorka")])).rejected) == 1
 
 
 async def test_ideas_become_a_list_and_the_button_starts_the_search(talk):  # noqa: F811
@@ -118,6 +120,31 @@ async def test_ideas_become_a_list_and_the_button_starts_the_search(talk):  # no
     assert view["brief"]["destination"] == "Katania, Włochy"
     assert view["brief"]["departure_date"] == "2027-05-08"
     assert "== 2027-05-08 to 2027-05-15 ==" in model.seen[-1][-1].text
+
+
+async def test_places_already_on_cards_are_marked(talk):  # noqa: F811
+    look = {"start": "2027-05-08", "end": "2027-05-15"}
+    where = [{"name": "Sicily", "country": "Italy"}, {"name": "Crete", "country": "Greece"}]
+    model = Script(
+        lines=[
+            call("update_trip_brief", changes={"origins": ["Warszawa"], "adults": 2}),
+            call("check_destinations", areas=where, **look),
+            call("show_destinations", picks=[{"number": "D1", "why": "Etna"}]),
+            AIMessage("Co wybierasz?"),
+            call("update_trip_brief", changes={"style": "plaża"}),
+            call("check_destinations", areas=where, **look),
+            AIMessage("Szukam"),
+        ]
+    )
+    chat = talk(model, monthly_limit_per_user_usd=100, monthly_limit_usd=100)
+    chat.service._engine = Explorer(FLIGHTS, STAYS)
+    await chat.say("gdzieś, gdzie ciepło, w maju")
+    await chat.say("coś jeszcze?")
+    first, _, _, note, again = [m.text for m in model.seen[-1] if isinstance(m, ToolMessage)]
+    assert "Already shown" not in first
+    assert "Already shown, leave out of new ideas: Katania, Włochy." in note
+    marked = [line.split(" | ")[1] for line in again.splitlines() if "ALREADY SHOWN" in line]
+    assert marked == ["Katania, Włochy"]
 
 
 async def test_kiwi_is_asked_for_one_easy_flight_to_each_city():

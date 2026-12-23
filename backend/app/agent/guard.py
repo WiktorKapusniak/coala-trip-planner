@@ -19,6 +19,7 @@ from langgraph.types import Command
 from app.agent.context import AgentContext
 from app.agent.costs import cache_written, cost_usd, spent_this_month
 from app.agent.failures import is_temporary
+from app.agent.model import PLAN_EFFORT
 from app.agent.state import CoalaState
 from app.config import Settings
 from app.models import ModelCall
@@ -82,6 +83,10 @@ class Guard(AgentMiddleware[CoalaState, AgentContext]):
         # Gemini has no such switch; awrap_tool_call covers it.
         if self._model_name.startswith(("anthropic:", "openai:")):
             settings = {**request.model_settings, "parallel_tool_calls": False}
+            request = request.override(model_settings=settings)
+        effort = PLAN_EFFORT.get(self._model_name.partition(":")[0])
+        if effort and request.state.get("chosen") and not self._config.ai_effort:
+            settings = {**request.model_settings, "reasoning_effort": effort}
             request = request.override(model_settings=settings)
         response = await self._ask(request, handler)
         answer = response.result[-1]
