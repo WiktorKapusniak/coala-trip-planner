@@ -106,6 +106,9 @@
   {% if flight.inbound %}
   {{ leg("Powrót", flight.inbound, flight.inbound_waits, flight.inbound_minutes) }}
   {% endif %}
+  {% if flight | other_airport %}
+  <p class="wait"><span class="tiring">{{ flight | other_airport }}</span></p>
+  {% endif %}
   <p class="muted small">
     Godziny są lokalne dla każdego lotniska. {{ flight | bags }}.
     {% if variant.airline_links %}
@@ -124,18 +127,24 @@
   <p>
     {{ period(stay.check_in, stay.check_out) }},
     {{ plural((stay.check_out - stay.check_in).days, "noc", "noce", "nocy") }}
+    {%- if stay.conditions %}. {{ stay.conditions | sentence }}{% endif %}
   </p>
   <p class="muted">
     {% if stay.stars %}{{ plural(stay.stars, "gwiazdka", "gwiazdki", "gwiazdek") }}, {% endif %}
-    {% if stay.rating %}ocena {{ stay.rating | string | replace(".", ",") }}, {% endif %}
+    {% if stay.rating %}ocena {{ stay.rating | string | replace(".", ",") }}{% else %}bez ocen gości{% endif %},
     {% if stay.location_hint %}{{ stay.location_hint }}, {% endif %}
     {{ link(map_url(stay.name, place), "zobacz na mapie") }}
   </p>
+  {% if not plan %}
+  <p class="muted small">
+    Planu dni jeszcze nie ma. Poproś o niego w rozmowie i pobierz plik jeszcze raz.
+  </p>
+  {% endif %}
 </section>
 
+{% if plan %}
 <section class="plan">
   <h2>Plan dni</h2>
-  {% if plan %}
   {% for d in plan.days %}
   <section class="day">
     <p class="date"><strong>{{ d.day.day }}</strong>{{ d.day | weekday }}</p>
@@ -159,9 +168,7 @@
   <p class="muted small">
     Miejsca pochodzą z wiedzy AI. Przed wyjściem sprawdź godziny otwarcia i bilety.
   </p>
-  {% else %}
-  <p>Tego planu jeszcze nie ma. Poproś o niego w rozmowie i pobierz plik jeszcze raz.</p>
-  {% endif %}
 </section>
+{% endif %}
 </body>
 </html>
