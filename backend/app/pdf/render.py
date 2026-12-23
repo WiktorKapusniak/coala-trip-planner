@@ -141,6 +141,19 @@ def bags(flight: FlightOffer) -> str:
     return f"W cenie: {listed}" if listed else "Większy bagaż nie był doliczany do ceny"
 
 
+def other_airport(flight: FlightOffer) -> str | None:
+    """Somebody who leaves a car at the first airport has to know this."""
+    start = flight.outbound[0].from_airport
+    end = flight.inbound[-1].to_airport if flight.inbound else start
+    return f"Wylot z {start}, a powrót na {end}" if start != end else None
+
+
+def sentence(parts: Sequence[str]) -> str:
+    """["Bez śniadania", "Oferta bezzwrotna"] -> "Bez śniadania, oferta bezzwrotna" """
+    joined = ", ".join(part[:1].lower() + part[1:] for part in parts)
+    return joined[:1].upper() + joined[1:]
+
+
 def web(url: str | None) -> str | None:
     """Links come from other companies: only ordinary web addresses may be clicked."""
     return url if url and url.lower().startswith(("https://", "http://")) else None
@@ -160,6 +173,8 @@ pages.filters |= {
     "day": day,
     "duration": duration,
     "money": money,
+    "other_airport": other_airport,
+    "sentence": sentence,
     "stops": stops,
     "waiting": waiting,
     "web": web,
