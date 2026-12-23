@@ -7,12 +7,13 @@ from typing import Annotated, Any, Literal
 from urllib.parse import urlencode
 
 from langchain.tools import tool
+from langchain_core.messages import AnyMessage, HumanMessage
 from langgraph.types import Command
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.agent.context import Runtime, answer
+from app.agent.context import AgentContext, Runtime, answer
 from app.agent.state import TripBrief, brief_of
 from app.models import Proposal, Trip
 from app.search.providers.base import ProviderError
@@ -83,25 +84,45 @@ async def find_matches(
 
 
 @tool
-async def choose_variant(kind: Kind, runtime: Runtime) -> Command:
-    """Save the variant the user has chosen from the latest cards."""
-    async with runtime.context.sessions() as session:
+async def choose_variant(kind: Kind, words: str, runtime: Runtime) -> Command:
+    """Save the variant the user has chosen from the latest cards.
+
+    Args:
+        kind: The variant they chose.
+        words: The exact words of their latest message in which they chose it.
+    """
+    if not _said(words, runtime.state["messages"]):
+        text = "Not saved. The user did not write that. Ask which variant they choose."
+        return answer(runtime, text)
+    return answer(runtime, await save_choice(runtime.context, brief_of(runtime.state), kind))
+
+
+def _said(words: str, messages: list[AnyMessage]) -> bool:
+    """The model once chose for the user, so it has to quote them."""
+    latest = next(m for m in reversed(messages) if isinstance(m, HumanMessage))
+    quote, said = (" ".join(t.casefold().split()) for t in (words, latest.content[-1]["text"]))
+    return bool(quote) and quote in said
+
+
+async def save_choice(context: AgentContext, brief: TripBrief, kind: Kind) -> str:
+    """Saves the choice and returns what the model should know about it."""
+    async with context.sessions() as session:
         proposal = await session.scalar(
             select(Proposal)
-            .where(Proposal.conversation_id == runtime.context.conversation_id)
+            .where(Proposal.conversation_id == context.conversation_id)
             .order_by(Proposal.created_at.desc())
             .limit(1)
         )
         if proposal is None:
-            return answer(runtime, "Nothing to choose from yet. Show variants with propose_trip.")
+            return "Nothing to choose from yet. Show variants with propose_trip."
         if kind not in {variant["kind"] for variant in proposal.variants}:
-            return answer(runtime, f"The latest cards have no {kind} variant.")
-        if _outdated(proposal, brief_of(runtime.state)):
-            return answer(runtime, "The trip note changed after these cards. Search again first.")
+            return f"The latest cards have no {kind} variant."
+        if is_outdated(proposal, brief):
+            return "The trip note changed after these cards. Search again first."
         # A new choice replaces the old one. Its plan goes too, because the hours may differ.
         await session.merge(
             Trip(
-                conversation_id=runtime.context.conversation_id,
+                conversation_id=context.conversation_id,
                 proposal_id=proposal.id,
                 kind=kind,
                 plan=None,
@@ -113,7 +134,7 @@ async def choose_variant(kind: Kind, runtime: Runtime) -> Command:
     lines = [f"Saved: {kind}. They stay at {stay.name}, {stay.location_hint or 'no address'}."]
     if flight:
         lines.append(f"They land {first:%Y-%m-%d %H:%M} and fly home {last:%Y-%m-%d %H:%M}.")
-    return answer(runtime, "\n".join(lines))
+    return "\n".join(lines)
 
 
 @tool
@@ -125,7 +146,7 @@ async def save_day_plan(days: list[PlanDay], runtime: Runtime) -> Command:
         if trip is None:
             return answer(runtime, "Not saved. The user has to choose a variant first.")
         proposal = await session.get_one(Proposal, trip.proposal_id)
-        if _outdated(proposal, brief_of(runtime.state)):
+        if is_outdated(proposal, brief_of(runtime.state)):
             text = "Not saved. The trip note changed after the choice. Search and ask to choose."
             return answer(runtime, text)
         flight, stay = await _chosen_offers(session, proposal, trip.kind)
@@ -150,7 +171,7 @@ def searched_part(brief: TripBrief) -> dict[str, Any]:
     return brief.model_dump(exclude={"budget", "budget_per_person", "style"})
 
 
-def _outdated(proposal: Proposal, brief: TripBrief) -> bool:
+def is_outdated(proposal: Proposal, brief: TripBrief) -> bool:
     return searched_part(TripBrief.model_validate(proposal.brief)) != searched_part(brief)
 
 

@@ -109,10 +109,13 @@ class BriefChanges(BaseModel):
         None,
         min_length=1,
         max_length=3,
-        description="Cities they can fly from, basic form of the name: Warszawa, not Warszawy",
+        description="Cities they can fly from, basic form of the name: Warszawa, not Warszawy. "
+        "For one exact airport its code, such as WMI",
     )
     destination: PlaceName | None = Field(
-        None, description="A real city the user chose, basic form of the name. Wishes go in style"
+        None,
+        description="One real city the user chose, basic form of the name. If it can be mistaken, "
+        "add the country: Kos, Grecja. Never a country, an island or a region. Wishes go in style",
     )
     departure_date: date | None = Field(
         None,

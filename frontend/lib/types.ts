@@ -31,6 +31,8 @@ export type FlightOffer = Offer & {
   inbound: Segment[];
   outbound_waits: Wait[];
   inbound_waits: Wait[];
+  /** Filled when each way is bought separately. */
+  tickets: { route: string; total_price: string; url: string }[];
 };
 
 export type StayOffer = Offer & {
@@ -62,7 +64,7 @@ export type Proposal = {
   variants: Variant[];
   airbnb_url: string | null;
   warnings: string[];
-  created_at: string;
+  checked_at: string;
 };
 
 export type PlanItem = {
@@ -101,12 +103,14 @@ export type ChatView = {
   missing: string[];
   entries: Entry[];
   chosen: { proposal_id: string; kind: Kind } | null;
+  can_retry: boolean;
 };
 
 export type ChatEvent = {
   type: "view" | "delta" | "status" | "error";
   text: string;
   view: ChatView | null;
+  can_retry: boolean;
 };
 
 export type AiStatus = {

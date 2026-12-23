@@ -1,7 +1,6 @@
 """League fixtures from openfootball: free public files, one for a league and a season."""
 
 import re
-import time
 import unicodedata
 from datetime import date
 from typing import Any, Literal
@@ -9,6 +8,7 @@ from typing import Any, Literal
 import httpx
 from pydantic import BaseModel
 
+from app.search.cache import TimedCache
 from app.search.providers.base import ProviderError
 
 URL = "https://raw.githubusercontent.com/openfootball/football.json/master"
@@ -32,7 +32,7 @@ class UnknownTeam(ProviderError):
 class Fixtures:
     def __init__(self, client: httpx.AsyncClient) -> None:
         self._client = client
-        self._seasons: dict[str, tuple[float, list[dict[str, Any]]]] = {}
+        self._seasons = TimedCache(KEEP_SECONDS)
 
     async def search(self, league: League, team: str, start: date, end: date) -> list[Match]:
         seasons = dict.fromkeys(_season(day) for day in (start, end))
@@ -48,9 +48,9 @@ class Fixtures:
         ]
 
     async def _season(self, path: str) -> list[dict[str, Any]]:
-        saved_at, rows = self._seasons.get(path, (0.0, []))
-        if saved_at and time.monotonic() - saved_at < KEEP_SECONDS:
-            return rows
+        if saved := self._seasons.get(path):
+            return saved[1]
+        rows: list[dict[str, Any]] = []
         try:
             response = await self._client.get(f"{URL}/{path}.json")
             if response.status_code != 404:
@@ -58,7 +58,7 @@ class Fixtures:
                 rows = response.json()["matches"]
         except (httpx.HTTPError, ValueError, KeyError) as error:
             raise ProviderError("the fixtures source does not answer") from error
-        self._seasons[path] = (time.monotonic(), rows)
+        self._seasons.put(path, rows)
         return rows
 
 

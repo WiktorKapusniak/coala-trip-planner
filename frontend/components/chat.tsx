@@ -10,7 +10,8 @@ import { ProposalCards } from "./proposal-cards";
 import { TripStrip } from "./trip-strip";
 
 export function Chat() {
-  const { view, pending, draft, status, error, busy, send, reset } = useChat();
+  const { view, pending, draft, status, error, canRetry, busy, send, retry, reset } =
+    useChat();
   const [ai, setAi] = useState<AiStatus | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const entries = view?.entries ?? [];
@@ -74,9 +75,20 @@ export function Chat() {
         {draft && <Bubble text={draft} />}
         {busy && !draft && <Working text={status ?? "Myślę"} />}
         {error && (
-          <p role="alert" className="max-w-xl rounded-2xl border border-ink px-4 py-3">
-            {error}
-          </p>
+          <div
+            role="alert"
+            className="flex max-w-xl flex-col items-start gap-3 rounded-2xl border border-ink px-4 py-3"
+          >
+            <p>{error}</p>
+            {canRetry && (
+              <button
+                onClick={retry}
+                className="rounded-2xl bg-sun px-4 py-2 text-sm font-semibold hover:bg-[#ffcc00]"
+              >
+                Spróbuj ponownie
+              </button>
+            )}
+          </div>
         )}
         <div ref={end} className="scroll-mb-48" />
       </main>

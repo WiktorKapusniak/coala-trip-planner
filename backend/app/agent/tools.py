@@ -8,11 +8,20 @@ from langgraph.types import Command
 from pydantic import BaseModel, Field, ValidationError
 
 from app.agent.context import Runtime, answer
-from app.agent.finder import Found, Pair, find_offers, is_direct, pair_up
+from app.agent.finder import (
+    Found,
+    Pair,
+    best_left,
+    find_offers,
+    is_direct,
+    pair_up,
+    strengths,
+)
 from app.agent.plan_tools import PLAN_TOOLS, searched_part
 from app.agent.state import BriefChanges, TripBrief, brief_of
 from app.models import Proposal
-from app.search.providers.base import ProviderError
+from app.search.engine import SearchEngine
+from app.search.providers.base import PlaceError, ProviderError
 from app.search.repository import load_offers, save_search
 from app.search.schemas import FlightOffer, Segment, StayOffer, Wait
 
@@ -37,6 +46,10 @@ async def update_trip_brief(changes: BriefChanges, runtime: Runtime) -> Command:
         details = error.errors() if isinstance(error, ValidationError) else []
         problems = "; ".join(e["msg"] for e in details) or str(error)
         return answer(runtime, f"Not saved: {problems}. Ask the user or correct it.")
+    try:
+        places = await _read_places(runtime.context.engine, before, after)
+    except PlaceError as error:
+        return answer(runtime, f"Not saved: {error}. Ask the user which city they mean.")
     update: dict[str, Any] = {"brief": after.model_dump(mode="json")}
     if searched_part(before) != searched_part(after):
         # Old offers answer an old question, so their numbers stop working.
@@ -49,7 +62,7 @@ async def update_trip_brief(changes: BriefChanges, runtime: Runtime) -> Command:
         status = "Nothing to search again: the current offers are still valid."
     else:
         status = "Complete: call search_offers."
-    return answer(runtime, f"Saved. Trip note: {note}\n{status}", **update)
+    return answer(runtime, "\n".join([f"Saved. Trip note: {note}", *places, status]), **update)
 
 
 @tool
@@ -99,7 +112,7 @@ async def propose_trip(
         comfortable: The most pleasant one that still makes sense.
         cheapest_why: One sentence about the cheapest variant, which the code picks itself. \
 Nothing about the price or budget.
-        exclude: Numbers the cheapest variant must not use because the user ruled them out.
+        exclude: Numbers of offers the user ruled out. No variant may use them.
     """
     found = runtime.state.get("found") or {}
     numbers: dict[str, str] = found.get("offers", {})
@@ -119,12 +132,14 @@ Nothing about the price or budget.
             return answer(runtime, "Nothing is left after these exclusions. Search again.")
         cheapest = min(pairs, key=lambda p: p.total)
         variants = [_variant("cheapest", cheapest, cheapest_why)]
+        taken = [cheapest]
         budget_notes = [_budget_note("cheapest", cheapest, brief)]
         for kind, choice in (("sensible", sensible), ("comfortable", comfortable)):
             if choice is None:
                 continue
             try:
                 pair = _pair(choice, offers, brief)
+                _check_standard(kind, pair, best_left(kind, pairs, taken), offers, brief)
             except ValueError as error:
                 return answer(runtime, f"Not shown. {kind}: {error}")
             variant = _variant(kind, pair, choice.why)
@@ -133,6 +148,7 @@ Nothing about the price or budget.
                     runtime, f"Not shown. {kind} repeats another variant. Choose other or null."
                 )
             variants.append(variant)
+            taken.append(pair)
             budget_notes.append(_budget_note(kind, pair, brief))
         proposal = Proposal(
             id=uuid.uuid4(),
@@ -176,6 +192,46 @@ def _pair(choice: Choice, offers: dict[str, FlightOffer | StayOffer], brief: Tri
             f"{choice.flight} fits only: {', '.join(fits) or 'no stay'}"
         )
     return Pair(flight, stay)
+
+
+def _check_standard(
+    kind: str,
+    pair: Pair,
+    best: Pair | None,
+    offers: dict[str, FlightOffer | StayOffer],
+    brief: TripBrief,
+) -> None:
+    """The model may swap a suggested pair for an equally good one, not for a worse one."""
+    if best is None:
+        return
+    lacks = [s for s in strengths(kind, best) if s not in strengths(kind, pair)]
+    weaker = len(strengths(kind, pair)) < len(strengths(kind, best))
+    budget = brief.total_budget()
+    too_dear = budget is not None and pair.total <= budget < best.total
+    if weaker and not too_dear:
+        numbers = {offer.id: number for number, offer in offers.items()}
+        ids = " + ".join(numbers[o.id] for o in (best.flight, best.stay) if o)
+        raise ValueError(
+            f"{ids} for {best.total} PLN is better, because this one lacks: {', '.join(lacks)}. "
+            "Use it, or put its number in exclude if the user ruled it out"
+        )
+
+
+async def _read_places(engine: SearchEngine, before: TripBrief, after: TripBrief) -> list[str]:
+    """Catches an island or a wrong country before the search, while it is easy to ask."""
+    lines = []
+    known = {before.destination, *before.origins}
+    for name in filter(None, [after.destination, *after.origins]):
+        try:
+            if name not in known:
+                read_as = await engine.check_place(name)
+                if read_as != name:
+                    lines.append(f"{name} is read as {read_as}.")
+        except PlaceError:
+            raise
+        except ProviderError:
+            break  # The lookup is down. The search will tell if it still is.
+    return lines
 
 
 def _variant(kind: str, pair: Pair, why: str) -> dict[str, Any]:

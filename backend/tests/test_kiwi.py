@@ -88,3 +88,11 @@ def test_rejects_impossible_questions(changes):
 def test_exact_dates_do_not_limit_nights():
     """Warsaw–Tokyo lands the next day, so "7 nights" would hide every flight."""
     assert "nights_in_dst_from" not in build_arguments(query(), WARSAW, BARCELONA)
+
+
+async def test_return_from_another_city_is_dropped():
+    answer = load("kiwi_warsaw_barcelona.json")
+    whole = len(answer["itineraries"])
+    answer["itineraries"][0]["inbound"]["segments"][0]["fromCity"] = "Girona"
+    offers, warnings = await KiwiFlights(FakeTool(answer)).search(query(), WARSAW, BARCELONA)
+    assert (len(offers), warnings) == (whole - 1, [])

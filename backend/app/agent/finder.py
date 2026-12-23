@@ -213,16 +213,22 @@ def suggest(pairs: list[Pair]) -> dict[str, Pair]:
     if not pairs:
         return {}
     chosen = {"cheapest": min(pairs, key=lambda p: p.total)}
-    rested = [p for p in pairs if not (p.flight and p.flight.tiring)]
-    wishes: dict[str, list[Callable[[Pair], bool]]] = {
-        "sensible": [_has_good_stay, _has_easy_flight],
-        "comfortable": [_has_great_stay, _has_direct_flight, _has_easy_flight, _has_stars],
-    }
-    for name, tests in wishes.items():
-        left = [p for p in rested if p not in chosen.values()]
-        if left:
-            chosen[name] = min(left, key=lambda p: (-sum(t(p) for t in tests), p.total))
+    for kind in ("sensible", "comfortable"):
+        if best := best_left(kind, pairs, chosen.values()):
+            chosen[kind] = best
     return chosen
+
+
+def best_left(kind: str, pairs: Iterable[Pair], taken: Iterable[Pair]) -> Pair | None:
+    """The cheapest of the pairs that meet the most wishes of this variant."""
+    taken = list(taken)
+    left = [p for p in pairs if p not in taken and not (p.flight and p.flight.tiring)]
+    return min(left, key=lambda p: (-len(strengths(kind, p)), p.total), default=None)
+
+
+def strengths(kind: str, pair: Pair) -> list[str]:
+    """What this pair offers out of the things that matter for the variant."""
+    return [name for name, test in WISHES[kind].items() if test(pair)]
 
 
 def is_direct(flight: FlightOffer) -> bool:
@@ -291,3 +297,17 @@ def _short_stays(
 
 def _unique_by_id[T: (FlightOffer, StayOffer)](offers: list[T]) -> list[T]:
     return sorted({o.id: o for o in offers}.values(), key=lambda o: o.total_price)
+
+
+WISHES: dict[str, dict[str, Callable[[Pair], bool]]] = {
+    "sensible": {
+        "stay rated 8.0 or more": _has_good_stay,
+        "easy flight hours": _has_easy_flight,
+    },
+    "comfortable": {
+        "stay rated 8.5 or more": _has_great_stay,
+        "direct flight": _has_direct_flight,
+        "easy flight hours": _has_easy_flight,
+        "4 stars or more": _has_stars,
+    },
+}

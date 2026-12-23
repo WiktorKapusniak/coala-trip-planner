@@ -6,7 +6,7 @@ const NAMES = { cheapest: "Najtańszy", sensible: "Rozsądny", comfortable: "Wyg
 type Props = {
   proposal: Proposal;
   chosen?: Kind;
-  onChoose?: (message: string) => void;
+  onChoose?: (message: string, choice: Kind) => void;
 };
 
 export function ProposalCards({ proposal, chosen, onChoose }: Props) {
@@ -25,7 +25,7 @@ export function ProposalCards({ proposal, chosen, onChoose }: Props) {
       </div>
       <div className="text-sm text-muted">
         <p>
-          Ceny za wszystkich razem, sprawdzone {checkedAt(proposal.created_at)}. U sprzedawcy mogą
+          Ceny za wszystkich razem, sprawdzone {checkedAt(proposal.checked_at)}. U sprzedawcy mogą
           się zmienić.
         </p>
         {proposal.warnings.map((warning) => (
@@ -41,7 +41,7 @@ export function ProposalCards({ proposal, chosen, onChoose }: Props) {
   );
 }
 
-type CardProps = { variant: Variant; chosen: boolean; onChoose?: (message: string) => void };
+type CardProps = { variant: Variant; chosen: boolean; onChoose?: (message: string, choice: Kind) => void };
 
 function VariantCard({ variant, chosen, onChoose }: CardProps) {
   const { flight, stay } = variant;
@@ -85,14 +85,27 @@ function VariantCard({ variant, chosen, onChoose }: CardProps) {
         </div>
 
         <div className="mt-auto flex flex-col gap-2">
-          {flight && <OfferLink label="Zobacz lot" offer={flight} />}
+          {flight &&
+            (flight.tickets.length ? (
+              flight.tickets.map((ticket) => (
+                <OfferLink
+                  key={ticket.route}
+                  label={`Bilet ${ticket.route}`}
+                  offer={{ ...ticket, seller: flight.seller, currency: flight.currency }}
+                />
+              ))
+            ) : (
+              <OfferLink label="Zobacz lot" offer={flight} />
+            ))}
           <OfferLink label="Zobacz nocleg" offer={stay} />
           {chosen ? (
             <p className="py-3 text-center text-sm font-semibold">Wybrany wariant</p>
           ) : (
             onChoose && (
               <button
-                onClick={() => onChoose(`Wybieram wariant ${NAMES[variant.kind].toLowerCase()}`)}
+                onClick={() =>
+                  onChoose(`Wybieram wariant ${NAMES[variant.kind].toLowerCase()}`, variant.kind)
+                }
                 className="rounded-2xl bg-sun px-4 py-3 text-sm font-semibold hover:bg-[#ffcc00]"
               >
                 Wybieram

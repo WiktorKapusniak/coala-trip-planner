@@ -4,7 +4,7 @@ from urllib.parse import quote, urlencode
 from app.search.places import Place, PlaceResolver
 from app.search.providers.base import ProviderError
 from app.search.providers.kiwi import KiwiFlights
-from app.search.providers.serpapi import SerpApiFlights
+from app.search.providers.serpapi import SerpApiFlights, only_low_cost
 from app.search.providers.trivago import TrivagoStays
 from app.search.schemas import (
     FlightOffer,
@@ -42,6 +42,11 @@ class SearchEngine:
         self._kiwi = kiwi
         self._trivago = trivago
         self._google = google
+
+    async def check_place(self, text: str) -> str:
+        """How the sources will read this name. Raises PlaceError when it is not one city."""
+        place = await self._places.resolve(text)
+        return ", ".join(filter(None, [place.name, place.country]))
 
     async def flights(self, query: FlightQuery, compare: bool = True) -> FlightResults:
         """With compare=False only Kiwi is asked, which saves the monthly limit of SerpApi."""
@@ -103,6 +108,7 @@ class SearchEngine:
                 destinations={o.outbound[-1].to_airport for o in offers},
                 departure=best.outbound[0].departure.date(),
                 back=best.dates[1],
+                separate=only_low_cost(best),
             )
         except ProviderError as error:
             return [], [str(error)]

@@ -122,6 +122,14 @@ class PriceSource(BaseModel):
     url: str
 
 
+class Ticket(BaseModel):
+    """One of two one-way tickets that together make a return trip."""
+
+    route: str
+    total_price: Decimal
+    url: str
+
+
 class OfferBase(BaseModel):
     id: uuid.UUID = Field(default_factory=uuid.uuid4)
     provider: str
@@ -137,6 +145,8 @@ class FlightOffer(OfferBase):
     kind: Literal["flight"] = "flight"
     outbound: list[Segment]
     inbound: list[Segment] = []
+    # Filled only when each way is bought separately.
+    tickets: list[Ticket] = []
     outbound_minutes: int | None = None
     inbound_minutes: int | None = None
     cabin_bags: int = 0

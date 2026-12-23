@@ -8,6 +8,7 @@ from decimal import Decimal
 
 import httpx
 import pytest
+from langchain_core.exceptions import ModelAPIError, ModelRateLimitError
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, ToolMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
@@ -15,7 +16,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from sqlalchemy import delete, select
 
 from app import db
-from app.agent import guard
+from app.agent import failures, guard
 from app.agent.chat import ChatService
 from app.agent.graph import build_agent
 from app.agent.stand_in import StandInModel
@@ -74,11 +75,14 @@ class Talk:
         self.client, self.service, self.engine = client, service, engine
         self.id = ""
 
-    async def say(self, text: str) -> list[dict]:
+    async def say(self, text: str, **more) -> list[dict]:
         if not self.id:
             self.id = (await self.client.post("/api/conversations")).json()["id"]
-        url = f"/api/conversations/{self.id}/messages"
-        response = await self.client.post(url, json={"text": text})
+        return await self.post("messages", {"text": text, **more})
+
+    async def post(self, action: str, body: dict | None = None) -> list[dict]:
+        url = f"/api/conversations/{self.id}/{action}"
+        response = await self.client.post(url, json=body)
         assert response.status_code == 200, response.text
         lines = response.text.splitlines()
         return [json.loads(line[6:]) for line in lines if line.startswith("data: ")]
@@ -257,8 +261,8 @@ async def test_choice_and_plan_are_saved_and_checked(talk):
             ),
             AIMessage("Wybierz"),
             call("save_day_plan", days=good),
-            call("choose_variant", kind="comfortable"),
-            call("choose_variant", kind="sensible"),
+            call("choose_variant", kind="comfortable", words="wybieram wariant"),
+            call("choose_variant", kind="sensible", words="Rozsądny"),
             call("find_matches", league="es.1", team="Barcelona"),
             call("save_day_plan", days=week),
             call("save_day_plan", days=too_late),
@@ -318,3 +322,91 @@ async def test_restart_waits_for_the_answer(talk):
     await chat.engine.asked.wait()
     await chat.service.close()
     assert (await answer)[-1]["view"]["entries"][-1]["role"] == "assistant"
+
+
+GOOD = {"flight": "F2", "stay": "S2", "why": "ok"}
+CARDS = [
+    call("update_trip_brief", changes=NOTE),
+    call("search_offers"),
+    call("propose_trip", cheapest_why="x", sensible=GOOD, comfortable=None),
+    AIMessage("Wybierz"),
+]
+
+
+@pytest.fixture
+def no_waiting(monkeypatch):
+    monkeypatch.setattr(guard, "WAITS", (0, 0))
+
+
+async def test_overloaded_model_is_asked_again(talk, no_waiting):
+    model = Script(lines=[ModelAPIError("503"), ModelRateLimitError("429"), AIMessage("jestem")])
+    events = await talk(model).say("hej")
+    assert [e["text"] for e in events if e["type"] == "status"] == [guard.ASKING_AGAIN] * 2
+    assert events[-1]["view"]["entries"][-1]["text"] == "jestem"
+
+
+async def test_retry_goes_on_without_a_new_search(talk, no_waiting):
+    model = Script(lines=[*CARDS[:2], *[ModelAPIError("503")] * 3, *CARDS[2:]])
+    chat = talk(model)
+    failed = (await chat.say("hej"))[-1]
+    assert (failed["type"], failed["text"]) == ("error", failures.OVERLOADED)
+    assert failed["can_retry"]
+    saved = (await chat.client.get(f"/api/conversations/{chat.id}")).json()
+    assert saved["can_retry"]
+    searches = len(chat.engine.flight_queries)
+    view = (await chat.post("retry"))[-1]["view"]
+    assert [e["role"] for e in view["entries"]] == ["user", "proposal", "assistant"]
+    assert len(chat.engine.flight_queries) == searches
+    assert (await chat.post("retry"))[-1]["type"] == "error"
+
+
+async def test_empty_account_is_not_asked_again(talk):
+    error = ModelRateLimitError("429")
+    error.code = "insufficient_quota"
+    model = Script(lines=[error, AIMessage("x")])
+    assert (await talk(model).say("hej"))[-1]["text"] == failures.NO_FUNDS
+    assert len(model.lines) == 1
+
+
+async def test_button_saves_the_choice_and_a_new_city_hides_it(talk):
+    rome = call("update_trip_brief", changes={"destination": "Rzym"})
+    model = Script(lines=[*CARDS, AIMessage("Zapisane"), rome, AIMessage("Szukam")])
+    chat = talk(model)
+    await chat.say("hej")
+    view = (await chat.say("Wybieram ten", choice="sensible"))[-1]["view"]
+    assert view["chosen"]["kind"] == "sensible"
+    assert "Saved: sensible" in model.seen[-1][-1].text
+    assert (await chat.say("jednak Rzym"))[-1]["view"]["chosen"] is None
+
+
+async def test_model_cannot_choose_for_the_user(talk):
+    choose = call("choose_variant", kind="sensible", words="biorę rozsądny")
+    model = Script(lines=[*CARDS, choose, AIMessage("ok")])
+    chat = talk(model)
+    await chat.say("hej")
+    view = (await chat.say("a jest tam ładnie?"))[-1]["view"]
+    assert view["chosen"] is None
+    assert "did not write that" in model.seen[-1][-1].text
+
+
+async def test_weaker_comfortable_variant_is_refused(talk):
+    weak = {"flight": "F3", "stay": "S2", "why": "x"}
+
+    def propose(**more):
+        return call("propose_trip", cheapest_why="x", sensible=None, comfortable=weak, **more)
+
+    model = Script(lines=[*CARDS[:2], propose(), propose(exclude=["S3"]), AIMessage("ok")])
+    view = (await talk(model).say("hej"))[-1]["view"]
+    refused, shown = [m.text for m in model.seen[-1] if isinstance(m, ToolMessage)][2:]
+    assert "F2 + S3 for 3600 PLN is better" in refused
+    assert "4 stars" in refused
+    assert "cards are on the screen" in shown
+    assert view["entries"][1]["role"] == "proposal"
+
+
+async def test_island_is_not_saved_as_a_city(talk):
+    crete = call("update_trip_brief", changes=NOTE | {"destination": "Kreta"})
+    model = Script(lines=[crete, AIMessage("Chania czy Iraklion?")])
+    view = (await talk(model).say("na Kretę"))[-1]["view"]
+    assert "duża wyspa" in model.seen[-1][-1].text
+    assert view["brief"]["destination"] is None

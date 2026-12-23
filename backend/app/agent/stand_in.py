@@ -52,8 +52,10 @@ def _answer(messages: list[BaseMessage]) -> AIMessage:
     last = messages[-1]
     if isinstance(last, HumanMessage):
         text = last.content[-1]["text"] if last.content else ""
+        if "pressed the button" in last.text:
+            return AIMessage("Zapisałem Twój wybór.")
         if choice := CHOICE.search(text):
-            return _call("choose_variant", kind=KINDS[choice[1].lower()])
+            return _call("choose_variant", kind=KINDS[choice[1].lower()], words=choice[0])
         changes = read_trip(text)
         return _call("update_trip_brief", changes=changes) if changes else AIMessage(HELP)
     if not isinstance(last, ToolMessage):

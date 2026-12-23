@@ -13,7 +13,7 @@ from app.agent.model import build_model, choose_model
 from app.agent.stand_in import read_trip
 from app.agent.state import BriefChanges, TripBrief
 from app.config import Settings
-from app.search.providers.base import ProviderError
+from app.search.providers.base import PlaceError, ProviderError
 from app.search.schemas import FlightOffer, FlightResults, Segment, StayOffer, StayResults
 
 START, END = date(2027, 5, 8), date(2027, 5, 15)
@@ -80,6 +80,11 @@ class FakeEngine:
         self.offers, self.hotels, self.nearby = flights, stays, list(nearby)
         self.flight_queries, self.stay_queries = [], []
         self.asked = asyncio.Event()
+
+    async def check_place(self, text: str) -> str:
+        if text == "Kreta":
+            raise PlaceError("Kreta to duża wyspa, a potrzebne jest miasto")
+        return text
 
     async def flights(self, query, compare=True) -> FlightResults:
         self.flight_queries.append(query)
