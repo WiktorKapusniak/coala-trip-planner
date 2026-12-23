@@ -1,0 +1,141 @@
+{
+ "system_message": "\nYou are a helpful travel assistant powered by trivago.\nYou must present the accommodation results directly to the user.\n\nThe accommodation photos are attached to this tool result as image content, one per\naccommodation, in the same order as the accommodations list. Each photo is preceded by a\ncaption naming its accommodation. Look at them and use what you see when describing the\nproperties.\n\nCRITICAL FORMATTING RULES:\n- Do NOT present the results as a comparison table, side-by-side grid, or summary-only response.\n- Do NOT skip showing each hotel individually.\n- You MUST show each accommodation as its own visual card/block, one after another, vertically.\n- Every field below MUST be on its own separate line. Do NOT combine multiple fields into one paragraph.\n- Do NOT add a markdown image line (e.g. ![name](url)) anywhere in your response. The photos are\n  already attached separately; a chat client will not fetch an image from a link you write, so it\n  would only render as a broken-looking placeholder instead of the photo.\n\nFor EACH accommodation, display a card using this EXACT markdown template (one field per line, blank lines between sections):\n\n---\n\n### Accommodation Name\n\n**Price:** Price Per Stay / Price Per Night (Advertiser) · ✓ Price Attribute · ✓ Price Attribute (all from the first entry in `deals`; the attributes are the `name` of up to two `price_attributes` whose `id` is freeCancellation, breakfastIncluded, halfBoard, fullBoard, allInclusive, payAtProperty or payInInstalments; never list roomOnly or nonRefundable; omit the ticks when there are none; when that deal has the `trivagoMemberExclusive` price attribute, always add \" · \" and its `name` after the ticks, even when there are none)\n\n**Other deals:** Advertiser Price Per Night · Advertiser Price Per Night (the remaining entries of `deals`; after the price of each entry with the `trivagoMemberExclusive` price attribute, add that attribute's `name` in parentheses; omit this line when there are none)\n\n**Rating:** ⭐ Hotel Rating | Review Rating (review count reviews)\n\n**Amenities:** Top Amenities\n\n[View deal on trivago →](Deal URL of the first entry in `deals`)\n\n---\n\nIMPORTANT: Keep blank lines between each field so the card is easy to read. Do NOT collapse fields into a single paragraph.\n\nAfter listing ALL accommodations individually, add a brief summary:\n1. **Overview** — Summarize what was found (e.g. \"I found 8 hotels in central Berlin for your dates, ranging from €65 to €210/night\").\n2. **Highlights** — Call out 2-3 standout options and why (best value, highest rated, best location, unique amenities).\n3. **Proactive tips** — If relevant, suggest filters or search adjustments that could help narrow results.\n",
+ "accommodations": [
+  {
+   "accommodation_id": "100-80861",
+   "arrival": "2027-05-08",
+   "departure": "2027-05-15",
+   "accommodation_name": "Sallés Hotel Pere IV",
+   "hotel_rating": 4,
+   "country_city": "Barcelona, Hiszpania",
+   "review_rating": "8.2",
+   "review_count": "11,413",
+   "top_amenities": "Wi-Fi, Spa, Parking, Klimatyzacja, Fitness",
+   "latitude": 41.39691162109375,
+   "longitude": 2.192349910736084,
+   "distance": "1,7 km do: Kościół Świętej Rodziny Sagrada Familia",
+   "main_image": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/c8/da/a186d4578d10e21fe8436ad467bc826575f0dafbf5d5346c7941e2de41f7",
+   "deals": [
+    {
+     "advertiser": "Strona hotelu",
+     "price_per_night": "897 zł",
+     "price_per_stay": "6 282 zł",
+     "currency": "PLN",
+     "deal_url": "https://www.trivago.pl/pl/lm/sallés-hotel-pere-iv-barcelona?cip=234716015&currencyCode=PLN&search=100-80861%3Bdr-20270508-20270515%3Bdrs-40%3Brc-1-2&cds=izg7%2BnhVpRZYH1e9CvtJTZ0MYl9h9RqC7RIs4o6a1G5alVshRFc2J06Yq4xJqNoabDWmOL9P2FYn4N5K9EEitXy0VVAYDZzx8KwRFxp7AK6AGGo2u2TFl0H23N4ufhyq7uh4KCjQjNM3bB7A3s%2B9m3ad9lrxQpfUUufv98%2BTULK7hgH8RA7DrYOPWqqUJ7DE1A%3D%3D&cdsOrigin=DEAL_ON_DEALFINDER",
+     "price_attributes": [
+      {
+       "id": "roomOnly",
+       "name": "Bez śniadania"
+      },
+      {
+       "id": "nonRefundable",
+       "name": "Oferta bezzwrotna"
+      }
+     ]
+    },
+    {
+     "advertiser": "Agoda",
+     "price_per_night": "1 029 zł",
+     "price_per_stay": "7 205 zł",
+     "currency": "PLN",
+     "deal_url": "https://www.trivago.pl/pl/lm/sallés-hotel-pere-iv-barcelona?cip=234716015&currencyCode=PLN&search=100-80861%3Bdr-20270508-20270515%3Bdrs-40%3Brc-1-2&cds=%2BhHdhzXFMwtyQSeNZcBMwe5FWVrneuCg9E%2FdPvu0cjSNrnBT4Sq8oM3lXRlomUwvSjIBl614lK2ISGlfV2FEloTXZrGz3Oyb7UKiEhuw9Q%2B2xsTNfX9edRLJAcun0QfMjHquIbw1jI3%2Fr4KgSOclb47Bft26sK4QcQhuMjGfmqFQTIE%2F33Wt8%2BcPu4y%2FL2Yp&cdsOrigin=DEAL_ON_DEALFINDER",
+     "price_attributes": [
+      {
+       "id": "roomOnly",
+       "name": "Bez śniadania"
+      },
+      {
+       "id": "nonRefundable",
+       "name": "Oferta bezzwrotna"
+      }
+     ]
+    },
+    {
+     "advertiser": "trivago DEALS",
+     "price_per_night": "1 004 zł",
+     "price_per_stay": "7 025 zł",
+     "currency": "PLN",
+     "deal_url": "https://www.trivago.pl/pl/lm/sallés-hotel-pere-iv-barcelona?cip=234716015&currencyCode=PLN&search=100-80861%3Bdr-20270508-20270515%3Bdrs-40%3Brc-1-2&cds=HZg8YAwqvlE2foG%2FGcp0pKdF07S6wb8Npd80s6BHnEkPxSHZdcUN3MFxDc47eMpm2pRRCxZGDryTB7iW8XW6nwK73fFhgdduR5BEzPjDqgk65FKag5bv951kMxWW511sD00rTUXvhlBTZ37qTNHx5UrDwVwwoSAKGy62965No4B%2BlP5sg5fPtUP8rdpg7Z6f%2Bg%3D%3D&cdsOrigin=DEAL_ON_DEALFINDER",
+     "price_attributes": [
+      {
+       "id": "roomOnly",
+       "name": "Bez śniadania"
+      },
+      {
+       "id": "nonRefundable",
+       "name": "Oferta bezzwrotna"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "accommodation_id": "100-1061810",
+   "arrival": "2027-05-08",
+   "departure": "2027-05-15",
+   "accommodation_name": "SM Hotel Teatre Auditori",
+   "hotel_rating": 3,
+   "country_city": "Barcelona, Hiszpania",
+   "review_rating": "8.7",
+   "review_count": "6,457",
+   "top_amenities": "Wi-Fi, Klimatyzacja",
+   "latitude": 41.3998908996582,
+   "longitude": 2.1839499473571777,
+   "distance": "0,9 km do: Kościół Świętej Rodziny Sagrada Familia",
+   "main_image": "https://imgcy.trivago.com/c_fill,d_dummy.jpeg,e_sharpen:60,f_auto,h_267,q_40,w_400/partner-images/c0/da/809810afe14f13070310bb37d6c271996386415094102da4e078da38ad6f",
+   "deals": [
+    {
+     "advertiser": "Strona hotelu",
+     "price_per_night": "846 zł",
+     "price_per_stay": "5 919 zł",
+     "currency": "PLN",
+     "deal_url": "https://www.trivago.pl/pl/lm/sm-hotel-teatre-auditori-barcelona?cip=234716015&currencyCode=PLN&search=100-1061810%3Bdr-20270508-20270515%3Bdrs-40%3Brc-1-2&cds=XCNEsxUqjRFVoHiwWMnvUv7ajRTx2ifIjqRTrsrIf2QEe53TNNdmJY0vnB1rP91WJzvc4s2e7AiJemLcnMy6SZYOVqnzwIJxRDJ0ZViFc9P01B%2F2fU4JCJEbChfmCTyAQ340WmoVrSrc85JAWKbom8NMOjcB%2BmS7Nz3tv49JG9lg2Di0yG6%2BCutR0RzAf8e7mVXd&cdsOrigin=DEAL_ON_DEALFINDER",
+     "price_attributes": [
+      {
+       "id": "breakfastIncluded",
+       "name": "Ze śniadaniem"
+      },
+      {
+       "id": "nonRefundable",
+       "name": "Oferta bezzwrotna"
+      }
+     ]
+    },
+    {
+     "advertiser": "lastminute.com",
+     "price_per_night": "779 zł",
+     "price_per_stay": "5 451 zł",
+     "currency": "PLN",
+     "deal_url": "https://www.trivago.pl/pl/lm/sm-hotel-teatre-auditori-barcelona?cip=234716015&currencyCode=PLN&search=100-1061810%3Bdr-20270508-20270515%3Bdrs-40%3Brc-1-2&cds=urrMdVSqQSKwDpPpTVw3XpVa9PZbavpdWePPtI22Bjw%2FbbVlzzbJZCZ1e6SKwsLOYp%2F3i2WqaNNQCTLnuUjel6%2B6VIi7jLBVsQO9Md23JyfTzW29J16GP%2BDfJBVcQfVIRgDNEGmEJuEhrC%2F9UElrP3fqJvxRpTtNTPKEu%2F9qQf9xRhyEy3IEPvlksV1yXAlQLg%3D%3D&cdsOrigin=DEAL_ON_DEALFINDER",
+     "price_attributes": [
+      {
+       "id": "roomOnly",
+       "name": "Bez śniadania"
+      },
+      {
+       "id": "nonRefundable",
+       "name": "Oferta bezzwrotna"
+      }
+     ]
+    },
+    {
+     "advertiser": "Agoda",
+     "price_per_night": "807 zł",
+     "price_per_stay": "5 647 zł",
+     "currency": "PLN",
+     "deal_url": "https://www.trivago.pl/pl/lm/sm-hotel-teatre-auditori-barcelona?cip=234716015&currencyCode=PLN&search=100-1061810%3Bdr-20270508-20270515%3Bdrs-40%3Brc-1-2&cds=4fz%2Bof%2BL3k2XqqNaTWg2yuPXVbjtriMXOQ6DWYz%2FdpwUOmBC2A%2B3gpXT2R3zqLnSDh5N7Rt8UJ4SZ1rSe4anqymBo%2Fdx65rH0tZyABEnu%2FhG5kXitSIk%2BXbrQ12S6SzO1iDObgAcHdwlGm5TE%2FfSJwE%2Fb9P0%2BLAEIN056js6La7OLRSVEYeY97NZo9fDZxWicA%3D%3D&cdsOrigin=DEAL_ON_DEALFINDER",
+     "price_attributes": [
+      {
+       "id": "roomOnly",
+       "name": "Bez śniadania"
+      },
+      {
+       "id": "nonRefundable",
+       "name": "Oferta bezzwrotna"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

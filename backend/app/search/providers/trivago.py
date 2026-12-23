@@ -1,0 +1,120 @@
+import re
+from decimal import Decimal
+from typing import Any
+
+from app.search.places import Place
+from app.search.providers.base import PlaceError, ProviderError, ToolCaller
+from app.search.schemas import PriceSource, StayOffer, StayQuery
+
+NAME = "trivago"
+MAX_ROUNDS = 6
+# Capsule hotels and dormitories that a mixed group cannot book.
+SINGLE_SEX = re.compile(r"\b(fe)?male only\b|\b(wo)?men only\b", re.IGNORECASE)
+
+
+class TrivagoStays:
+    name = NAME
+
+    def __init__(self, call: ToolCaller) -> None:
+        self._call = call
+
+    async def search(self, query: StayQuery, place: Place) -> tuple[list[StayOffer], bool]:
+        """Returns offers and whether Trivago has nothing cheaper.
+
+        One request returns about 25 popular hotels, not the cheapest ones. So we ask again
+        "anything below the best price so far?" until the answer is no.
+        """
+        if place.latitude is None or place.longitude is None:
+            raise PlaceError("Stays need a city name, not an airport code")
+        offers: dict[str, StayOffer] = {}
+        limit = query.max_total
+        for _ in range(MAX_ROUNDS):
+            data = await self._call(
+                "trivago-accommodation-radius-search", build_arguments(query, place, limit)
+            )
+            items = data.get("accommodations")
+            if items is None:
+                if "No accommodations" in str(data.get("error")):
+                    return list(offers.values()), True
+                raise ProviderError(f"Trivago: {data.get('error', 'unexpected answer')}")
+            found = {i["accommodation_id"]: o for i in items if (o := parse(i, query))}
+            for key, offer in found.items():
+                if key not in offers or offer.total_price < offers[key].total_price:
+                    offers[key] = offer
+            if not found:
+                return list(offers.values()), True
+            cheapest = min(o.total_price for o in offers.values())
+            next_limit = int(cheapest) - 1
+            if next_limit < 1 or (limit is not None and next_limit >= limit):
+                break
+            limit = next_limit
+        return list(offers.values()), False
+
+
+def build_arguments(query: StayQuery, place: Place, limit: int | None) -> dict[str, Any]:
+    arguments: dict[str, Any] = {
+        "latitude": place.latitude,
+        "longitude": place.longitude,
+        "arrival": query.check_in.isoformat(),
+        "departure": query.check_out.isoformat(),
+        "adults": query.adults,
+        "rooms": query.rooms,
+        "country": "PL",
+        "language": "PL_PL",
+        "currency": query.currency,
+    }
+    if query.children_ages:
+        arguments["children"] = len(query.children_ages)
+        arguments["children_ages"] = "-".join(map(str, query.children_ages))
+    if query.min_rating:
+        arguments["review_rating"] = {f"rating{query.min_rating.replace('.', '')}": True}
+    if limit is not None:
+        arguments["price_range"] = {"budgetType": "PRICE_PER_STAY", "maxPrice": limit}
+    return arguments
+
+
+def parse(item: dict[str, Any], query: StayQuery) -> StayOffer | None:
+    deals = [d for d in item.get("deals") or [] if d.get("currency") == query.currency]
+    if not deals or SINGLE_SEX.search(item["accommodation_name"]):
+        return None
+    # Trivago lists a promoted deal first, so the order says nothing about the price.
+    deals.sort(key=lambda d: parse_price(d["price_per_stay"]))
+    best, *others = deals
+    rating, reviews = item.get("review_rating"), item.get("review_count")
+    return StayOffer(
+        provider=NAME,
+        seller=best["advertiser"],
+        total_price=parse_price(best["price_per_stay"]),
+        currency=query.currency,
+        url=best["deal_url"],
+        other_prices=[
+            PriceSource(
+                provider=NAME,
+                seller=d["advertiser"],
+                total_price=parse_price(d["price_per_stay"]),
+                url=d["deal_url"],
+            )
+            for d in others
+        ],
+        name=item["accommodation_name"],
+        check_in=query.check_in,
+        check_out=query.check_out,
+        stars=item.get("hotel_rating") or None,
+        rating=float(rating.replace(",", ".")) if rating else None,
+        reviews=int(re.sub(r"\D", "", reviews)) if reviews else None,
+        latitude=item.get("latitude"),
+        longitude=item.get("longitude"),
+        location_hint=item.get("distance"),
+        image_url=item.get("main_image"),
+        amenities=[a.strip() for a in (item.get("top_amenities") or "").split(",") if a.strip()],
+        conditions=[a["name"] for a in best.get("price_attributes") or []],
+    )
+
+
+def parse_price(text: str) -> Decimal:
+    """Reads "6 282 zł", "€1,234" and "1.234,50 €"."""
+    number = re.sub(r"[^\d.,]", "", text)
+    match = re.fullmatch(r"([\d.,]*?)(?:[.,](\d{1,2}))?", number)
+    if not match or not match[1]:
+        raise ProviderError(f"Trivago: unreadable price {text!r}")
+    return Decimal(f"{re.sub(r'[.,]', '', match[1])}.{match[2] or '0'}")

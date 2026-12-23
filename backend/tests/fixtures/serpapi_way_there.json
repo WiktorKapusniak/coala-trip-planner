@@ -1,0 +1,31 @@
+{
+  "search_metadata": {"google_flights_url": "https://www.google.com/travel/flights?there"},
+  "best_flights": [
+    {
+      "flights": [
+        {
+          "departure_airport": {"name": "Warsaw Modlin", "id": "WMI", "time": "2027-05-08 09:20"},
+          "arrival_airport": {"name": "Barcelona", "id": "BCN", "time": "2027-05-08 12:20"},
+          "airline": "Ryanair",
+          "flight_number": "FR 4083"
+        }
+      ],
+      "price": 640,
+      "departure_token": "token-ryanair"
+    }
+  ],
+  "other_flights": [
+    {
+      "flights": [
+        {
+          "departure_airport": {"name": "Warsaw Chopin", "id": "WAW", "time": "2027-05-08 13:50"},
+          "arrival_airport": {"name": "Barcelona", "id": "BCN", "time": "2027-05-08 17:00"},
+          "airline": "LOT",
+          "flight_number": "LO 435"
+        }
+      ],
+      "price": 1180,
+      "departure_token": "token-lot"
+    }
+  ]
+}

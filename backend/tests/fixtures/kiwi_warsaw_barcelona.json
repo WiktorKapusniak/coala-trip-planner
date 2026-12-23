@@ -1,0 +1,248 @@
+{
+ "query": "Warsaw → Barcelona on 08/05/2027, returning 15/05/2027, 1 adult",
+ "currency": "PLN",
+ "passengers": {
+  "adults": 1,
+  "children": 0,
+  "infants": 0
+ },
+ "resultsCount": 15,
+ "itineraries": [
+  {
+   "id": "23b001af51d20000c5d0f162_0|01af20ef51d90000f4a0b778_0",
+   "tripType": "return",
+   "price": 663.0,
+   "priceFormatted": "663 PLN",
+   "totalDurationSeconds": 21900,
+   "bookingUrl": "https://kiwi.com/u/sdyvh3b664",
+   "imageId": "barcelona_es",
+   "baggage": {
+    "personalItem": 1,
+    "cabinBag": 0,
+    "checkedBag": 0
+   },
+   "outbound": {
+    "from": "WMI",
+    "to": "BCN",
+    "departureTime": "2027-05-08T09:20:00",
+    "arrivalTime": "2027-05-08T12:20:00",
+    "durationSeconds": 10800,
+    "stops": 0,
+    "route": [
+     "WMI",
+     "BCN"
+    ],
+    "cabinClass": "Economy",
+    "segments": [
+     {
+      "from": "WMI",
+      "to": "BCN",
+      "fromCity": "Warsaw",
+      "toCity": "Barcelona",
+      "fromName": "Warsaw Modlin",
+      "toName": "Barcelona–El Prat",
+      "fromCountry": "Poland",
+      "toCountry": "Spain",
+      "departureTime": "2027-05-08T09:20:00",
+      "arrivalTime": "2027-05-08T12:20:00",
+      "durationSeconds": 10800,
+      "carrier": "FR",
+      "carrierName": "Ryanair",
+      "flightNumber": "FR4083",
+      "cabinClass": "Economy"
+     }
+    ]
+   },
+   "inbound": {
+    "from": "BCN",
+    "to": "WAW",
+    "departureTime": "2027-05-15T19:45:00",
+    "arrivalTime": "2027-05-15T22:50:00",
+    "durationSeconds": 11100,
+    "stops": 0,
+    "route": [
+     "BCN",
+     "WAW"
+    ],
+    "cabinClass": "Economy",
+    "segments": [
+     {
+      "from": "BCN",
+      "to": "WAW",
+      "fromCity": "Barcelona",
+      "toCity": "Warsaw",
+      "fromName": "Barcelona–El Prat",
+      "toName": "Warsaw Chopin",
+      "fromCountry": "Spain",
+      "toCountry": "Poland",
+      "departureTime": "2027-05-15T19:45:00",
+      "arrivalTime": "2027-05-15T22:50:00",
+      "durationSeconds": 11100,
+      "carrier": "W6",
+      "carrierName": "Wizz Air",
+      "flightNumber": "W61380",
+      "cabinClass": "Economy"
+     }
+    ]
+   }
+  },
+  {
+   "id": "20ef01af51d2000056820d23_0|01af20ef51d90000f4a0b778_0",
+   "tripType": "return",
+   "price": 713.0,
+   "priceFormatted": "713 PLN",
+   "totalDurationSeconds": 22200,
+   "bookingUrl": "https://kiwi.com/u/4x4bumf4dd",
+   "imageId": "barcelona_es",
+   "baggage": {
+    "personalItem": 1,
+    "cabinBag": 0,
+    "checkedBag": 0
+   },
+   "outbound": {
+    "from": "WAW",
+    "to": "BCN",
+    "departureTime": "2027-05-08T15:55:00",
+    "arrivalTime": "2027-05-08T19:00:00",
+    "durationSeconds": 11100,
+    "stops": 0,
+    "route": [
+     "WAW",
+     "BCN"
+    ],
+    "cabinClass": "Economy",
+    "segments": [
+     {
+      "from": "WAW",
+      "to": "BCN",
+      "fromCity": "Warsaw",
+      "toCity": "Barcelona",
+      "fromName": "Warsaw Chopin",
+      "toName": "Barcelona–El Prat",
+      "fromCountry": "Poland",
+      "toCountry": "Spain",
+      "departureTime": "2027-05-08T15:55:00",
+      "arrivalTime": "2027-05-08T19:00:00",
+      "durationSeconds": 11100,
+      "carrier": "W6",
+      "carrierName": "Wizz Air",
+      "flightNumber": "W61379",
+      "cabinClass": "Economy"
+     }
+    ]
+   },
+   "inbound": {
+    "from": "BCN",
+    "to": "WAW",
+    "departureTime": "2027-05-15T19:45:00",
+    "arrivalTime": "2027-05-15T22:50:00",
+    "durationSeconds": 11100,
+    "stops": 0,
+    "route": [
+     "BCN",
+     "WAW"
+    ],
+    "cabinClass": "Economy",
+    "segments": [
+     {
+      "from": "BCN",
+      "to": "WAW",
+      "fromCity": "Barcelona",
+      "toCity": "Warsaw",
+      "fromName": "Barcelona–El Prat",
+      "toName": "Warsaw Chopin",
+      "fromCountry": "Spain",
+      "toCountry": "Poland",
+      "departureTime": "2027-05-15T19:45:00",
+      "arrivalTime": "2027-05-15T22:50:00",
+      "durationSeconds": 11100,
+      "carrier": "W6",
+      "carrierName": "Wizz Air",
+      "flightNumber": "W61380",
+      "cabinClass": "Economy"
+     }
+    ]
+   }
+  },
+  {
+   "id": "23b001af51d20000c5d0f162_0|01af23b051d90000a471dd09_0",
+   "tripType": "return",
+   "price": 731.0,
+   "priceFormatted": "731 PLN",
+   "totalDurationSeconds": 21900,
+   "bookingUrl": "https://kiwi.com/u/cdv3wvrmkd",
+   "imageId": "barcelona_es",
+   "baggage": {
+    "personalItem": 1,
+    "cabinBag": 0,
+    "checkedBag": 0
+   },
+   "outbound": {
+    "from": "WMI",
+    "to": "BCN",
+    "departureTime": "2027-05-08T09:20:00",
+    "arrivalTime": "2027-05-08T12:20:00",
+    "durationSeconds": 10800,
+    "stops": 0,
+    "route": [
+     "WMI",
+     "BCN"
+    ],
+    "cabinClass": "Economy",
+    "segments": [
+     {
+      "from": "WMI",
+      "to": "BCN",
+      "fromCity": "Warsaw",
+      "toCity": "Barcelona",
+      "fromName": "Warsaw Modlin",
+      "toName": "Barcelona–El Prat",
+      "fromCountry": "Poland",
+      "toCountry": "Spain",
+      "departureTime": "2027-05-08T09:20:00",
+      "arrivalTime": "2027-05-08T12:20:00",
+      "durationSeconds": 10800,
+      "carrier": "FR",
+      "carrierName": "Ryanair",
+      "flightNumber": "FR4083",
+      "cabinClass": "Economy"
+     }
+    ]
+   },
+   "inbound": {
+    "from": "BCN",
+    "to": "WMI",
+    "departureTime": "2027-05-15T05:50:00",
+    "arrivalTime": "2027-05-15T08:55:00",
+    "durationSeconds": 11100,
+    "stops": 0,
+    "route": [
+     "BCN",
+     "WMI"
+    ],
+    "cabinClass": "Economy",
+    "segments": [
+     {
+      "from": "BCN",
+      "to": "WMI",
+      "fromCity": "Barcelona",
+      "toCity": "Warsaw",
+      "fromName": "Barcelona–El Prat",
+      "toName": "Warsaw Modlin",
+      "fromCountry": "Spain",
+      "toCountry": "Poland",
+      "departureTime": "2027-05-15T05:50:00",
+      "arrivalTime": "2027-05-15T08:55:00",
+      "durationSeconds": 11100,
+      "carrier": "FR",
+      "carrierName": "Ryanair",
+      "flightNumber": "FR4084",
+      "cabinClass": "Economy"
+     }
+    ]
+   }
+  }
+ ],
+ "searchTimeMs": 1330,
+ "error": null
+}
