@@ -9,12 +9,15 @@ from decimal import Decimal
 from app.agent.state import TripBrief
 from app.search.engine import SearchEngine, cheapest_per_dates
 from app.search.providers.base import ProviderError
-from app.search.schemas import FlightOffer, StayOffer, StayResults
+from app.search.schemas import FlightOffer, FlightResults, Segment, StayOffer, StayResults, Wait
 
 DATE_OPTIONS = 3
 GOOD_RATING = 8.0
 GREAT_RATING = 8.5
 MIN_REVIEWS = 50
+# Other dates are worth mentioning when they are at least this much cheaper.
+NEARBY_DAYS = 2
+NEARBY_PRICE = Decimal("0.9")
 
 Dates = tuple[date, date]
 Report = Callable[[str], None]
@@ -37,19 +40,21 @@ class Found:
     flights: list[FlightOffer] = field(default_factory=list)
     stays: list[StayOffer] = field(default_factory=list)
     suggestions: dict[str, Pair] = field(default_factory=dict)
+    nearby: list[FlightOffer] = field(default_factory=list)
     airbnb_url: str | None = None
     warnings: list[str] = field(default_factory=list)
 
 
 async def find_offers(engine: SearchEngine, brief: TripBrief, report: Report) -> Found:
     flights: list[FlightOffer] = []
+    nearby: list[FlightOffer] = []
     warnings: list[str] = []
     if brief.transport == "plane":
         report("Porównuję ceny lotów")
-        flights, warnings = await _flights(engine, brief)
+        flights, nearby, warnings = await _flights(engine, brief)
         by_dates = cheapest_per_dates(flights)[:DATE_OPTIONS]
         if not by_dates:
-            return Found(warnings=warnings)
+            return Found(nearby=nearby, warnings=warnings)
         dates = [offer.dates for offer in by_dates]
     else:
         dates = [(brief.departure_date, brief.return_date)]
@@ -59,7 +64,12 @@ async def find_offers(engine: SearchEngine, brief: TripBrief, report: Report) ->
     warnings += problems
     pairs = pair_up(flights, stays, brief)
     if not pairs:
-        return Found(flights=flights[:DATE_OPTIONS], airbnb_url=airbnb_url, warnings=warnings)
+        return Found(
+            flights=flights[:DATE_OPTIONS],
+            nearby=nearby,
+            airbnb_url=airbnb_url,
+            warnings=warnings,
+        )
 
     report("Sprawdzam noclegi z najlepszymi ocenami")
     cheapest = min(pairs, key=lambda p: p.total)
@@ -74,24 +84,78 @@ async def find_offers(engine: SearchEngine, brief: TripBrief, report: Report) ->
         flights=_short_flights(flights, best, suggestions),
         stays=_short_stays(stays, best, suggestions),
         suggestions=suggestions,
+        nearby=nearby,
         airbnb_url=airbnb_url,
         warnings=list(dict.fromkeys(warnings)),
     )
 
 
-async def _flights(engine: SearchEngine, brief: TripBrief) -> tuple[list[FlightOffer], list[str]]:
+async def _flights(
+    engine: SearchEngine, brief: TripBrief
+) -> tuple[list[FlightOffer], list[FlightOffer], list[str]]:
+    """Flights for the trip note, better ones on nearby dates, and warnings."""
     query = brief.flight_query()
-    results = await engine.flights(query)
+    wider = query.model_copy(
+        update={"flex_days": min(7, query.flex_days + NEARBY_DAYS), "nights_tolerance": 1}
+    )
+    results, others = await asyncio.gather(
+        engine.flights(query), engine.flights(wider, compare=False), return_exceptions=True
+    )
+    if isinstance(results, BaseException):
+        raise results
     offers, warnings = results.offers, results.warnings
     # The list holds only the cheapest flights. If none is direct, ask for direct ones as well,
     # because the comfortable variant needs them.
     if offers and query.max_stops is None and not any(is_direct(o) for o in offers):
         try:
-            direct = await engine.flights(query.model_copy(update={"max_stops": 0}))
+            direct = await engine.flights(query.model_copy(update={"max_stops": 0}), compare=False)
             offers = [*offers, *direct.offers]
         except ProviderError as error:
             warnings = [*warnings, str(error)]
-    return sorted(offers, key=lambda o: o.total_price), warnings
+    offers = sorted(offers, key=lambda o: o.total_price)
+    if not brief.accept_tiring:
+        offers, skipped = _without_tiring(offers)
+        warnings = [*warnings, *skipped]
+    if isinstance(others, FlightResults):
+        return offers, _better_nearby(offers, others.offers), warnings
+    if not isinstance(others, ProviderError):
+        raise others
+    return offers, [], warnings
+
+
+def _without_tiring(offers: list[FlightOffer]) -> tuple[list[FlightOffer], list[str]]:
+    """Drops flights with a night at an airport or a change of airport, if there are others."""
+    good = [o for o in offers if not o.tiring]
+    if not good:
+        return offers, []
+    cheapest = offers[0]
+    if not cheapest.tiring:
+        return good, []
+    saved = good[0].total_price - cheapest.total_price
+    return good, [f"Pominąłem lot tańszy o {saved:.0f} zł, bo ma {hardships(cheapest)}"]
+
+
+def hardships(flight: FlightOffer) -> str:
+    waits = [w for w in [*flight.outbound_waits, *flight.inbound_waits] if w.tiring]
+    return ", ".join(dict.fromkeys(_hardship(w) for w in waits))
+
+
+def _hardship(wait: Wait) -> str:
+    parts = []
+    if wait.overnight:
+        parts.append(f"noc na lotnisku {wait.airport}")
+    if wait.airport != wait.next_airport:
+        parts.append(f"zmianę lotniska {wait.airport}–{wait.next_airport}")
+    return " i ".join(parts)
+
+
+def _better_nearby(offers: list[FlightOffer], others: list[FlightOffer]) -> list[FlightOffer]:
+    known = {o.dates for o in offers}
+    best = min((o.total_price for o in offers if not o.tiring), default=None)
+    options = cheapest_per_dates([o for o in others if not o.tiring and o.dates not in known])
+    return [o for o in options if best is None or o.total_price <= best * NEARBY_PRICE][
+        :DATE_OPTIONS
+    ]
 
 
 async def _stays(
@@ -149,12 +213,13 @@ def suggest(pairs: list[Pair]) -> dict[str, Pair]:
     if not pairs:
         return {}
     chosen = {"cheapest": min(pairs, key=lambda p: p.total)}
+    rested = [p for p in pairs if not (p.flight and p.flight.tiring)]
     wishes: dict[str, list[Callable[[Pair], bool]]] = {
         "sensible": [_has_good_stay, _has_easy_flight],
         "comfortable": [_has_great_stay, _has_direct_flight, _has_easy_flight, _has_stars],
     }
     for name, tests in wishes.items():
-        left = [p for p in pairs if p not in chosen.values()]
+        left = [p for p in rested if p not in chosen.values()]
         if left:
             chosen[name] = min(left, key=lambda p: (-sum(t(p) for t in tests), p.total))
     return chosen
@@ -181,14 +246,21 @@ def _has_direct_flight(pair: Pair) -> bool:
 
 
 def _has_easy_flight(pair: Pair) -> bool:
-    """At most one stop, no leaving before 6 and no landing after 23."""
+    """At most one stop with a safe wait, no leaving before 6 and no landing after 23."""
     if pair.flight is None:
         return True
     legs = [leg for leg in (pair.flight.outbound, pair.flight.inbound) if leg]
     return all(
         len(leg) <= 2 and leg[0].departure.hour >= 6 and 6 <= leg[-1].arrival.hour < 23
         for leg in legs
-    )
+    ) and all(_is_safe_wait(leg) for leg in legs if len(leg) == 2)
+
+
+def _is_safe_wait(leg: list[Segment]) -> bool:
+    """Two airlines usually mean separate tickets, so a late first flight can cost the second."""
+    minutes = (leg[1].departure - leg[0].arrival).total_seconds() / 60
+    shortest = 60 if leg[0].carrier == leg[1].carrier else 120
+    return shortest <= minutes <= 300
 
 
 def _short_flights(

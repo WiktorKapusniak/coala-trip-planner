@@ -1,15 +1,26 @@
-import { checkedAt, day, money, nights, plural, safeUrl, time } from "@/lib/format";
-import type { Proposal, Segment, StayOffer, Variant } from "@/lib/types";
+import { checkedAt, day, duration, money, nights, plural, safeUrl, time } from "@/lib/format";
+import type { Kind, Proposal, Segment, StayOffer, Variant, Wait } from "@/lib/types";
 
 const NAMES = { cheapest: "Najtańszy", sensible: "Rozsądny", comfortable: "Wygodny" };
 
-export function ProposalCards({ proposal }: { proposal: Proposal }) {
+type Props = {
+  proposal: Proposal;
+  chosen?: Kind;
+  onChoose?: (message: string) => void;
+};
+
+export function ProposalCards({ proposal, chosen, onChoose }: Props) {
   const airbnb = safeUrl(proposal.airbnb_url);
   return (
     <section aria-label="Propozycje podróży" className="flex flex-col gap-3">
       <div className="grid gap-4 md:grid-cols-3">
         {proposal.variants.map((variant) => (
-          <VariantCard key={variant.kind} variant={variant} />
+          <VariantCard
+            key={variant.kind}
+            variant={variant}
+            chosen={variant.kind === chosen}
+            onChoose={onChoose}
+          />
         ))}
       </div>
       <div className="text-sm text-muted">
@@ -30,10 +41,16 @@ export function ProposalCards({ proposal }: { proposal: Proposal }) {
   );
 }
 
-function VariantCard({ variant }: { variant: Variant }) {
+type CardProps = { variant: Variant; chosen: boolean; onChoose?: (message: string) => void };
+
+function VariantCard({ variant, chosen, onChoose }: CardProps) {
   const { flight, stay } = variant;
   return (
-    <article className="flex flex-col overflow-hidden rounded-3xl border border-line bg-white">
+    <article
+      className={`flex flex-col overflow-hidden rounded-3xl border bg-white ${
+        chosen ? "border-ink ring-1 ring-ink" : "border-line"
+      }`}
+    >
       <StayPhoto stay={stay} />
       <div className="flex flex-1 flex-col gap-4 p-5">
         <header>
@@ -51,8 +68,11 @@ function VariantCard({ variant }: { variant: Variant }) {
 
         {flight && (
           <div className="flex flex-col gap-2 border-t border-line pt-4 text-sm">
-            <Leg segments={flight.outbound} />
-            {flight.inbound.length > 0 && <Leg segments={flight.inbound} />}
+            <Leg segments={flight.outbound} waits={flight.outbound_waits} />
+            {flight.inbound.length > 0 && (
+              <Leg segments={flight.inbound} waits={flight.inbound_waits} />
+            )}
+            <AirlineLinks links={variant.airline_links} />
           </div>
         )}
 
@@ -67,6 +87,18 @@ function VariantCard({ variant }: { variant: Variant }) {
         <div className="mt-auto flex flex-col gap-2">
           {flight && <OfferLink label="Zobacz lot" offer={flight} />}
           <OfferLink label="Zobacz nocleg" offer={stay} />
+          {chosen ? (
+            <p className="py-3 text-center text-sm font-semibold">Wybrany wariant</p>
+          ) : (
+            onChoose && (
+              <button
+                onClick={() => onChoose(`Wybieram wariant ${NAMES[variant.kind].toLowerCase()}`)}
+                className="rounded-2xl bg-sun px-4 py-3 text-sm font-semibold hover:bg-[#ffcc00]"
+              >
+                Wybieram
+              </button>
+            )
+          )}
         </div>
       </div>
     </article>
@@ -92,7 +124,30 @@ function StayPhoto({ stay }: { stay: StayOffer }) {
   );
 }
 
-function Leg({ segments }: { segments: Segment[] }) {
+/** The airline's own site is sometimes cheaper, so let the user compare with one click. */
+function AirlineLinks({ links }: { links: Variant["airline_links"] }) {
+  if (!links.length) return null;
+  return (
+    <p className="text-muted">
+      Porównaj u przewoźnika:{" "}
+      {links.map((link, index) => (
+        <span key={index}>
+          {index > 0 && ", "}
+          <a
+            href={safeUrl(link.url)}
+            target="_blank"
+            rel="noreferrer"
+            className="whitespace-nowrap underline"
+          >
+            {link.airline} {link.route}
+          </a>
+        </span>
+      ))}
+    </p>
+  );
+}
+
+function Leg({ segments, waits }: { segments: Segment[]; waits: Wait[] }) {
   const first = segments[0];
   const last = segments[segments.length - 1];
   const stops = segments.length - 1;
@@ -109,8 +164,23 @@ function Leg({ segments }: { segments: Segment[] }) {
         {stops ? plural(stops, "przesiadka", "przesiadki", "przesiadek") : "Bez przesiadek"},{" "}
         {carriers}
       </p>
+      {waits.map((wait, index) => (
+        <p key={index} className={isTiring(wait) ? "font-medium" : "text-muted"}>
+          {describeWait(wait)}
+        </p>
+      ))}
     </div>
   );
+}
+
+const isTiring = (wait: Wait) => wait.overnight || wait.airport !== wait.next_airport;
+
+function describeWait(wait: Wait): string {
+  const change =
+    wait.airport === wait.next_airport
+      ? `Czekanie w ${wait.airport}`
+      : `Zmiana lotniska ${wait.airport} na ${wait.next_airport}`;
+  return `${change}, ${duration(wait.minutes)}${wait.overnight ? ", w nocy" : ""}`;
 }
 
 function rating(stay: StayOffer): string {
@@ -128,7 +198,7 @@ function OfferLink({ label, offer }: { label: string; offer: Linked }) {
       href={safeUrl(offer.url)}
       target="_blank"
       rel="noreferrer"
-      className="flex items-baseline justify-between gap-3 rounded-2xl bg-sun px-4 py-3 text-sm hover:bg-[#ffcc00]"
+      className="flex items-baseline justify-between gap-3 rounded-2xl bg-mist px-4 py-3 text-sm hover:bg-line"
     >
       <span>
         <span className="font-semibold">{label}</span> {offer.seller}

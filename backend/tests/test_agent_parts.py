@@ -1,5 +1,6 @@
 """The parts of the agent that need neither a model nor a database."""
 
+import asyncio
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
@@ -32,8 +33,8 @@ def flight(price: int, stops: int = 0, hour: int = 9, start: date = START, end: 
             Segment(
                 carrier="LOT",
                 flight_number=f"LO{price}{i}",
-                from_airport=a,
-                to_airport=b,
+                from_airport="MUC" if i else a,
+                to_airport="MUC" if i < stops else b,
                 departure=datetime(day.year, day.month, day.day, hour + i),
                 arrival=datetime(day.year, day.month, day.day, hour + i + 1),
             )
@@ -75,12 +76,16 @@ def fresh(offers):
 class FakeEngine:
     """Answers like the search engine, from prepared offers."""
 
-    def __init__(self, flights, stays) -> None:
-        self.offers, self.hotels = flights, stays
+    def __init__(self, flights, stays, nearby=()) -> None:
+        self.offers, self.hotels, self.nearby = flights, stays, list(nearby)
         self.flight_queries, self.stay_queries = [], []
+        self.asked = asyncio.Event()
 
-    async def flights(self, query) -> FlightResults:
+    async def flights(self, query, compare=True) -> FlightResults:
         self.flight_queries.append(query)
+        self.asked.set()
+        if query.nights_tolerance:
+            return FlightResults(offers=fresh([*self.offers, *self.nearby]))
         fits = [o for o in self.offers if query.max_stops != 0 or len(o.outbound) == 1]
         return FlightResults(offers=fresh(fits))
 

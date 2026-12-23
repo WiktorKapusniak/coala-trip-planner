@@ -21,7 +21,9 @@ services:
     build: ./backend
     command: >
       sh -c "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000
-      --reload --reload-dir app --timeout-graceful-shutdown 3"
+      --reload --reload-dir app --timeout-graceful-shutdown 90"
+    # A restart waits until the agent finishes the answer it is writing.
+    stop_grace_period: 120s
     env_file:
       - path: .env
         required: false

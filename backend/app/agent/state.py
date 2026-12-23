@@ -28,6 +28,7 @@ class TripBrief(BaseModel):
     cabin_bags: int = 0
     checked_bags: int = 0
     max_stops: int | None = None
+    accept_tiring: bool = False
     min_rating: Rating | None = None
     min_stars: int | None = None
     budget: int | None = None
@@ -131,6 +132,10 @@ class BriefChanges(BaseModel):
     )
     checked_bags: int | None = Field(None, ge=0, le=16, description="For the whole group")
     max_stops: int | None = Field(None, ge=0, le=3, description="0 means direct flights only")
+    accept_tiring: bool | None = Field(
+        None,
+        description="true only if the user agrees to a night at an airport or to changing airports",
+    )
     min_rating: Rating | None = Field(None, description="Lowest guest rating of the stay")
     min_stars: int | None = Field(None, ge=1, le=5, description="Lowest hotel standard")
     budget: int | None = Field(
@@ -155,6 +160,8 @@ class CoalaState(AgentState):
     brief: NotRequired[dict[str, Any]]
     # Result of the last search: short numbers (F1, S1) pointing to offers in the database.
     found: NotRequired[dict[str, Any]]
+    # Fixtures seen in this conversation, by number (M1).
+    matches: NotRequired[dict[str, Any]]
 
 
 def brief_of(state: dict[str, Any]) -> TripBrief:

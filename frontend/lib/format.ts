@@ -14,6 +14,24 @@ export function day(date: string): string {
   });
 }
 
+/** "2027-05-02" -> "Niedziela, 2 maja" */
+export function weekday(date: string): string {
+  const text = new Date(`${date}T12:00:00`).toLocaleDateString("pl-PL", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+  return text[0].toUpperCase() + text.slice(1);
+}
+
+/** 95 -> "1 h 35 min" */
+export function duration(minutes: number): string {
+  const rest = minutes % 60;
+  return [minutes >= 60 && `${Math.floor(minutes / 60)} h`, rest && `${rest} min`]
+    .filter(Boolean)
+    .join(" ");
+}
+
 /** Airport times have no time zone, so they are cut from the text and never converted. */
 export const time = (moment: string) => moment.slice(11, 16);
 

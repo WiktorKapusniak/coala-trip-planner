@@ -1,7 +1,9 @@
 """Whole conversations through the API with a scripted model. Needs `docker compose up -d db`."""
 
+import asyncio
 import json
 import uuid
+from datetime import date
 from decimal import Decimal
 
 import httpx
@@ -21,6 +23,7 @@ from app.api.chat import get_chat, get_user_key
 from app.config import Settings
 from app.main import app
 from app.models import ModelCall
+from app.search.providers.openfootball import Match
 from tests.test_agent_parts import FLIGHTS, STAYS, FakeEngine
 
 HAIKU = "anthropic:claude-haiku-5-5"
@@ -61,9 +64,14 @@ def call(name: str, **arguments) -> AIMessage:
     return AIMessage("", tool_calls=[{"name": name, "args": arguments, "id": uuid.uuid4().hex}])
 
 
+class FakeFixtures:
+    async def search(self, league, team, start, end):
+        return [Match(day=date(2027, 5, 9), hour=None, home="FC Barcelona", away="Osasuna")]
+
+
 class Talk:
-    def __init__(self, client: httpx.AsyncClient, service: ChatService) -> None:
-        self.client, self.service = client, service
+    def __init__(self, client: httpx.AsyncClient, service: ChatService, engine) -> None:
+        self.client, self.service, self.engine = client, service, engine
         self.id = ""
 
     async def say(self, text: str) -> list[dict]:
@@ -91,10 +99,11 @@ async def talk(database):
         def start(model: BaseChatModel, name: str = HAIKU, **limits) -> Talk:
             settings = Settings(_env_file=None, **limits)
             agent = build_agent(model, name, settings, InMemorySaver())
-            service = ChatService(agent, FakeEngine(FLIGHTS, STAYS), db.SessionFactory)
+            engine = FakeEngine(FLIGHTS, STAYS)
+            service = ChatService(agent, engine, FakeFixtures(), db.SessionFactory)
             app.dependency_overrides[get_chat] = lambda: service
             app.dependency_overrides[get_user_key] = lambda: user
-            return Talk(client, service)
+            return Talk(client, service, engine)
 
         yield start
     app.dependency_overrides.clear()
@@ -220,3 +229,92 @@ async def test_other_peoples_conversations_are_hidden(talk):
     await chat.say("hej")
     app.dependency_overrides[get_user_key] = lambda: "somebody else"
     assert (await chat.client.get(f"/api/conversations/{chat.id}")).status_code == 404
+
+
+def day(number: int, *items: dict) -> dict:
+    return {"day": f"2027-05-{number:02}", "title": "Dzień", "items": list(items)}
+
+
+WALK = {"what": "Spacer", "hour": "17:00", "place": "Barceloneta"}
+
+
+async def test_choice_and_plan_are_saved_and_checked(talk):
+    week = [day(n, WALK) for n in range(8, 15)]
+    unnamed = {"what": "Mecz Barcelony", "hour": "18:00", "place": "Camp Nou"}
+    match = unnamed | {"match": "M1"}
+    too_late = [*week, day(15, {"what": "Kolacja", "hour": "21:00", "place": "Port"})]
+    good = [week[0], day(9, match), *week[2:], day(15)]
+    no_number = [week[0], day(9, unnamed), *good[2:]]
+    model = Script(
+        lines=[
+            call("update_trip_brief", changes=NOTE),
+            call("search_offers"),
+            call(
+                "propose_trip",
+                cheapest_why="x",
+                sensible={"flight": "F2", "stay": "S2", "why": "ok"},
+                comfortable=None,
+            ),
+            AIMessage("Wybierz"),
+            call("save_day_plan", days=good),
+            call("choose_variant", kind="comfortable"),
+            call("choose_variant", kind="sensible"),
+            call("find_matches", league="es.1", team="Barcelona"),
+            call("save_day_plan", days=week),
+            call("save_day_plan", days=too_late),
+            call("save_day_plan", days=no_number),
+            call("save_day_plan", days=good),
+            AIMessage("Gotowe"),
+        ]
+    )
+    chat = talk(model, max_steps=20, monthly_limit_per_user_usd=100, monthly_limit_usd=100)
+    await chat.say("hej")
+    view = (await chat.say("Wybieram wariant rozsądny"))[-1]["view"]
+    answers = [m.text for m in model.seen[-1] if isinstance(m, ToolMessage)][3:]
+    assert "choose a variant first" in answers[0]
+    assert "no comfortable variant" in answers[1]
+    assert "They land 2027-05-08 10:00 and fly home 2027-05-15 09:00" in answers[2]
+    assert "M1 | 2027-05-09 | hour not confirmed" in answers[3]
+    assert "Write exactly these days" in answers[4]
+    assert "they are free from 2027-05-08 10:45 to 2027-05-15 07:00" in answers[5]
+    assert "needs match: one of M1" in answers[6]
+    assert answers[7].startswith("Saved")
+    proposal = next(e["proposal"] for e in view["entries"] if e["role"] == "proposal")
+    assert view["chosen"] == {"proposal_id": proposal["id"], "kind": "sensible"}
+    [plan] = [e["plan"] for e in view["entries"] if e["role"] == "plan"]
+    assert [i["hour"] for i in plan["days"][0]["items"]] == ["10:00", "17:00"]
+    assert [i["what"] for i in plan["days"][-1]["items"]] == ["Odlot do domu, lotnisko BCN"]
+    [event] = plan["days"][1]["items"]
+    assert event["hour"] is None
+    assert event["what"] == "FC Barcelona – Osasuna"
+    assert "niepotwierdzona" in event["note"]
+    assert event["map_url"].endswith("query=Camp+Nou%2C+Barcelona")
+
+
+async def test_changing_only_the_budget_keeps_the_offers(talk):
+    model = Script(
+        lines=[
+            call("update_trip_brief", changes=NOTE),
+            call("search_offers"),
+            call("update_trip_brief", changes={"budget": 9000}),
+            AIMessage("ok"),
+        ]
+    )
+    await talk(model).say("hej")
+    assert "still valid" in model.seen[-1][-1].text
+
+
+async def test_stand_in_saves_the_choice(talk):
+    chat = talk(StandInModel(), "stand-in")
+    await chat.say(SENTENCE)
+    view = (await chat.say("Wybieram wariant najtańszy"))[-1]["view"]
+    assert view["chosen"]["kind"] == "cheapest"
+
+
+async def test_restart_waits_for_the_answer(talk):
+    chat = talk(StandInModel(), "stand-in")
+    chat.id = (await chat.client.post("/api/conversations")).json()["id"]
+    answer = asyncio.create_task(chat.say(SENTENCE))
+    await chat.engine.asked.wait()
+    await chat.service.close()
+    assert (await answer)[-1]["view"]["entries"][-1]["role"] == "assistant"

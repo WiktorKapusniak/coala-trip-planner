@@ -1,9 +1,9 @@
 import uuid
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, computed_field, model_validator
 
 Currency = Literal["PLN", "EUR", "USD", "GBP"]
 PlaceName = Annotated[
@@ -11,6 +11,8 @@ PlaceName = Annotated[
 ]
 
 EARLY_MORNING = 5
+# Waiting for this long between midnight and 5 a.m. means a night at the airport.
+LOST_NIGHT = timedelta(hours=3)
 
 
 class FlightQuery(BaseModel):
@@ -98,6 +100,19 @@ class Segment(BaseModel):
     arrival: datetime
 
 
+class Wait(BaseModel):
+    """The time between two flights of one journey."""
+
+    airport: str
+    next_airport: str
+    minutes: int
+    overnight: bool
+
+    @property
+    def tiring(self) -> bool:
+        return self.overnight or self.airport != self.next_airport
+
+
 class PriceSource(BaseModel):
     """The same product at another seller."""
 
@@ -126,6 +141,21 @@ class FlightOffer(OfferBase):
     inbound_minutes: int | None = None
     cabin_bags: int = 0
     checked_bags: int = 0
+
+    @computed_field
+    @property
+    def outbound_waits(self) -> list[Wait]:
+        return waits(self.outbound)
+
+    @computed_field
+    @property
+    def inbound_waits(self) -> list[Wait]:
+        return waits(self.inbound)
+
+    @property
+    def tiring(self) -> bool:
+        """A night at the airport, or a ride to another airport between flights."""
+        return any(w.tiring for w in [*self.outbound_waits, *self.inbound_waits])
 
     @property
     def flight_key(self) -> tuple[str, ...]:
@@ -188,6 +218,29 @@ class TripResults(BaseModel):
     options: list[TripOption]
     airbnb_url: str
     warnings: list[str] = []
+
+
+def waits(leg: list[Segment]) -> list[Wait]:
+    return [
+        Wait(
+            airport=before.to_airport,
+            next_airport=after.from_airport,
+            minutes=int((after.departure - before.arrival).total_seconds() // 60),
+            overnight=_night_time(before.arrival, after.departure) >= LOST_NIGHT,
+        )
+        for before, after in zip(leg, leg[1:], strict=False)
+    ]
+
+
+def _night_time(start: datetime, end: datetime) -> timedelta:
+    """How much of the time between two moments falls between midnight and 5 a.m."""
+    total = timedelta()
+    midnight = datetime.combine(start.date(), time())
+    while midnight < end:
+        morning = midnight + timedelta(hours=EARLY_MORNING)
+        total += max(timedelta(), min(end, morning) - max(start, midnight))
+        midnight += timedelta(days=1)
+    return total
 
 
 def shifted(day: date, days: int) -> date:

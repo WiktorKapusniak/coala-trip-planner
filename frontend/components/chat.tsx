@@ -5,6 +5,7 @@ import { readAiStatus } from "@/lib/api";
 import type { AiStatus } from "@/lib/types";
 import { useChat } from "@/lib/use-chat";
 import { Composer } from "./composer";
+import { DayPlan } from "./day-plan";
 import { ProposalCards } from "./proposal-cards";
 import { TripStrip } from "./trip-strip";
 
@@ -14,6 +15,7 @@ export function Chat() {
   const end = useRef<HTMLDivElement>(null);
   const entries = view?.entries ?? [];
   const empty = entries.length === 0 && !pending;
+  const latest = entries.findLast((entry) => entry.proposal)?.proposal?.id;
 
   useEffect(() => {
     readAiStatus().then(setAi, () => setAi(null));
@@ -53,7 +55,17 @@ export function Chat() {
         )}
         {entries.map((entry, index) =>
           entry.proposal ? (
-            <ProposalCards key={entry.proposal.id} proposal={entry.proposal} />
+            <ProposalCards
+              key={entry.proposal.id}
+              proposal={entry.proposal}
+              chosen={
+                view?.chosen?.proposal_id === entry.proposal.id ? view.chosen.kind : undefined
+              }
+              // Only the newest cards can be chosen: older ones answer an older question.
+              onChoose={entry.proposal.id === latest && !busy ? send : undefined}
+            />
+          ) : entry.plan ? (
+            <DayPlan key={index} plan={entry.plan} />
           ) : (
             <Bubble key={index} mine={entry.role === "user"} text={entry.text} />
           ),

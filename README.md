@@ -12,12 +12,14 @@ Next.js  ──►  FastAPI  ──►  agent (LangChain)  ──►  search eng
    │             │                                   compares, sorts     Trivago (MCP): stays
 Google login     └──►  PostgreSQL: trips, chats, offers                  SerpApi: second flight price
 (Supabase)                                                               Airbnb: a ready search link
+                                                                         openfootball: match dates
 ```
 
 ## Status
 
 - [x] **1. Search engine**: flights, stays, both together, offers saved in the database
-- [x] **2. Agent and chat**: LangChain, trip note, spending limits, first screen with offer cards
+- [x] **2. Agent and chat**: LangChain, trip note, spending limits, offer cards, chosen variant,
+  plan of the days
 - [ ] **3. Accounts**: Google login by invitation, trip history and editing
 - [ ] **4. Look and PDF**: glass interface in white and yellow, map, mobile, export
 - [ ] **5. Extras**: Apple login, price alerts, sharing and voting
@@ -62,7 +64,18 @@ price in `backend/app/agent/costs.py`, because the spending limits depend on it.
 3. `propose_trip` shows three variants. Code picks the cheapest. The model points to the other two
    by number, and the prices and links on the cards come from the database.
 
-The limits: 8 model calls for one message, 60,000 tokens in one conversation, and 20 USD a month
+4. `choose_variant` saves the variant the user picked in the `trips` table.
+5. `find_matches` reads the league schedule. There is no source for concerts and cups yet, so the
+   agent has to say that it does not know.
+6. `save_day_plan` takes a plan written by the model. Code checks that it covers every day from
+   landing to the flight home, adds the flights and matches with their real hours, and makes the
+   map links.
+
+A flight with a night at an airport or a change of airport between flights is skipped when there is
+another one, and the cards say how much cheaper it was. The agent also checks two days earlier and
+later and suggests moving the trip when that saves at least 10%.
+
+The limits: 10 model calls for one message, 60,000 tokens in one conversation, and 20 USD a month
 for everybody or 3 USD for one person. The cost of each call is saved in the `model_calls` table.
 The amount is checked before a call, so the last one can go slightly over the limit.
 
@@ -93,8 +106,9 @@ Example body for `/api/search/trips`:
 ```
 
 **Second flight source (optional, recommended).** Get a key at [serpapi.com](https://serpapi.com)
-and put `SERPAPI_API_KEY=...` in `.env`. A return search uses two of the 250 free requests a month,
-or four when the agent also has to ask for direct flights.
+and put `SERPAPI_API_KEY=...` in `.env`. A return search uses two of the 250 free requests a month.
+It shows Ryanair and Wizz Air too, often 7–8% cheaper than Kiwi. The cards also link to the same
+flight on the airline's own site: the airlines forbid checking their prices automatically.
 
 ## How the search finds low prices
 
@@ -131,10 +145,12 @@ uv run python -m scripts.check_routes      # ten real searches with live prices
 | Path in `backend/` | Role |
 | --- | --- |
 | `app/agent/graph.py` | Puts the agent together: model, tools, limits, memory |
-| `app/agent/tools.py` | The three things the model can do |
+| `app/agent/tools.py` | Trip note, search and cards |
+| `app/agent/plan_tools.py` | Matches, the chosen variant and the plan of the days |
 | `app/agent/finder.py` | Searches for a trip note and builds the three variants |
 | `app/agent/guard.py`, `costs.py` | Limits and prices of the models |
 | `app/search/engine.py` | Asks the sources, compares, sorts |
+| `app/search/airlines.py` | Links to Ryanair and Wizz Air |
 | `app/search/providers/` | One file per source, so each can be replaced |
 | `app/search/schemas.py` | What a question and an offer look like |
 | `app/api/` | Web addresses of the API |

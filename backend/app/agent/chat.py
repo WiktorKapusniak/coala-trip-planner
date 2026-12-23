@@ -14,10 +14,12 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.agent.context import AgentContext
 from app.agent.state import TripBrief, brief_of
-from app.agent.tools import AgentContext
-from app.models import Proposal
+from app.models import Proposal, Trip
+from app.search.airlines import AirlineLink, airline_links
 from app.search.engine import SearchEngine
+from app.search.providers.openfootball import Fixtures
 from app.search.repository import load_offers
 from app.search.schemas import FlightOffer, StayOffer
 
@@ -27,6 +29,8 @@ BUSY = "Jeszcze odpowiadam na poprzednią wiadomość. Poczekaj chwilę."
 BAD_KEY = "Klucz API do modelu AI jest nieprawidłowy. Sprawdź plik .env i uruchom serwer ponownie."
 TRY_LATER = "Model AI chwilowo nie przyjmuje pytań: limit albo przeciążenie. Spróbuj za minutę."
 FAILED = "Coś się zepsuło po mojej stronie. Spróbuj jeszcze raz."
+# docker-compose.yml gives the server a little more time than this before stopping it by force.
+FINISH_SECONDS = 90
 
 
 class Variant(BaseModel):
@@ -37,6 +41,7 @@ class Variant(BaseModel):
     total_price: Decimal
     currency: str
     over_budget: Decimal | None = None
+    airline_links: list[AirlineLink] = []
 
 
 class ProposalView(BaseModel):
@@ -47,10 +52,34 @@ class ProposalView(BaseModel):
     created_at: datetime
 
 
+class PlanItemView(BaseModel):
+    hour: str | None
+    what: str
+    note: str | None
+    place: str | None
+    map_url: str | None
+
+
+class PlanDayView(BaseModel):
+    day: date
+    title: str
+    items: list[PlanItemView]
+
+
+class PlanView(BaseModel):
+    days: list[PlanDayView]
+
+
 class Entry(BaseModel):
-    role: Literal["user", "assistant", "proposal"]
+    role: Literal["user", "assistant", "proposal", "plan"]
     text: str = ""
     proposal: ProposalView | None = None
+    plan: PlanView | None = None
+
+
+class ChosenVariant(BaseModel):
+    proposal_id: uuid.UUID
+    kind: Literal["cheapest", "sensible", "comfortable"]
 
 
 class ChatView(BaseModel):
@@ -58,6 +87,7 @@ class ChatView(BaseModel):
     brief: TripBrief
     missing: list[str]
     entries: list[Entry]
+    chosen: ChosenVariant | None = None
 
 
 class Event(BaseModel):
@@ -73,10 +103,12 @@ class ChatService:
         self,
         agent: CompiledStateGraph[Any, AgentContext, Any, Any],
         engine: SearchEngine,
+        fixtures: Fixtures,
         sessions: async_sessionmaker[AsyncSession],
     ) -> None:
         self._agent = agent
         self._engine = engine
+        self._fixtures = fixtures
         self._sessions = sessions
         self._running: dict[uuid.UUID, asyncio.Task[None]] = {}
 
@@ -100,9 +132,12 @@ class ChatService:
             yield event
 
     async def close(self) -> None:
-        for task in list(self._running.values()):
-            task.cancel()
-        await asyncio.gather(*self._running.values(), return_exceptions=True)
+        """Lets the answers being written finish, so a restart does not cut them in half."""
+        if running := list(self._running.values()):
+            _, late = await asyncio.wait(running, timeout=FINISH_SECONDS)
+            for task in late:
+                task.cancel()
+            await asyncio.gather(*late, return_exceptions=True)
 
     async def _run(
         self,
@@ -111,7 +146,9 @@ class ChatService:
         text: str,
         events: asyncio.Queue[Event | None],
     ) -> None:
-        context = AgentContext(self._engine, self._sessions, conversation_id, user_key)
+        context = AgentContext(
+            self._engine, self._fixtures, self._sessions, conversation_id, user_key
+        )
         config = _config(conversation_id)
         try:
             await self._close_open_calls(config)
@@ -160,8 +197,18 @@ class ChatService:
                 entries.append(Entry(role="assistant", text=message.text.strip()))
             elif proposal := proposals.get(_proposal_id(message)):
                 entries.append(Entry(role="proposal", proposal=proposal))
+            elif plan := _artifact(message).get("plan"):
+                entries.append(Entry(role="plan", plan=plan))
         brief = brief_of(state)
-        return ChatView(id=conversation_id, brief=brief, missing=brief.missing(), entries=entries)
+        async with self._sessions() as session:
+            trip = await session.get(Trip, conversation_id)
+        return ChatView(
+            id=conversation_id,
+            brief=brief,
+            missing=brief.missing(),
+            entries=entries,
+            chosen=ChosenVariant(proposal_id=trip.proposal_id, kind=trip.kind) if trip else None,
+        )
 
     async def _proposals(self, ids: Iterable[uuid.UUID]) -> dict[uuid.UUID | None, ProposalView]:
         if not (wanted := list(ids)):
@@ -189,14 +236,20 @@ def _user_message(text: str, brief: TripBrief) -> HumanMessage:
     return HumanMessage([{"type": "text", "text": context}, {"type": "text", "text": text}])
 
 
+def _artifact(message: AnyMessage) -> dict[str, Any]:
+    """What a tool prepared for the screen."""
+    return (message.artifact if isinstance(message, ToolMessage) else None) or {}
+
+
 def _proposal_id(message: AnyMessage) -> uuid.UUID | None:
-    artifact = message.artifact if isinstance(message, ToolMessage) else None
-    return uuid.UUID(artifact["proposal_id"]) if artifact else None
+    saved = _artifact(message).get("proposal_id")
+    return uuid.UUID(saved) if saved else None
 
 
 def _proposal_view(row: Proposal, offers: dict[uuid.UUID, FlightOffer | StayOffer]) -> ProposalView:
     variants = []
-    budget = TripBrief.model_validate(row.brief).total_budget()
+    brief = TripBrief.model_validate(row.brief)
+    budget = brief.total_budget()
     for saved in row.variants:
         flight = offers[uuid.UUID(saved["flight_id"])] if saved["flight_id"] else None
         stay = offers[uuid.UUID(saved["stay_id"])]
@@ -210,6 +263,9 @@ def _proposal_view(row: Proposal, offers: dict[uuid.UUID, FlightOffer | StayOffe
                 total_price=total,
                 currency=stay.currency,
                 over_budget=total - budget if budget and total > budget else None,
+                airline_links=airline_links(flight, brief.adults or 1, brief.children_ages)
+                if flight
+                else [],
             )
         )
     return ProposalView(

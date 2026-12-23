@@ -9,6 +9,14 @@ export type Segment = {
   arrival: string;
 };
 
+/** Waiting between two flights. */
+export type Wait = {
+  airport: string;
+  next_airport: string;
+  minutes: number;
+  overnight: boolean;
+};
+
 type Offer = {
   id: string;
   seller: string;
@@ -21,6 +29,8 @@ type Offer = {
 export type FlightOffer = Offer & {
   outbound: Segment[];
   inbound: Segment[];
+  outbound_waits: Wait[];
+  inbound_waits: Wait[];
 };
 
 export type StayOffer = Offer & {
@@ -34,14 +44,17 @@ export type StayOffer = Offer & {
   image_url: string | null;
 };
 
+export type Kind = "cheapest" | "sensible" | "comfortable";
+
 export type Variant = {
-  kind: "cheapest" | "sensible" | "comfortable";
+  kind: Kind;
   why: string;
   flight: FlightOffer | null;
   stay: StayOffer;
   total_price: string;
   currency: string;
   over_budget: string | null;
+  airline_links: { airline: string; route: string; url: string }[];
 };
 
 export type Proposal = {
@@ -52,10 +65,21 @@ export type Proposal = {
   created_at: string;
 };
 
+export type PlanItem = {
+  hour: string | null;
+  what: string;
+  note: string | null;
+  place: string | null;
+  map_url: string | null;
+};
+
+export type Plan = { days: { day: string; title: string; items: PlanItem[] }[] };
+
 export type Entry = {
-  role: "user" | "assistant" | "proposal";
+  role: "user" | "assistant" | "proposal" | "plan";
   text: string;
   proposal: Proposal | null;
+  plan: Plan | null;
 };
 
 export type Brief = {
@@ -76,6 +100,7 @@ export type ChatView = {
   brief: Brief;
   missing: string[];
   entries: Entry[];
+  chosen: { proposal_id: string; kind: Kind } | null;
 };
 
 export type ChatEvent = {

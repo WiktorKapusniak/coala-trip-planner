@@ -14,9 +14,9 @@ from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolMes
 from langgraph.runtime import Runtime
 from langgraph.types import Command
 
+from app.agent.context import AgentContext
 from app.agent.costs import cache_written, cost_usd, spent_this_month
 from app.agent.state import CoalaState
-from app.agent.tools import AgentContext
 from app.config import Settings
 from app.models import ModelCall
 
