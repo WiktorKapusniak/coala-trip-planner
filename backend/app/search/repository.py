@@ -6,14 +6,16 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Offer, SearchRun
-from app.search.schemas import FlightOffer, StayOffer
+from app.search.schemas import FlightOffer, StayOffer, TourOffer
+
+AnyOffer = FlightOffer | StayOffer | TourOffer
 
 
 async def save_search(
     session: AsyncSession,
     kind: str,
     query: BaseModel,
-    offers: Iterable[FlightOffer | StayOffer],
+    offers: Iterable[AnyOffer],
     warnings: list[str],
 ) -> uuid.UUID:
     run = SearchRun(id=uuid.uuid4(), kind=kind, query=query.model_dump(mode="json"))
@@ -38,9 +40,7 @@ async def save_search(
     return run.id
 
 
-async def load_offers(
-    session: AsyncSession, ids: Iterable[uuid.UUID]
-) -> dict[uuid.UUID, FlightOffer | StayOffer]:
+async def load_offers(session: AsyncSession, ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, AnyOffer]:
     rows = await session.scalars(select(Offer).where(Offer.id.in_(set(ids))))
-    models = {"flight": FlightOffer, "stay": StayOffer}
+    models = {"flight": FlightOffer, "stay": StayOffer, "tour": TourOffer}
     return {row.id: models[row.kind].model_validate(row.details) for row in rows}

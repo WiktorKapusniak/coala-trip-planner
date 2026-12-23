@@ -1,0 +1,305 @@
+{
+ "barcelona": {
+  "experiences": [
+   {
+    "title": "Montserrat, Girona & Costa Brava Guided Day Trip from Barcelona",
+    "code": "6874P164",
+    "thumbnail": "https://media-cdn.tripadvisor.com/media/attractions-splice-spp-{w}x{h}/r/35/59/53/2f/caption.jpg",
+    "rating": 4.871013,
+    "reviewCount": 7807,
+    "freeCancellation": true,
+    "fromPrice": 340.62,
+    "clickOffToLander": "https://www.viator.com/tours/Barcelona/Montserrat-Girona-and-Costa-Brava-Guided-Day-Trip-from-Barcelona/d562-6874P164?pid=P00280233&medium=mcp&mcid=42383",
+    "duration": {
+     "fixedDurationInMinutes": 690
+    },
+    "keyAttributes": {
+     "features": [],
+     "mainCategory": "Full-day Tours"
+    }
+   },
+   {
+    "title": "Montserrat Private Tour with Hotel pick-up from Barcelona",
+    "code": "9866P81",
+    "thumbnail": "https://media-cdn.tripadvisor.com/media/attractions-splice-spp-{w}x{h}/r/35/3c/c2/f9/caption.jpg",
+    "rating": 4.953664,
+    "reviewCount": 928,
+    "freeCancellation": true,
+    "fromPrice": 924.47,
+    "clickOffToLander": "https://www.viator.com/tours/Barcelona/Private-Montserrat-Half-Day-Tour-with-Hotel-pick-up-from-Barcelona/d562-9866P81?pid=P00280233&medium=mcp&mcid=42383",
+    "duration": {
+     "fixedDurationInMinutes": 300
+    },
+    "keyAttributes": {
+     "features": [
+      "PRIVATE_TOUR"
+     ],
+     "mainCategory": "Walking Tours"
+    }
+   },
+   {
+    "title": "Barcelona Arrival Private Transfer To Costa Brava (GIRONA REGION)",
+    "code": "406570P40",
+    "thumbnail": "https://media-cdn.tripadvisor.com/media/attractions-splice-spp-{w}x{h}/r/33/01/98/7e/caption.jpg",
+    "rating": 4.5,
+    "reviewCount": 2,
+    "freeCancellation": true,
+    "fromPrice": 704.04,
+    "clickOffToLander": "https://www.viator.com/tours/Barcelona/Barcelona-Arrival-Private-Transfer-To-Costa-Brava/d562-406570P40?pid=P00280233&medium=mcp&mcid=42383",
+    "duration": {
+     "fixedDurationInMinutes": 240
+    },
+    "keyAttributes": {
+     "features": [
+      "PRIVATE_TOUR"
+     ],
+     "mainCategory": "Port Pickup"
+    }
+   }
+  ]
+ },
+ "rome": {
+  "experiences": [
+   {
+    "title": "Premium Minivan Trip from Rome: Pompeii Tour & Lunch in Sorrento",
+    "code": "15932P127",
+    "thumbnail": "https://media-cdn.tripadvisor.com/media/attractions-splice-spp-{w}x{h}/r/32/a8/05/22/caption.jpg",
+    "rating": 4.946502,
+    "reviewCount": 486,
+    "freeCancellation": true,
+    "fromPrice": 676.78,
+    "clickOffToLander": "https://www.viator.com/tours/Pompeii/Rome-Day-Trip-Small-Group-Pompeii-Tour-and-Lunch-in-Sorrento-coast/d24336-15932P127?pid=P00280233&medium=mcp&mcid=42383",
+    "duration": {
+     "variableDurationFromMinutes": 660,
+     "variableDurationToMinutes": 720
+    },
+    "keyAttributes": {
+     "features": [],
+     "mainCategory": "Day Trips"
+    }
+   },
+   {
+    "title": "Discover the Ancient Ruins of Pompeii: Day Trip from Rome",
+    "code": "2390GRET15",
+    "thumbnail": "https://media-cdn.tripadvisor.com/media/attractions-splice-spp-{w}x{h}/07/3b/5d/99.jpg",
+    "rating": 3.5220294,
+    "reviewCount": 2247,
+    "freeCancellation": true,
+    "fromPrice": 722.21,
+    "clickOffToLander": "https://www.viator.com/tours/Pompeii/Naples-and-Pompeii-Day-Trip-from-Rome/d24336-2390GRET15?pid=P00280233&medium=mcp&mcid=42383",
+    "duration": {
+     "fixedDurationInMinutes": 780
+    },
+    "keyAttributes": {
+     "features": [],
+     "mainCategory": "Walking Tours"
+    }
+   }
+  ]
+ },
+ "nairobi": {
+  "experiences": [
+   {
+    "title": "3 Days Maasai Mara Guided Safari from Nairobi",
+    "code": "15254P2",
+    "thumbnail": "https://media-cdn.tripadvisor.com/media/attractions-splice-spp-{w}x{h}/0a/42/1b/28.jpg",
+    "rating": 4.5993266,
+    "reviewCount": 297,
+    "freeCancellation": true,
+    "fromPrice": 827.86,
+    "clickOffToLander": "https://www.viator.com/tours/Nairobi/2-nights-Safari-Tour-Maasai-Mara/d5280-15254P2?pid=P00280233&medium=mcp&mcid=42383",
+    "duration": {
+     "fixedDurationInMinutes": 4320
+    },
+    "keyAttributes": {
+     "features": [],
+     "mainCategory": "4WD Tours"
+    }
+   },
+   {
+    "title": "Masai Mara National Reserve Day trip From Nairobi.",
+    "code": "368494P10",
+    "thumbnail": "https://media-cdn.tripadvisor.com/media/attractions-splice-spp-{w}x{h}/11/7e/05/4d.jpg",
+    "rating": 5.0,
+    "reviewCount": 10,
+    "freeCancellation": true,
+    "fromPrice": 1188.72,
+    "clickOffToLander": "https://www.viator.com/tours/Nairobi/Day-Trip-To-Ol-Pejeta-Conservancy-Rhino-And-Chimpanzee-Sanctuary/d5280-368494P10?pid=P00280233&medium=mcp&mcid=42383",
+    "duration": {
+     "variableDurationFromMinutes": 600,
+     "variableDurationToMinutes": 720
+    },
+    "keyAttributes": {
+     "features": [
+      "PRIVATE_TOUR"
+     ],
+     "mainCategory": "Day Trips"
+    }
+   }
+  ]
+ },
+ "details": {
+  "6874P164": {
+   "experienceDetails": {
+    "code": "6874P164",
+    "title": "Montserrat, Girona & Costa Brava Guided Day Trip from Barcelona",
+    "fromPrice": 340.62,
+    "privateTour": false,
+    "inclusions": [
+     {
+      "typeDescription": "Professional multilingual guide"
+     },
+     {
+      "typeDescription": "Entrance to Montserrat Abbey"
+     },
+     {
+      "typeDescription": "Guided visits to Montserrat, Girona, and Costa Brava"
+     },
+     {
+      "typeDescription": "Full-day tour"
+     },
+     {
+      "typeDescription": "Visit Girona’s charming Christmas market in Plaça de la Independència from Nov 27 to Jan 5"
+     }
+    ],
+    "exclusions": [
+     {
+      "typeDescription": "Tips (optional)"
+     },
+     {
+      "typeDescription": "Lunch (unless upgrade selected)"
+     },
+     {
+      "typeDescription": "Food and drinks not listed as included"
+     },
+     {
+      "typeDescription": "Hotel pick up"
+     }
+    ],
+    "ageBands": [
+     {
+      "ageBand": "INFANT",
+      "startAge": 0,
+      "endAge": 2,
+      "minTravelersPerBooking": 0,
+      "maxTravelersPerBooking": 30
+     },
+     {
+      "ageBand": "CHILD",
+      "startAge": 3,
+      "endAge": 8,
+      "minTravelersPerBooking": 0,
+      "maxTravelersPerBooking": 30
+     },
+     {
+      "ageBand": "ADULT",
+      "startAge": 9,
+      "endAge": 99,
+      "minTravelersPerBooking": 0,
+      "maxTravelersPerBooking": 30
+     }
+    ],
+    "logistics": {
+     "start": [
+      {
+       "name": "Carrer de Martí i Franquès, 21",
+       "address": "Carrer de Martí i Franquès, B, Catalunya, 08028, Spain"
+      }
+     ],
+     "end": [
+      {
+       "name": "Av. Diagonal, 355",
+       "address": "Av. Diagonal, B, Catalunya, 08037, Spain"
+      }
+     ],
+     "travelerPickup": {
+      "pickupOptionType": "MEET_EVERYONE_AT_START_POINT"
+     }
+    },
+    "itineraryType": "STANDARD"
+   }
+  },
+  "15254P2": {
+   "experienceDetails": {
+    "code": "15254P2",
+    "title": "3 Days Maasai Mara Guided Safari from Nairobi",
+    "fromPrice": 827.86,
+    "privateTour": false,
+    "inclusions": [
+     {
+      "typeDescription": "Free complimentary airport pickup"
+     },
+     {
+      "typeDescription": "Bottled water"
+     },
+     {
+      "typeDescription": "Pickup and drop-off from your hotel or residency within Nairobi CBD."
+     },
+     {
+      "typeDescription": "Lunch",
+      "quantity": 3
+     },
+     {
+      "typeDescription": "Dinner",
+      "quantity": 2
+     },
+     {
+      "typeDescription": "Breakfast",
+      "quantity": 2
+     },
+     {
+      "typeDescription": "Professional tour guide and driver"
+     },
+     {
+      "typeDescription": "2 Nights accommodation"
+     }
+    ],
+    "exclusions": [
+     {
+      "typeDescription": "Alcoholic drinks (available to purchase)"
+     },
+     {
+      "typeDescription": "Gratuities"
+     },
+     {
+      "typeDescription": "Government fees: Masai Mara Park entrance fees (Depending with the option selected)"
+     },
+     {
+      "typeDescription": "Airport drop off"
+     }
+    ],
+    "ageBands": [
+     {
+      "ageBand": "INFANT",
+      "startAge": 0,
+      "endAge": 2,
+      "minTravelersPerBooking": 0,
+      "maxTravelersPerBooking": 15
+     },
+     {
+      "ageBand": "CHILD",
+      "startAge": 3,
+      "endAge": 11,
+      "minTravelersPerBooking": 0,
+      "maxTravelersPerBooking": 15
+     },
+     {
+      "ageBand": "ADULT",
+      "startAge": 12,
+      "endAge": 99,
+      "minTravelersPerBooking": 1,
+      "maxTravelersPerBooking": 15
+     }
+    ],
+    "logistics": {
+     "travelerPickup": {
+      "pickupOptionType": "PICKUP_EVERYONE",
+      "minutesBeforeDepartureTimeForPickup": 15,
+      "additionalInfo": "We also pickup from apartments, villas and home stays within our pickup radius.\nIf your hotel is not within our radius, kindly contact us and we are happy to assist."
+     }
+    },
+    "itineraryType": "MULTI_DAY_TOUR"
+   }
+  }
+ }
+}

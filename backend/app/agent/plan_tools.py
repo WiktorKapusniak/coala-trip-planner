@@ -1,8 +1,9 @@
 """Tools for what comes after the offers: matches, the user's choice and the plan of the days."""
 
 import re
-import uuid
+from collections.abc import Container
 from datetime import date, datetime, time, timedelta
+from decimal import Decimal
 from typing import Annotated, Any, Literal
 from urllib.parse import urlencode
 
@@ -14,12 +15,14 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.context import AgentContext, Runtime, answer
+from app.agent.finder import Pair, offer_ids
 from app.agent.state import TripBrief, brief_of
+from app.agent.tour_card import TourCard, outings_of
 from app.models import Proposal, Trip
 from app.search.providers.base import ProviderError
 from app.search.providers.openfootball import League, Match
 from app.search.repository import load_offers
-from app.search.schemas import FlightOffer, StayOffer
+from app.search.schemas import FlightOffer
 
 Kind = Literal["cheapest", "sensible", "comfortable"]
 Clock = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
@@ -30,6 +33,7 @@ MAX_RANGE = timedelta(days=62)
 BREAK = ((6, 10), (7, 28))
 MATCH_WORD = re.compile(r"\b(mecz|match)", re.IGNORECASE)
 AIRPORT_WORD = re.compile(r"lotnisk|airport|a[eé]rop(or|uer)t|flughafen", re.IGNORECASE)
+MEALS = {"breakfast": "śniadanie", "lunch": "obiad", "dinner": "kolacja"}
 NOT_CONFIRMED = "hour not confirmed, the day may still move by a day or two"
 
 
@@ -39,6 +43,9 @@ class PlanItem(BaseModel):
     place: str = Field(max_length=80, description="Real name of the place, to open it on a map")
     match: str | None = Field(
         None, description="Required for a match: its number from find_matches, such as M1"
+    )
+    tour: str | None = Field(
+        None, description="Required for a tour added to the trip: its number, such as T1"
     )
 
 
@@ -105,14 +112,14 @@ async def choose_variant(kind: Kind, words: str, runtime: Runtime) -> Command:
         kind: The variant they chose.
         words: The exact words of their latest message in which they chose it.
     """
-    if not _said(words, runtime.state["messages"]):
+    if not was_said(words, runtime.state["messages"]):
         text = "Not saved. The user did not write that. Ask which variant they choose."
         return answer(runtime, text)
     text, brief = await save_choice(runtime.context, brief_of(runtime.state), kind)
     return answer(runtime, text, brief=brief.model_dump(mode="json"), chosen=True)
 
 
-def _said(words: str, messages: list[AnyMessage]) -> bool:
+def was_said(words: str, messages: list[AnyMessage]) -> bool:
     """The model once chose for the user, so it has to quote them."""
     latest = next(m for m in reversed(messages) if isinstance(m, HumanMessage))
     quote, said = (" ".join(t.casefold().split()) for t in (words, latest.content[-1]["text"]))
@@ -147,12 +154,18 @@ async def save_choice(context: AgentContext, brief: TripBrief, kind: Kind) -> tu
             )
         )
         await session.commit()
-        flight, stay = await _chosen_offers(session, proposal, kind)
-    first, last = _time_there(flight, stay)
-    lines = [f"Saved: {kind}. They stay at {stay.name}, {stay.location_hint or 'no address'}."]
-    if flight:
+        chosen = await _chosen_offers(session, proposal, kind)
+    first, last = _time_there(chosen)
+    where = [f"{s.name}, {s.location_hint or 'no address'}" for s in chosen.stays]
+    lines = [f"Saved: {kind}. They stay at {where[0]}."]
+    if chosen.after:
+        lines.append(
+            f"The tour starts {chosen.stay.check_out} and ends {chosen.after.check_in}. "
+            f"Then they stay at {where[1]}."
+        )
+    if chosen.flight:
         lines.append(f"They land {first:%Y-%m-%d %H:%M} and fly home {last:%Y-%m-%d %H:%M}.")
-    dates = {"departure_date": stay.check_in, "return_date": stay.check_out, "flex_days": 0}
+    dates = {"departure_date": chosen.dates[0], "return_date": chosen.dates[1], "flex_days": 0}
     return "\n".join(lines), brief.model_copy(update=dates)
 
 
@@ -168,17 +181,22 @@ async def save_day_plan(days: list[PlanDay], runtime: Runtime) -> Command:
         if is_outdated(proposal, brief_of(runtime.state), trip.kind):
             text = "Not saved. The trip note changed after the choice. Search and ask to choose."
             return answer(runtime, text)
-        flight, stay = await _chosen_offers(session, proposal, trip.kind)
+        chosen = await _chosen_offers(session, proposal, trip.kind)
         matches = runtime.state.get("matches") or {}
-        first, last = _time_there(flight, stay)
+        outings = {card.number: card for card in outings_of(runtime.state)}
+        first, last = _time_there(chosen)
+        brief = brief_of(runtime.state)
+        away = tour_days(chosen, brief.tour.name if brief.tour else "")
         try:
-            if flight:
+            if chosen.flight:
                 days = without_airports(days)
                 first, last = first + LANDING_TIME, last - AIRPORT_TIME
-            check_days(days, first, last, matches)
+            # The organiser decides about the days of a longer tour, so code writes them.
+            days = [d for d in days if d.day not in away]
+            check_days(days, first, last, matches, outings, away)
         except ValueError as error:
             return answer(runtime, f"Not saved. {error}")
-        plan = build_plan(days, matches, brief_of(runtime.state).destination or "", flight)
+        plan = build_plan(days, matches, brief.destination or "", chosen.flight, outings, away)
         trip.plan = plan
         await session.commit()
     return answer(runtime, "Saved. The plan is on the screen.", artifact={"plan": plan})
@@ -202,24 +220,50 @@ def is_outdated(proposal: Proposal, brief: TripBrief, kind: str) -> bool:
     return then != now
 
 
-async def _chosen_offers(
-    session: AsyncSession, proposal: Proposal, kind: str
-) -> tuple[FlightOffer | None, StayOffer]:
+async def _chosen_offers(session: AsyncSession, proposal: Proposal, kind: str) -> Pair:
     variant = next(v for v in proposal.variants if v["kind"] == kind)
-    ids = [uuid.UUID(variant[key]) for key in ("flight_id", "stay_id") if variant[key]]
-    offers = await load_offers(session, ids)
-    flight = offers[ids[0]] if variant["flight_id"] else None
-    return flight, offers[ids[-1]]
+    return Pair.of(variant, await load_offers(session, offer_ids([variant])))
 
 
-def _time_there(flight: FlightOffer | None, stay: StayOffer) -> tuple[datetime, datetime]:
+async def chosen_cost(context: AgentContext, brief: TripBrief) -> Decimal | None:
+    """What the chosen variant costs, or None when nothing valid is chosen."""
+    async with context.sessions() as session:
+        trip = await session.get(Trip, context.conversation_id)
+        if trip is None:
+            return None
+        if is_outdated(await session.get_one(Proposal, trip.proposal_id), brief, trip.kind):
+            return None
+        return await cost_of_trip(session, trip)
+
+
+async def cost_of_trip(session: AsyncSession, trip: Trip) -> Decimal:
+    proposal = await session.get_one(Proposal, trip.proposal_id)
+    return (await _chosen_offers(session, proposal, trip.kind)).total
+
+
+def _time_there(chosen: Pair) -> tuple[datetime, datetime]:
     """From landing to the flight home. Without a flight: both days from morning to night."""
-    if flight is None:
-        return (
-            datetime.combine(stay.check_in, time.min),
-            datetime.combine(stay.check_out, time.max),
-        )
-    return flight.outbound[-1].arrival, flight.inbound[0].departure
+    if chosen.flight is None:
+        first, last = chosen.dates
+        return datetime.combine(first, time.min), datetime.combine(last, time.max)
+    return chosen.flight.outbound[-1].arrival, chosen.flight.inbound[0].departure
+
+
+def tour_days(chosen: Pair, name: str) -> dict[date, dict[str, Any]]:
+    """The days of a longer tour, in the words of the organiser."""
+    tour = chosen.tour
+    if tour is None:
+        return {}
+    days = {}
+    for number in range(tour.days):
+        day = chosen.stay.check_out + timedelta(days=number)
+        told = tour.itinerary[number] if tour.itinerary else None
+        what = told.title if told else "Program dnia ustala organizator"
+        note = f"W cenie: {_meals(told.meals)}" if told and told.meals else None
+        title = f"{name}, dzień {number + 1} z {tour.days}"
+        items = [_fact(None, what, note)]
+        days[day] = {"day": day.isoformat(), "title": title, "items": items}
+    return days
 
 
 def without_airports(days: list[PlanDay]) -> list[PlanDay]:
@@ -234,11 +278,17 @@ def without_airports(days: list[PlanDay]) -> list[PlanDay]:
 
 
 def check_days(
-    days: list[PlanDay], first: datetime, last: datetime, matches: dict[str, Any]
+    days: list[PlanDay],
+    first: datetime,
+    last: datetime,
+    matches: dict[str, Any],
+    outings: dict[str, TourCard],
+    away: Container[date] = (),
 ) -> None:
     """The model writes the plan, so its dates and hours are checked against the tickets."""
     count = (last.date() - first.date()).days + 1
-    wanted = [first.date() + timedelta(days=i) for i in range(count)]
+    dates = [first.date() + timedelta(days=i) for i in range(count)]
+    wanted = [day for day in dates if day not in away]
     if [d.day for d in days] != wanted:
         raise ValueError(f"Write exactly these days, in order: {', '.join(map(str, wanted))}")
     for day in days:
@@ -263,16 +313,47 @@ def check_days(
                     f"'{item.what}' at {day.day} {hour} does not fit: they are free from "
                     f"{first:%Y-%m-%d %H:%M} to {last:%Y-%m-%d %H:%M}, counting time at the airport"
                 )
+        _check_outings(day, last, outings)
+    planned = [item.tour for day in days for item in day.items if item.tour]
+    for number, card in outings.items():
+        if planned.count(number) != 1:
+            raise ValueError(f"{number}, {card.name}, has to be in the plan exactly once")
+
+
+def _check_outings(day: PlanDay, last: datetime, outings: dict[str, TourCard]) -> None:
+    for place, item in enumerate(day.items):
+        if item.tour is None:
+            continue
+        if (card := outings.get(item.tour)) is None:
+            raise ValueError(f"{item.tour} is not in the trip. The user has to add it first")
+        start = datetime.combine(day.day, time.fromisoformat(item.hour))
+        end = start + timedelta(minutes=card.minutes or 0)
+        if end > last:
+            raise ValueError(f"{item.tour} would end {end:%Y-%m-%d %H:%M}, but they leave earlier")
+        for later in day.items[place + 1 :]:
+            if datetime.combine(day.day, time.fromisoformat(later.hour)) < end:
+                raise ValueError(
+                    f"{item.tour} takes until {end:%H:%M} on {day.day}, so '{later.what}' at "
+                    f"{later.hour} does not fit"
+                )
 
 
 def build_plan(
-    days: list[PlanDay], matches: dict[str, Any], city: str, flight: FlightOffer | None
+    days: list[PlanDay],
+    matches: dict[str, Any],
+    city: str,
+    flight: FlightOffer | None,
+    outings: dict[str, TourCard],
+    away: dict[date, dict[str, Any]],
 ) -> dict[str, Any]:
     """What the screen shows. Links and facts about matches are written by code, not the model."""
     result = []
     for day in days:
         items = []
         for item in day.items:
+            if item.tour:
+                items.append(_outing(item, outings[item.tour], city))
+                continue
             match = Match.model_validate(matches[item.match]) if item.match else None
             items.append(
                 {
@@ -286,6 +367,7 @@ def build_plan(
                 }
             )
         result.append({"day": day.day.isoformat(), "title": day.title, "items": items})
+    result = sorted([*result, *away.values()], key=lambda d: d["day"])
     if flight:
         landing, home = flight.outbound[-1], flight.inbound[0]
         result[0]["items"].insert(
@@ -301,10 +383,34 @@ def build_plan(
     return {"days": result}
 
 
-def _fact(hour: str, what: str, note: str | None = None) -> dict[str, Any]:
+def _meals(text: str) -> str:
+    """ "Breakfast, Dinner" -> "śniadanie, kolacja" """
+    return ", ".join(MEALS.get(meal.lower(), meal) for meal in re.split(r"\s*,\s*", text))
+
+
+def _outing(item: PlanItem, card: TourCard, city: str) -> dict[str, Any]:
+    """The seller confirms the hour, so the plan must not look more certain than it is."""
+    hours = f"Trwa do {_duration(card.minutes)}. " if card.minutes else ""
+    # An address says more than the name of a sight, and it already has the city.
+    where = card.meeting_point
+    return {
+        "hour": item.hour,
+        "what": card.name,
+        "note": f"{hours}Godzinę i miejsce startu potwierdź przy rezerwacji",
+        "place": where or item.place,
+        "map_url": _map_url(where or item.place, "" if where else city),
+    }
+
+
+def _duration(minutes: int) -> str:
+    parts = (f"{minutes // 60} h" if minutes >= 60 else "", f"{minutes % 60} min")
+    return " ".join(p for p in parts if p and p != "0 min")
+
+
+def _fact(hour: str | None, what: str, note: str | None = None) -> dict[str, Any]:
     return {"hour": hour, "what": what, "note": note, "place": None, "map_url": None}
 
 
 def _map_url(place: str, city: str) -> str:
-    query = urlencode({"api": 1, "query": f"{place}, {city}"})
+    query = urlencode({"api": 1, "query": ", ".join(filter(None, [place, city]))})
     return f"https://www.google.com/maps/search/?{query}"

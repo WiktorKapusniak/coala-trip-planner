@@ -58,6 +58,8 @@ class NewMessage(BaseModel):
     # Filled by the buttons on the cards.
     choice: Kind | None = None
     destination: str | None = Field(None, max_length=100)
+    tour: str | None = Field(None, pattern=r"^T\d+$")
+    drop_tour: str | None = Field(None, pattern=r"^T\d+$")
 
 
 class AiStatus(BaseModel):
@@ -163,7 +165,13 @@ async def send_message(
     text = message.text.strip()
     await note_activity(session, conversation_id, text)
     async for event in chat.send(
-        conversation_id, user_key, text, message.choice, message.destination
+        conversation_id,
+        user_key,
+        text,
+        message.choice,
+        message.destination,
+        message.tour,
+        message.drop_tour,
     ):
         yield event
 

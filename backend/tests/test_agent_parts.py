@@ -24,6 +24,8 @@ from app.search.schemas import (
     Segment,
     StayOffer,
     StayResults,
+    TourOffer,
+    TourResults,
 )
 
 START, END = date(2027, 5, 8), date(2027, 5, 15)
@@ -88,7 +90,8 @@ class FakeEngine:
 
     def __init__(self, flights, stays, nearby=()) -> None:
         self.offers, self.hotels, self.nearby = flights, stays, list(nearby)
-        self.flight_queries, self.stay_queries = [], []
+        self.trips: list[TourOffer] = []
+        self.flight_queries, self.stay_queries, self.tour_queries = [], [], []
         self.asked = asyncio.Event()
 
     async def check_place(self, text: str) -> str:
@@ -96,12 +99,17 @@ class FakeEngine:
             raise PlaceError("Kreta to duża wyspa, a potrzebne jest miasto")
         return text
 
+    async def tours(self, query) -> TourResults:
+        self.tour_queries.append(query)
+        return TourResults(offers=[t for t in self.trips if t.days <= query.max_days])
+
     async def flights(self, query, compare=True) -> FlightResults:
         self.flight_queries.append(query)
         self.asked.set()
         if query.nights_tolerance:
             return FlightResults(offers=fresh([*self.offers, *self.nearby]))
-        fits = [o for o in self.offers if query.max_stops != 0 or len(o.outbound) == 1]
+        most = 9 if query.max_stops is None else query.max_stops
+        fits = [o for o in self.offers if len(o.outbound) <= most + 1]
         return FlightResults(offers=fresh(fits))
 
     async def stays(self, query) -> StayResults:
@@ -131,6 +139,23 @@ async def test_three_variants_get_better_and_more_expensive():
     totals = {kind: pair.total for kind, pair in found.suggestions.items()}
     assert totals == {"cheapest": 1400, "sensible": 2100, "comfortable": 3600}
     assert len(steps) == 3
+
+
+async def test_far_place_gets_a_flight_with_one_stop_when_nobody_flies_direct():
+    """The list of the cheapest flights to Nairobi had only those with two stops each way."""
+
+    class Far(FakeEngine):
+        async def flights(self, query, compare=True):
+            found = await super().flights(query, compare)
+            if query.max_stops is None:
+                found.offers = [o for o in found.offers if len(o.outbound) > 2]
+            return found
+
+    engine = Far([flight(400, stops=2), flight(700, stops=1)], STAYS)
+    found = await find_offers(engine, BRIEF, print)
+    stops = {kind: len(pair.flight.outbound) - 1 for kind, pair in found.suggestions.items()}
+    assert (stops["cheapest"], stops["comfortable"]) == (2, 1)
+    assert {q.max_stops for q in engine.flight_queries} == {None, 0, 1}
 
 
 async def test_cheapest_counts_the_sum_not_the_flight_alone():

@@ -1,3 +1,4 @@
+import uuid
 from datetime import date
 from typing import Annotated, Any, Literal, NotRequired, Self
 
@@ -14,6 +15,16 @@ Age = Annotated[int, Field(ge=0, le=17)]
 class Rejected(BaseModel):
     place: str = Field(max_length=60, description="In Polish: a city or a whole country")
     why: str | None = Field(None, max_length=120, description="The reason, if they gave one")
+
+
+class LongTour(BaseModel):
+    """A tour of a few days. They sleep on it, so it replaces some nights at the destination."""
+
+    number: str
+    offer_id: uuid.UUID
+    name: str
+    days: int
+    extra: str | None = None
 
 
 class TripBrief(BaseModel):
@@ -41,6 +52,8 @@ class TripBrief(BaseModel):
     budget_per_person: bool = False
     style: str | None = None
     rejected: list[Rejected] = []
+    # Written only by code, when the user adds such a tour.
+    tour: LongTour | None = None
 
     def total_budget(self) -> int | None:
         """The limit for the whole group, also when the user gave one for each person."""
@@ -106,6 +119,8 @@ class TripBrief(BaseModel):
         note = type(self).model_validate(kept | fresh)
         known = {plain(r.place) for r in note.rejected}
         note.rejected += [r for r in changes.reject or [] if plain(r.place) not in known]
+        if note.group_and_dates() != self.group_and_dates():
+            note.tour = None
         if note.destination and note.has_rejected(note.destination):
             if changes.destination:  # They changed their mind and want it after all.
                 note.rejected = [
@@ -114,6 +129,12 @@ class TripBrief(BaseModel):
             else:
                 note.destination = None
         return note
+
+    def group_and_dates(self) -> dict[str, Any]:
+        """Tours are found and priced for these, so any change makes the old ones useless."""
+        return self.model_dump(
+            include={"destination", "departure_date", "return_date", "adults", "children_ages"}
+        )
 
     def has_rejected(self, name: str) -> bool:
         """`name` is like "Rzym, Włochy", and turning down Italy turns down Rome too."""
@@ -173,7 +194,7 @@ class BriefChanges(BaseModel):
     min_rating: Rating | None = Field(None, description="Lowest guest rating of the stay")
     min_stars: int | None = Field(None, ge=1, le=5, description="Lowest hotel standard")
     budget: int | None = Field(
-        None, ge=1, description="The amount the user gave, in PLN, for flights and stay"
+        None, ge=1, description="The amount the user gave, in PLN, for the whole trip"
     )
     budget_per_person: bool | None = Field(
         None, description="Send with every budget: true if it is for each person, false if for all"
@@ -201,6 +222,9 @@ class CoalaState(AgentState):
     ideas: NotRequired[dict[str, Any]]
     # Fixtures seen in this conversation, by number (M1).
     matches: NotRequired[dict[str, Any]]
+    # Tours found so far, by number (T1), and the numbers of the day tours the user added.
+    tours: NotRequired[dict[str, Any]]
+    outings: NotRequired[list[str]]
     # A variant is chosen, so what is left is the plan of the days.
     chosen: NotRequired[bool]
 

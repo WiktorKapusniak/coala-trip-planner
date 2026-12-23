@@ -20,10 +20,13 @@ from app.search.schemas import (
     StayOffer,
     StayQuery,
     StayResults,
+    TourQuery,
+    TourResults,
     TripOption,
     TripQuery,
     TripResults,
 )
+from app.search.tours import TourSearch
 
 MAX_FLIGHTS = 20
 # The cheapest first, so a short list would lose the good ones behind the cheap flats.
@@ -50,12 +53,14 @@ class SearchEngine:
         trivago: TrivagoStays,
         google: SerpApiFlights | None = None,
         skiplagged: SkiplaggedFlights | None = None,
+        tours: TourSearch | None = None,
     ) -> None:
         self._places = places
         self._kiwi = kiwi
         self._trivago = trivago
         self._google = google
         self._skiplagged = skiplagged
+        self._tours = tours
 
     async def check_place(self, text: str) -> str:
         """How the sources will read this name. Raises PlaceError when it is not one city."""
@@ -229,6 +234,12 @@ class SearchEngine:
             price_floor_confirmed=confirmed,
             airbnb_url=airbnb_url(query, place),
         )
+
+    async def tours(self, query: TourQuery) -> TourResults:
+        """Guided tours at the destination, the ones that fit best first."""
+        if self._tours is None:
+            raise ProviderError("Wyszukiwanie wycieczek jest wyłączone")
+        return await self._tours.search(query)
 
     async def trips(self, query: TripQuery) -> TripResults:
         """Cheapest flight + stay together.

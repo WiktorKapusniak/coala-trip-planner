@@ -51,6 +51,29 @@ export type StayOffer = Offer & {
   conditions: string[];
 };
 
+/** A tour or another activity. The price is the lowest one for the whole group. */
+export type Tour = Omit<Offer, "id"> & {
+  number: string;
+  offer_id: string;
+  /** Short and in Polish. `title` is the name on the page of the seller. */
+  name: string;
+  title: string;
+  why: string;
+  extra: string | null;
+  days: number;
+  minutes: number | null;
+  /** The first day, known only for a tour of a few days inside a variant. */
+  start: string | null;
+  price_per_person: string;
+  rating: number | null;
+  reviews: number | null;
+  excluded: string[];
+  pickup: boolean;
+  free_cancellation: boolean;
+  warnings: string[];
+  image_url: string | null;
+};
+
 export type Kind = "cheapest" | "sensible" | "comfortable";
 
 export type Variant = {
@@ -58,6 +81,9 @@ export type Variant = {
   why: string;
   flight: FlightOffer | null;
   stay: StayOffer;
+  /** Filled when a tour of a few days cuts the stay in two. */
+  after: StayOffer | null;
+  tour: Tour | null;
   total_price: string;
   currency: string;
   over_budget: string | null;
@@ -100,13 +126,18 @@ export type Idea = {
 export type Ideas = { people: number; cards: Idea[] };
 
 /** What a button on a card adds to the message, so the server does not have to guess. */
-export type Pressed = { choice: Kind } | { destination: string };
+export type Pressed =
+  | { choice: Kind }
+  | { destination: string }
+  | { tour: string }
+  | { drop_tour: string };
 
 export type Entry = {
-  role: "user" | "assistant" | "ideas" | "proposal" | "plan";
+  role: "user" | "assistant" | "ideas" | "proposal" | "tours" | "plan";
   text: string;
   ideas: Ideas | null;
   proposal: Proposal | null;
+  tours: { cards: Tour[] } | null;
   plan: Plan | null;
 };
 
@@ -121,6 +152,7 @@ export type Brief = {
   children_ages: number[];
   budget: number | null;
   budget_per_person: boolean;
+  tour: { offer_id: string; name: string; days: number } | null;
 };
 
 export type ChatView = {
@@ -129,7 +161,16 @@ export type ChatView = {
   missing: string[];
   entries: Entry[];
   /** `has_plan` is false after a new choice, although the chat still shows the older plan. */
-  chosen: { proposal_id: string; kind: Kind; has_plan: boolean } | null;
+  chosen: {
+    proposal_id: string;
+    kind: Kind;
+    has_plan: boolean;
+    /** The variant and the day tours together. */
+    total_price: string;
+    over_budget: string | null;
+  } | null;
+  /** Day tours the user added to the trip. */
+  outings: { cards: Tour[]; total_price: string };
   can_retry: boolean;
 };
 

@@ -29,6 +29,8 @@ class Settings(BaseSettings):
 
     kiwi_mcp_url: str = "https://mcp.kiwi.com"
     trivago_mcp_url: str = "https://mcp.trivago.com/mcp"
+    viator_mcp_url: str = "https://exp-app-mcp.prod.ep.viator.com/mcp"
+    tourradar_mcp_url: str = "https://ai.tourradar.com/mcp/v2/main"
     # Prices of direct flights. USE_SKIPLAGGED=false switches it off.
     use_skiplagged: bool = True
     skiplagged_mcp_url: str = "https://mcp.skiplagged.com/mcp"
