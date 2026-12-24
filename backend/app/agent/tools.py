@@ -374,6 +374,8 @@ Nothing about the price or budget.
         session.add(proposal)
         await session.commit()
     text = " ".join(["The cards are on the screen.", *filter(None, budget_notes)])
+    text += "\nWhat is on them. Say nothing else about these flights and stays:\n"
+    text += "\n".join(_card_line(v["kind"], pair) for v, pair in zip(variants, taken, strict=True))
     if other_dates := found.get("other_dates"):
         text += "\nCheaper on other dates. Tell the user and ask if the trip can move:\n"
         text += "\n".join(other_dates)
@@ -507,6 +509,12 @@ async def _read_places(engine: SearchEngine, before: TripBrief, after: TripBrief
         except ProviderError:
             break  # The lookup is down. The search will tell if it still is.
     return lines
+
+
+def _card_line(kind: str, pair: Pair) -> str:
+    """The model once praised a direct flight of an offer that was not on the card."""
+    parts = [_flight_line(pair.flight)] if pair.flight else []
+    return f"{kind}: {' + '.join([*parts, *map(_stay_line, pair.stays)])}"
 
 
 def _variant(kind: str, pair: Pair, why: str) -> dict[str, Any]:

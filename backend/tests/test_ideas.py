@@ -48,14 +48,15 @@ def areas(*names: str) -> list[Area]:
 
 
 async def names(trip, *where: str) -> list[str]:
-    ideas = await explore(Explorer(FLIGHTS, STAYS), trip, areas(*where), lambda _: None)
+    ideas, _ = await explore(Explorer(FLIGHTS, STAYS), trip, areas(*where), lambda _: None)
     return [i.name.split(",")[0] for i in ideas]
 
 
 async def test_cities_from_all_areas_are_priced_and_sorted():
-    ideas = await explore(
+    ideas, missing = await explore(
         Explorer(FLIGHTS, STAYS), TRIP, areas("Sicily", "Crete", "Atlantis"), lambda _: None
     )
+    assert missing == {"Atlantis": "the source did not answer"}
     assert [(i.name, i.total_price) for i in ideas] == [
         ("Katania, Włochy", 2400),
         ("Palermo, Włochy", 2450),
@@ -64,6 +65,29 @@ async def test_cities_from_all_areas_are_priced_and_sorted():
     assert (ideas[0].stay_price, ideas[0].stops, ideas[0].from_airport) == (1500, 0, "WAW")
     with pytest.raises(ProviderError):
         await names(TRIP, "Atlantis")
+
+
+async def test_place_without_a_price_is_named():
+    class NoHotels(Explorer):
+        async def stays(self, query, around=None):
+            found = await super().stays(query, around)
+            if query.destination.startswith("Chania"):
+                found.offers = []
+            return found
+
+        async def explore(self, query, country):
+            return [] if query.destination == "Malta" else await super().explore(query, country)
+
+    trip = TRIP.updated(BriefChanges(reject=[Rejected(place="Włochy")]))
+    engine = NoHotels(FLIGHTS, STAYS)
+    where = areas("Sicily", "Crete", "Malta", "Europe")
+    ideas, missing = await explore(engine, trip, where, lambda _: None)
+    assert [i.name for i in ideas] == ["Stuttgart, Niemcy"]
+    assert missing == {
+        "Sicily": "turned down before or not known as a city",
+        "Crete": "no well rated stay with a price on these dates",
+        "Malta": "no flights on these dates",
+    }
 
 
 async def test_rejected_places_do_not_come_back():

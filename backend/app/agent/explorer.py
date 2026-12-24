@@ -1,7 +1,7 @@
 """Rough prices of many destinations at once. Plain code, no language model and no SerpApi."""
 
 import asyncio
-from collections.abc import Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from itertools import chain, zip_longest
@@ -60,16 +60,19 @@ class Idea(BaseModel):
 
 async def explore(
     engine: SearchEngine, trip: TripBrief, areas: list[Area], report: Callable[[str], None]
-) -> list[Idea]:
-    """`trip` has everything but the destination. Raises ProviderError when all sources fail."""
+) -> tuple[list[Idea], dict[str, str]]:
+    """Ideas, and the areas without any, with the reason in English for the model.
+
+    `trip` has everything but the destination. Raises ProviderError when all sources fail.
+    """
     if trip.transport == "plane":
         report("Sprawdzam, dokąd są dobre loty")
-        found = await _all_that_worked(_flights(engine, trip, area) for area in areas)
-        # The best of every area first, then the second best, so one area cannot fill the list.
-        flights = [f for f in chain(*zip_longest(*found)) if f]
-        places = list({(f.city, f.country): f for f in reversed(flights)}.values())[::-1]
+        found = await _answers(_flights(engine, trip, area) for area in areas)
     else:
-        places = [CityFlight(city=a.name, country=a.country, flight=None) for a in areas]
+        found = [[CityFlight(city=a.name, country=a.country, flight=None)] for a in areas]
+    # The best of every area first, then the second best, so one area cannot fill the list.
+    flights = [f for f in chain(*zip_longest(*(cities or [] for cities in found))) if f]
+    places = list({(f.city, f.country): f for f in reversed(flights)}.values())[::-1]
     places = places[:MAX_CANDIDATES]
     names = await asyncio.gather(
         *(engine.polish_name(p.city, p.country) for p in places), return_exceptions=True
@@ -80,13 +83,27 @@ async def explore(
             named.append((name, place))
         elif isinstance(name, BaseException) and not isinstance(name, ProviderError):
             raise name
-    if not named:
-        return []
-    report("Szacuję ceny noclegów")
-    ideas = await _all_that_worked(
-        _with_stay(engine, trip, name, place) for name, place in named[:MAX_CITIES]
-    )
-    return sorted(filter(None, ideas), key=lambda idea: idea.total_price)
+    ideas: list[Idea] = []
+    if named:
+        report("Szacuję ceny noclegów")
+        priced = await _answers(
+            _with_stay(engine, trip, name, place) for name, place in named[:MAX_CITIES]
+        )
+        ideas = [idea for idea in priced if idea]
+    missing = {}
+    with_price = {(idea.city, idea.country) for idea in ideas}
+    with_name = {(place.city, place.country) for _, place in named}
+    for area, cities in zip(areas, found, strict=True):
+        here = {(c.city, c.country) for c in cities or []}
+        if cities is None:
+            missing[area.name] = "the source did not answer"
+        elif not here:
+            missing[area.name] = "no flights on these dates"
+        elif not here & with_name:
+            missing[area.name] = "turned down before or not known as a city"
+        elif not here & with_price:
+            missing[area.name] = "no well rated stay with a price on these dates"
+    return sorted(ideas, key=lambda idea: idea.total_price), missing
 
 
 async def recheck(
@@ -94,7 +111,7 @@ async def recheck(
 ) -> list[Idea]:
     """The same places for a changed trip note, such as another airport or one more person."""
     report("Przeliczam miejsca, które już widzisz")
-    found = await _all_that_worked(_again(engine, trip, idea) for idea in ideas)
+    found = await _answers(_again(engine, trip, idea) for idea in ideas)
     return sorted(filter(None, found), key=lambda idea: idea.total_price)
 
 
@@ -143,8 +160,8 @@ def _typical(stays: list[StayOffer]) -> StayOffer | None:
     return min(known, key=lambda s: s.total_price, default=None)
 
 
-async def _all_that_worked[T](tasks: Iterable) -> list[T]:
-    """One failed city must not hide the others."""
+async def _answers[T](tasks: Iterable[Awaitable[T]]) -> list[T | None]:
+    """None for each that failed or was too slow. One failed city must not hide the others."""
     answers = await asyncio.gather(
         *(asyncio.wait_for(task, PATIENCE) for task in tasks), return_exceptions=True
     )
@@ -154,4 +171,4 @@ async def _all_that_worked[T](tasks: Iterable) -> list[T]:
             raise failure
     if failures and len(failures) == len(answers):
         raise ProviderError("Źródła cen nie odpowiadają") from failures[0]
-    return [a for a in answers if not isinstance(a, BaseException)]
+    return [None if isinstance(a, BaseException) else a for a in answers]

@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import re
 from dataclasses import replace
 from decimal import Decimal
 from math import cos, radians
@@ -36,6 +37,8 @@ MAX_FLIGHTS = 20
 MAX_STAYS = 60
 MAX_DATES = 5
 OUTSKIRTS_KM = 3
+# "0,5 km do: Plac targowy", but not "2,2 km do: Centrum".
+TO_SIGHT = re.compile(r" do: (?!centrum)", re.IGNORECASE)
 TRIP_DATE_OPTIONS = 3
 STAYS_PER_DATE = 3
 # Two purchases instead of one have to be worth it.
@@ -240,6 +243,7 @@ class SearchEngine:
         for offer in offers:
             if (here := _where(offer)) and place.latitude is not None:
                 offer.centre_m = nearest(here, [(place.latitude, place.longitude)])
+                offer.location_hint = _location(offer, place)
         return StayResults(
             offers=offers[:MAX_STAYS],
             price_floor_confirmed=confirmed,
@@ -324,6 +328,20 @@ def measure_beach(offers: list[StayOffer], beaches: list[Point]) -> None:
     for offer in offers:
         if here := _where(offer):
             offer.beach_m = nearest(here, beaches)
+
+
+def _location(stay: StayOffer, place: Place) -> str:
+    """Such as "Lizbona, 1,3 km od centrum", with the distance the agent reads as well.
+
+    Trivago has its own middle of a city, sometimes 15 km from ours. The card said one thing and
+    the agent another. Its distances to sights stay, because they say something more.
+    """
+    town, _, _ = (stay.location_hint or "").rpartition(", ")
+    metres = stay.centre_m or 0
+    far = f"{metres / 1000:.1f} km".replace(".", ",") if metres >= 100 else "poniżej 100 m"
+    ours = f"{far} od: {place.centre}" if place.centre else f"{far} od centrum"
+    sight = stay.location_hint if TO_SIGHT.search(stay.location_hint or "") else town
+    return ", ".join(filter(None, [sight, ours]))
 
 
 def _where(stay: StayOffer) -> Point | None:

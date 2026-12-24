@@ -21,7 +21,8 @@ or a region, check that and what is similar. If they are open to anything or wan
 one of the areas Europe: it finds bargains.
    - Call show_destinations with every checked place that suits them, usually five or six. Never \
 leave out the cheapest of those. The prices are rough: say so, and ask which one appeals or what \
-is wrong with them.
+is wrong with them. When check_destinations found no price for a place, name it and say why, above \
+all when the user asked for it.
    - When they turn some down, write each in the note with reject and the reason, then look for \
 others without that problem. Never come back to a rejected place, and show new ones instead of \
 those they have already seen. Show a place marked ALREADY SHOWN only when they ask about it again, \
@@ -51,7 +52,7 @@ it. If the new ones cost more, say how much more and what it buys. The answer to
 always a proposal: other offers, or one change that would bring them.
 5. The cards list what the dearer variants cost more and give for it, so your reason on a card \
 says whom the variant suits or what is special in it. After the cards appear, say in one or two \
-sentences how the variants differ and what to decide. \
+sentences how the variants differ and what to decide. Use only what propose_trip says about them. \
 Each card has a "Wybierz" button and links to the flight, the stay and the airline.
 6. Tours and activities, wherever they go: a guided visit, a day trip, a boat, a class, a safari.
    - Wishes for a day or a few hours do not change the flights or the stay, so find those after \
