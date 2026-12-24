@@ -7,6 +7,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import date, time, timedelta
 from decimal import Decimal
+from functools import partial
 from itertools import product
 from typing import Any, Self
 
@@ -27,11 +28,16 @@ from app.search.schemas import (
 DATE_OPTIONS = 3
 # A tour of a few days cuts the stay in two, so every pair of dates means four searches.
 DATE_OPTIONS_WITH_TOUR = 2
+# Better flights are often on other days than the cheapest ones, so those days are searched too.
+MORE_DATES = 2
+MORE_DATES_WITH_TOUR = 1
 GOOD_RATING = 8.0
 GREAT_RATING = 8.5
 # As good as four stars. Flats have no stars at all, however good they are.
 TOP_RATING = 9.0
 MIN_REVIEWS = 50
+# Saved for each pair of dates besides the well rated stays.
+CHEAP_KEPT = 10
 # Metres in a straight line that still make a walk.
 BEACH_WALK = 800
 # Seconds to wait before the stays are asked, and for the whole answer.
@@ -97,11 +103,26 @@ class Pair:
 
 
 @dataclass
+class Flights:
+    """What the flight sources found for the trip note."""
+
+    offers: list[FlightOffer] = field(default_factory=list)
+    # Much cheaper ones on days outside the note.
+    nearby: list[FlightOffer] = field(default_factory=list)
+    # Flights worth knowing about although others are cheaper, by what is good in them.
+    notable: dict[str, FlightOffer] = field(default_factory=dict)
+    warnings: list[str] = field(default_factory=list)
+
+
+@dataclass
 class Found:
     flights: list[FlightOffer] = field(default_factory=list)
     stays: list[StayOffer] = field(default_factory=list)
     suggestions: dict[str, Pair] = field(default_factory=dict)
     nearby: list[FlightOffer] = field(default_factory=list)
+    notable: dict[str, FlightOffer] = field(default_factory=dict)
+    # Everything with a price. The model reads only `flights` and `stays`.
+    pool: list[FlightOffer | StayOffer] = field(default_factory=list)
     airbnb_url: str | None = None
     warnings: list[str] = field(default_factory=list)
 
@@ -169,18 +190,15 @@ async def _find_offers(
     report: Report,
     tour: TourOffer | None,
 ) -> Found:
-    flights: list[FlightOffer] = []
-    nearby: list[FlightOffer] = []
-    warnings: list[str] = []
+    air = Flights()
+    ways: list[FlightOffer | None] = [None]
     if brief.transport == "plane":
         report("Porównuję ceny lotów")
-        flights, nearby, warnings = await _flights(engine, brief)
-        by_dates = cheapest_per_dates(flights)[: DATE_OPTIONS_WITH_TOUR if tour else DATE_OPTIONS]
-        if not by_dates:
-            return Found(nearby=nearby, warnings=warnings)
-        ways = by_dates
-    else:
-        ways = [None]
+        air = await _flights(engine, brief)
+        ways = _date_options(air, brief, tour)
+        if not ways:
+            return Found(nearby=air.nearby, warnings=air.warnings)
+    flights, nearby, warnings = air.offers, air.nearby, air.warnings
 
     nights = _blocks(ways, brief, tour)
     if not nights:
@@ -219,17 +237,80 @@ async def _find_offers(
             warnings=warnings,
         )
 
+    found = shortlist(pairs, brief)
+    searched = {way.dates for way in ways if way}
+    notable = {what: f for what, f in air.notable.items() if f.dates in searched}
+    return Found(
+        flights=_unique_by_id([*found.flights, *notable.values()]),
+        stays=found.stays,
+        suggestions=found.suggestions,
+        nearby=nearby,
+        notable=notable,
+        pool=[*flights, *_worth_keeping(stays, found.stays)],
+        airbnb_url=airbnb_url,
+        warnings=list(dict.fromkeys(warnings)),
+    )
+
+
+def shortlist(pairs: list[Pair], brief: TripBrief) -> Found:
+    """The suggested variants and the few other offers that the model may swap them for."""
     suggestions = suggest(pairs, brief)
     cheapest = suggestions["cheapest"]
     best = [(s.check_in, s.check_out) for s in cheapest.stays]
+    flights = _unique_by_id([p.flight for p in pairs if p.flight])
+    stays = _unique_by_id([stay for p in pairs for stay in p.stays])
     return Found(
         flights=_short_flights(flights, cheapest.dates, suggestions),
         stays=_short_stays(stays, best, suggestions, brief),
         suggestions=suggestions,
-        nearby=nearby,
-        airbnb_url=airbnb_url,
-        warnings=list(dict.fromkeys(warnings)),
     )
+
+
+def _worth_keeping(stays: list[StayOffer], shown: list[StayOffer]) -> list[StayOffer]:
+    """Every search brings hundreds of stays, and nobody will ever ask for most of them."""
+    by_dates: dict[Dates, list[StayOffer]] = {}
+    for stay in sorted(stays, key=lambda s: s.total_price):
+        by_dates.setdefault((stay.check_in, stay.check_out), []).append(stay)
+    cheap = [stay for offers in by_dates.values() for stay in offers[:CHEAP_KEPT]]
+    return _unique_by_id([*shown, *cheap, *good_stays(stays)])
+
+
+async def find_more_stays(
+    engine: SearchEngine, brief: TripBrief, nights: Iterable[Dates]
+) -> list[StayOffer]:
+    """Well rated stays away from the centre, where the first search did not look.
+
+    One question about the centre returns the 25 most popular hotels, whatever the page.
+    """
+    shore, _ = await _beaches(engine, brief)
+    # Places along the whole shore, not four next to each other.
+    points = shore[:: max(1, len(shore) // 4)][:4] or await engine.points_around(brief.destination)
+    async with _Stays(engine, brief) as asked:
+        wishes: list[Wish] = [(dates, "8.0", None, point) for dates in nights for point in points]
+        stays, _, _ = await _stays(asked, wishes, required=False)
+    measure_beach(stays, shore)
+    return stays
+
+
+def _date_options(air: Flights, brief: TripBrief, tour: TourOffer | None) -> list[FlightOffer]:
+    """One flight for each pair of dates that gets a search for stays.
+
+    The cheapest dates often have only flights with two stops, while a day later there is one
+    with one stop for a little more. Without stays on that day nobody would ever see it.
+    """
+    count, more = DATE_OPTIONS, MORE_DATES
+    if tour:
+        count, more = DATE_OPTIONS_WITH_TOUR, MORE_DATES_WITH_TOUR
+    options = cheapest_per_dates(air.offers)[:count]
+    budget = brief.total_budget()
+    known = {o.dates for o in options}
+    for flight in air.notable.values():
+        # A flight that takes the whole budget leaves nothing for the stay.
+        if more and flight.dates not in known and (not budget or flight.total_price < budget):
+            options.append(flight)
+            known.add(flight.dates)
+            more -= 1
+    return options
 
 
 def _better(dates: Dates, around: Point | None = None) -> list[Wish]:
@@ -242,11 +323,12 @@ def _all_better(nights: list[Dates], shore: Point | None) -> list[Wish]:
     return [wish for around in places for dates in nights for wish in _better(dates, around)]
 
 
-async def _flights(
-    engine: SearchEngine, brief: TripBrief
-) -> tuple[list[FlightOffer], list[FlightOffer], list[str]]:
-    """Flights for the trip note, better ones on nearby dates, and warnings."""
+async def _flights(engine: SearchEngine, brief: TripBrief) -> Flights:
+    """Flights for the trip note and better ones on nearby dates."""
     query = brief.flight_query()
+    # The city they named first is usually home. A cheaper airport would hide it completely.
+    home = query.model_copy(update={"origins": query.origins[:1]})
+    several = len(query.origins) > 1
     wider = query.model_copy(
         update={
             "flex_days": query.flex_days + NEARBY_DAYS,
@@ -256,8 +338,11 @@ async def _flights(
             "latest": None,
         }
     )
-    results, others = await asyncio.gather(
-        engine.flights(query), engine.flights(wider, compare=False), return_exceptions=True
+    results, others, *from_home = await asyncio.gather(
+        engine.flights(query),
+        engine.flights(wider, compare=False),
+        *([engine.flights(home, compare=False)] if several else []),
+        return_exceptions=True,
     )
     if isinstance(results, BaseException):
         raise results
@@ -280,15 +365,37 @@ async def _flights(
                 warnings = [*warnings, str(answer)]
             else:
                 raise answer
+    start: set[str] = set()
+    for answer in from_home:
+        if isinstance(answer, FlightResults):
+            known = {o.flight_key for o in offers}
+            offers = [*offers, *(o for o in answer.offers if o.flight_key not in known)]
+            start = {o.outbound[0].from_airport for o in answer.offers}
+        elif not isinstance(answer, ProviderError):
+            raise answer
     offers = sorted(offers, key=lambda o: o.total_price)
     if not brief.accept_tiring:
         offers, skipped = _without_tiring(offers)
         warnings = [*warnings, *skipped]
+    found = Flights(offers, [], _notable(offers, query.origins[0], start), warnings)
     if isinstance(others, FlightResults):
-        return offers, _better_nearby(offers, others.offers), warnings
-    if not isinstance(others, ProviderError):
+        found.nearby = _better_nearby(offers, others.offers)
+    elif not isinstance(others, ProviderError):
         raise others
-    return offers, [], warnings
+    return found
+
+
+def _notable(offers: list[FlightOffer], home: str, airports: set[str]) -> dict[str, FlightOffer]:
+    """The cheapest flight of each kind that people gladly pay a little more for."""
+    good = [o for o in offers if not o.tiring]
+    kinds: dict[str, Callable[[FlightOffer], bool]] = {
+        "with at most one stop": lambda o: stops(o) <= 1,
+        f"from {home}": lambda o: o.outbound[0].from_airport in airports,
+        "direct": is_direct,
+    }
+    # `offers` are sorted by the price.
+    cheapest = {what: next(filter(test, good), None) for what, test in kinds.items()}
+    return {what: o for what, o in cheapest.items() if o and o is not offers[0]}
 
 
 def _without_tiring(offers: list[FlightOffer]) -> tuple[list[FlightOffer], list[str]]:
@@ -433,12 +540,12 @@ def _pairs_with_tour(
 
 def _contenders(stays: list[StayOffer], brief: TripBrief) -> list[StayOffer]:
     pairs = [Pair(None, s) for s in sorted(stays, key=lambda s: s.total_price)]
-    picked = pairs[:4] + [p for p in pairs if _has_good_stay(p)][:3]
+    picked = pairs[:4] + [p for p in pairs if has_good_stay(p)][:3]
     picked += [p for p in pairs if _has_great_stay(p)][:3]
     picked += [p for p in pairs if _has_great_stay(p) and _has_high_standard(p)][:3]
     if brief.near:
         close = [p for p in pairs if all(NEAR[near_wish(n)](p) for n in brief.near)]
-        picked += [p for p in close if _has_good_stay(p)][:3]
+        picked += [p for p in close if has_good_stay(p)][:3]
         picked += [p for p in close if _has_great_stay(p)][:3]
     return _unique_by_id([p.stay for p in picked])
 
@@ -460,16 +567,21 @@ def best_left(
 ) -> Pair | None:
     """The best of the pairs that meet the most wishes of this variant.
 
-    A hotel that is already on another card comes last: three cards should be three choices.
+    Three cards should be three choices, so a hotel that is already on another card may come back
+    only with a better flight, and then only when no other hotel is as good. Sometimes there is
+    nothing like that, and two honest cards are better than three.
     """
     taken = list(taken)
-    hotels = {p.stay.name for p in taken}
-    left = [p for p in pairs if p not in taken and not (p.flight and p.flight.tiring)]
+    left = [
+        p
+        for p in pairs
+        if not (p.flight and p.flight.tiring) and not any(map(partial(repeats, p), taken))
+    ]
     if not left:
         return None
 
     def rank(pair: Pair) -> tuple[tuple[bool, int], bool]:
-        return standard(kind, pair, brief), pair.stay.name not in hotels
+        return standard(kind, pair, brief), not any(_same_stays(pair, other) for other in taken)
 
     top = max(map(rank, left))
     equal = [p for p in left if rank(p) == top]
@@ -481,6 +593,32 @@ def best_left(
         return min(equal, key=lambda p: p.total)
     # More money has to buy something: a tenth of the budget is worth a 0.12 better rating.
     return max(affordable, key=lambda p: (_comfort(p) - 1.2 * float(p.total / full), -p.total))
+
+
+def repeats(pair: Pair, other: Pair) -> bool:
+    """The same hotel without a better flight: a second card would say nothing new."""
+    return _same_stays(pair, other) and not flight_gains(pair, other)
+
+
+def _same_stays(pair: Pair, other: Pair) -> bool:
+    return [s.name for s in pair.stays] == [s.name for s in other.stays]
+
+
+def flight_gains(pair: Pair, other: Pair) -> list[str]:
+    """What is better in the flight of the first pair, in Polish, for the card."""
+    mine, theirs = pair.flight, other.flight
+    if not mine or not theirs or mine.id == theirs.id:
+        return []
+    found = []
+    if is_direct(mine) and not is_direct(theirs):
+        found.append("lot bez przesiadek")
+    elif stops(mine) < stops(theirs):
+        found.append(f"mniej przesiadek w jedną stronę: {stops(mine)} zamiast {stops(theirs)}")
+    if has_easy_flight(pair) and not has_easy_flight(other):
+        found.append("wygodniejsze godziny lotu")
+    if returns_elsewhere(theirs) and not returns_elsewhere(mine):
+        found.append("powrót na to samo lotnisko")
+    return found
 
 
 def _comfort(pair: Pair) -> float:
@@ -531,7 +669,7 @@ def _is_rated(stay: StayOffer, rating: float) -> bool:
     return (stay.rating or 0) >= rating and (stay.reviews or 0) >= MIN_REVIEWS
 
 
-def _has_good_stay(pair: Pair) -> bool:
+def has_good_stay(pair: Pair) -> bool:
     return all(_is_rated(s, GOOD_RATING) and not is_shared(s) for s in pair.stays)
 
 
@@ -617,7 +755,7 @@ def cheapest_stays(stays: Iterable[StayOffer]) -> dict[Dates, StayOffer]:
 
 def good_stays(stays: Iterable[StayOffer]) -> list[StayOffer]:
     """Those good enough for the sensible variant."""
-    return [s for s in stays if _has_good_stay(Pair(None, s))]
+    return [s for s in stays if has_good_stay(Pair(None, s))]
 
 
 def _unique_by_id[T: (FlightOffer, StayOffer)](offers: list[T]) -> list[T]:
@@ -631,7 +769,7 @@ NEAR: dict[str, Callable[[Pair], bool]] = {
 
 WISHES: dict[str, dict[str, Callable[[Pair], bool]]] = {
     "sensible": {
-        "stay rated 8.0 or more": _has_good_stay,
+        "stay rated 8.0 or more": has_good_stay,
         "easy flight hours": has_easy_flight,
         "home to the same airport": _has_same_airport,
     },

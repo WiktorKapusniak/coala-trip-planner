@@ -147,6 +147,50 @@ async def test_places_already_on_cards_are_marked(talk):  # noqa: F811
     assert marked == ["Katania, Włochy"]
 
 
+async def test_changed_airport_prices_the_shown_places_again(talk):  # noqa: F811
+    class FromTwoCities(Explorer):
+        async def explore(self, query, country):
+            found = await super().explore(
+                query.model_copy(update={"destination": "Sicily"}), country
+            )
+            if "Kraków" in query.origins:
+                found[0] = found[0].model_copy(update={"flight": flight(400)})
+            return [c for c in found if query.destination in ("Sicily", c.city)]
+
+    look = {"when": {"first_day": "2027-05-08", "last_day": "2027-05-15"}, "nights": 7}
+    picks = [{"number": "D1", "why": "Etna"}, {"number": "D2", "why": "Targi"}]
+    model = Script(
+        lines=[
+            call("update_trip_brief", changes={"origins": ["Warszawa"], "adults": 2}),
+            call("check_destinations", treat=None, areas=[{"name": "Sicily"}], **look),
+            call("show_destinations", picks=picks),
+            AIMessage("Co wybierasz?"),
+            call("update_trip_brief", changes={"origins": ["Warszawa", "Kraków"]}),
+            call("show_destinations", picks=picks),
+            call("recheck_destinations"),
+            call("show_destinations", picks=[{"number": "D3", "why": "Etna"}]),
+            call("recheck_destinations"),
+            AIMessage("Katania potaniała"),
+        ]
+    )
+    chat = talk(model, monthly_limit_per_user_usd=100, monthly_limit_usd=100)
+    chat.service._engine = FromTwoCities(FLIGHTS, STAYS)
+    await chat.say("gdzieś, gdzie ciepło, w maju")
+    view = (await chat.say("mogę też z Krakowa"))[-1]["view"]
+    note, refused, again, _, nothing = [
+        m.text for m in model.seen[-1] if isinstance(m, ToolMessage)
+    ][3:]
+    assert "Call recheck_destinations before" in note
+    assert "D1, D2 have prices for the old note" in refused
+    first, second = again.splitlines()[1:3]
+    assert first.startswith("D3 | Katania, Włochy") and first.endswith("CHEAPER by 500 PLN")
+    assert second.startswith("D4 | Palermo, Włochy") and second.endswith("price as before")
+    # Palermo was checked and left out by the model, so nothing on the screen has an old price.
+    assert "Nothing to price again" in nothing
+    [card] = [e["ideas"] for e in view["entries"] if e["role"] == "ideas"][-1]["cards"]
+    assert (Decimal(card["old_price"]), Decimal(card["total_price"])) == (2400, 1900)
+
+
 async def test_kiwi_is_asked_for_one_easy_flight_to_each_city():
     answer = load("kiwi_warsaw_barcelona.json")
     tool = FakeTool({"itineraries": []}, answer)

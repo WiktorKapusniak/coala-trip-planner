@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.context import AgentContext, Runtime, answer
 from app.agent.finder import Pair, offer_ids
-from app.agent.state import TripBrief, brief_of
+from app.agent.state import TripBrief, brief_of, searched_part
 from app.agent.tour_card import TourCard, outings_of
 from app.models import Proposal, Trip
 from app.search.providers.base import ProviderError
@@ -203,10 +203,6 @@ async def save_day_plan(days: list[PlanDay], runtime: Runtime) -> Command:
 
 
 PLAN_TOOLS = [find_matches, choose_variant, save_day_plan]
-
-
-def searched_part(brief: TripBrief) -> dict[str, Any]:
-    return brief.model_dump(exclude={"budget", "budget_per_person", "style", "rejected"})
 
 
 def is_outdated(proposal: Proposal, brief: TripBrief, kind: str) -> bool:

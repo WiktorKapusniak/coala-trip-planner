@@ -2,6 +2,7 @@ import asyncio
 import logging
 from dataclasses import replace
 from decimal import Decimal
+from math import cos, radians
 from urllib.parse import quote, urlencode
 
 from app.search.airports import airports_of
@@ -34,6 +35,7 @@ MAX_FLIGHTS = 20
 # The cheapest first, so a short list would lose the good ones behind the cheap flats.
 MAX_STAYS = 60
 MAX_DATES = 5
+OUTSKIRTS_KM = 3
 TRIP_DATE_OPTIONS = 3
 STAYS_PER_DATE = 3
 # Two purchases instead of one have to be worth it.
@@ -254,6 +256,16 @@ class SearchEngine:
             raise ProviderError("Nie wiem, gdzie są tam plaże")
         centre = (place.latitude, place.longitude)
         return sorted(await self._beaches.around(place), key=lambda p: distance(centre, p))
+
+    async def points_around(self, destination: str) -> list[Point]:
+        """Four points a few kilometres from the centre, one in each direction."""
+        place = await self._places.resolve(destination)
+        if place.latitude is None or place.longitude is None:
+            return []
+        north = OUTSKIRTS_KM / 111  # A degree of latitude is 111 km everywhere.
+        east = north / max(cos(radians(place.latitude)), 0.1)
+        steps = [(north, 0), (-north, 0), (0, east), (0, -east)]
+        return [(place.latitude + a, place.longitude + b) for a, b in steps]
 
     async def tours(self, query: TourQuery) -> TourResults:
         """Guided tours at the destination, the ones that fit best first."""

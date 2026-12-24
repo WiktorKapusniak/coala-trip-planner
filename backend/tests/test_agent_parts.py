@@ -95,6 +95,7 @@ class FakeEngine:
     def __init__(self, flights, stays, nearby=()) -> None:
         self.offers, self.hotels, self.nearby = flights, stays, list(nearby)
         self.trips: list[TourOffer] = []
+        self.outskirts: list[StayOffer] = []
         self.flight_queries, self.stay_queries, self.tour_queries = [], [], []
         self.asked = asyncio.Event()
 
@@ -116,6 +117,9 @@ class FakeEngine:
         fits = [o for o in self.offers if len(o.outbound) <= most + 1]
         return FlightResults(offers=fresh(fits))
 
+    async def points_around(self, destination: str) -> list:
+        return [(41.4, 2.2)]
+
     async def stays(self, query, around=None) -> StayResults:
         self.stay_queries.append(query)
         self.around = around
@@ -123,7 +127,7 @@ class FakeEngine:
             raise self.hotels
         fits = [
             h
-            for h in self.hotels
+            for h in (self.outskirts if around == (41.4, 2.2) else self.hotels)
             if (h.check_in, h.check_out) == (query.check_in, query.check_out)
             and h.rating >= float(query.min_rating or 0)
             and h.stars >= (query.min_stars or 0)
@@ -467,3 +471,65 @@ async def test_beaches_come_from_the_second_server_and_are_remembered():
     assert len(set(asked)) == len(asked) == 2
     assert nearest((1.0, 2.001), found) == 111
     assert nearest((1.0, 2.0), []) is None
+
+
+def day(first: int, nights: int = 7) -> dict[str, date]:
+    return {"start": date(2027, 5, first), "end": date(2027, 5, first + nights)}
+
+
+FLEXIBLE = BRIEF.model_copy(update={"flex_days": 5})
+
+
+async def test_easier_flight_on_other_dates_gets_its_own_stays():
+    """The three cheapest dates had only two stops, so nobody saw the flight a day later."""
+    cheap = [flight(400 + n, stops=2, **day(4 + n)) for n in range(3)]
+    easy = flight(600, stops=1, **day(10))
+    hotels = [stay(1500 + n, 8.6, **day(first)) for n, first in enumerate((4, 5, 6, 10))]
+    found = await find_offers(FakeEngine([*cheap, easy], hotels), FLEXIBLE, print)
+    assert found.suggestions["cheapest"].flight.total_price == 400
+    assert found.suggestions["comfortable"].flight.total_price == 600
+    assert found.notable["with at most one stop"].total_price == 600
+    numbers = {str(o.id): f"X{i}" for i, o in enumerate([*found.flights, *found.stays])}
+    assert "with at most one stop, 200 PLN more" in describe(found, numbers, FLEXIBLE)
+
+
+async def test_easy_flight_above_the_budget_is_not_worth_a_search():
+    cheap = [flight(400 + n, stops=2, **day(4 + n)) for n in range(3)]
+    engine = FakeEngine([*cheap, flight(6000, **day(10))], [stay(1500, 8.6, **day(4))])
+    found = await find_offers(engine, FLEXIBLE, print)
+    assert date(2027, 5, 10) not in {q.check_in for q in engine.stay_queries}
+    assert found.notable == {}
+
+
+async def test_flight_from_the_city_named_first_is_always_compared():
+    def from_gdansk(offer: FlightOffer) -> FlightOffer:
+        offer.outbound[0].from_airport = offer.inbound[-1].to_airport = "GDN"
+        return offer
+
+    class TwoCities(FakeEngine):
+        async def flights(self, query, compare=True):
+            found = await super().flights(query, compare)
+            home = query.origins == ["Gdańsk"]
+            found.offers = [
+                o for o in found.offers if (o.outbound[0].from_airport == "GDN") == home
+            ]
+            return found
+
+    home = from_gdansk(flight(700, **day(10)))
+    hotels = [stay(1500, 8.6, **day(first)) for first in (4, 5, 6, 10)]
+    engine = TwoCities([*(flight(400 + n, **day(4 + n)) for n in range(3)), home], hotels)
+    brief = FLEXIBLE.model_copy(update={"origins": ["Gdańsk", "Warszawa"]})
+    found = await find_offers(engine, brief, print)
+    assert found.notable["from Gdańsk"].total_price == 700
+    assert 700 in [f.total_price for f in found.flights]
+
+
+def test_the_same_hotel_comes_back_only_with_a_better_flight():
+    hotel = stay(1500, 8.6, stars=4)
+    dawn, morning = Pair(flight(400, hour=4), hotel), Pair(flight(600), hotel)
+    later = Pair(flight(650, hour=10), hotel)
+    assert list(suggest([dawn, morning, later], BRIEF)) == ["cheapest", "sensible"]
+    assert suggest([morning, later], BRIEF).keys() == {"cheapest"}
+    assert gains(morning, dawn) == ["wygodniejsze godziny lotu"]
+    fewer = Pair(flight(700, stops=1), hotel), Pair(flight(500, stops=2), hotel)
+    assert gains(*fewer)[0] == "mniej przesiadek w jedną stronę: 1 zamiast 2"

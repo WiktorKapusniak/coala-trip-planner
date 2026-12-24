@@ -42,5 +42,15 @@ async def save_search(
 
 async def load_offers(session: AsyncSession, ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, AnyOffer]:
     rows = await session.scalars(select(Offer).where(Offer.id.in_(set(ids))))
+    return {row.id: _read(row) for row in rows}
+
+
+async def load_searches(session: AsyncSession, ids: Iterable[uuid.UUID]) -> list[AnyOffer]:
+    """All offers of these searches, the cheapest first."""
+    wanted = select(Offer).where(Offer.search_id.in_(set(ids))).order_by(Offer.total_price)
+    return [_read(row) for row in await session.scalars(wanted)]
+
+
+def _read(row: Offer) -> AnyOffer:
     models = {"flight": FlightOffer, "stay": StayOffer, "tour": TourOffer}
-    return {row.id: models[row.kind].model_validate(row.details) for row in rows}
+    return models[row.kind].model_validate(row.details)

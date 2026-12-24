@@ -158,6 +158,49 @@ async def test_model_cannot_replace_the_cheapest_or_invent_offers(talk):
     assert Decimal(shown[0]["proposal"]["variants"][0]["total_price"]) == 1400
 
 
+def cards_of(view: dict) -> list[list[tuple[str, str]]]:
+    shown = [e["proposal"] for e in view["entries"] if e["role"] == "proposal"]
+    return [[(v["kind"], v["stay"]["name"]) for v in p["variants"]] for p in shown]
+
+
+async def test_others_come_from_saved_offers_and_then_from_further_away(talk):
+    pick = {"flight": "F2", "stay": "S2", "why": "x"}
+    model = Script(
+        lines=[
+            call("update_trip_brief", changes=NOTE | {"budget": 3000}),
+            call("search_offers"),
+            call("show_more", what="stays"),
+            call("propose_trip", cheapest_why="x", sensible=pick, comfortable=None),
+            AIMessage("Wybierz"),
+            call("show_more", what="stays"),
+            call("propose_trip", cheapest_why="x", sensible=None, comfortable=None),
+            AIMessage("Droższy, ale lepszy"),
+            call("show_more", what="stays"),
+            call("propose_trip", cheapest_why="x", sensible=pick, comfortable=None),
+            AIMessage("Wracam do pierwszych"),
+        ]
+    )
+    chat = talk(model, monthly_limit_per_user_usd=100, monthly_limit_usd=100)
+    await chat.say("hej")
+    chat.engine.outskirts = [stay(3500, 9.2, stars=4)]
+    view = (await chat.say("jakieś inne?"))[-1]["view"]
+    answers = [m.text for m in model.seen[-1] if isinstance(m, ToolMessage)]
+    assert "Nothing is on the cards yet" in answers[2]
+    # The stay for 3000 was saved, but over the budget, so the code looked further as well.
+    assert "Hotel 3000" in answers[4] and "S4 | 3500" in answers[4]
+    assert "Next to the dearest card so far, 2100 PLN" in answers[4]
+    assert "cheapest: 1300 PLN more, and it is better in: ocena gości 9 zamiast 8,2" in answers[4]
+    assert "All new ones are over the budget" in answers[4]
+    assert cards_of(view)[1] == [("cheapest", "Hotel 3000")]
+    last = [e["proposal"] for e in view["entries"] if e["role"] == "proposal"][-1]
+    assert "Najtańsza podróż z wcześniejszych kart kosztuje 1400 zł" in last["warnings"][-1]
+    searches = len(chat.engine.stay_queries)
+    view = (await chat.say("a jeszcze inne?"))[-1]["view"]
+    assert len(chat.engine.stay_queries) == searches  # Looking further once is enough.
+    # Going back to a stay from the first cards compares all offers again.
+    assert cards_of(view)[2] == cards_of(view)[0]
+
+
 async def test_changing_the_note_makes_old_offers_useless(talk):
     pick = {"flight": "F1", "stay": "S1", "why": "x"}
     model = Script(

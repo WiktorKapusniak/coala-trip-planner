@@ -7,6 +7,7 @@ import pytest
 from app.search.engine import SearchEngine, airbnb_url
 from app.search.google_link import google_link
 from app.search.providers.base import ProviderError
+from app.search.providers.beaches import distance
 from app.search.providers.kiwi import KiwiFlights
 from app.search.providers.serpapi import SerpApiFlights
 from app.search.providers.skiplagged import SkiplaggedFlights
@@ -292,3 +293,9 @@ def test_google_link_opens_the_chosen_flight():
         "Ny0wNS0wOBoDQUdQKgJGUjIENzAxMmoHCAESA0tUV3IHCAESA0FHUBpAEgoyMDI3LTA1LTE1IiAKA0FHUBIKMjAyNy0w"
         "NS0xNRoDS1RXKgJGUjIENzAxMWoHCAESA0FHUHIHCAESA0tUV0ABQAFIAXABmAEB&hl=pl&gl=pl&curr=PLN"
     )
+
+
+async def test_points_around_lie_a_few_kilometres_from_the_centre():
+    points = await engine().points_around("Barcelona")
+    centre = (BARCELONA.latitude, BARCELONA.longitude)
+    assert [round(distance(centre, p) / 1000) for p in points] == [3, 3, 3, 3]

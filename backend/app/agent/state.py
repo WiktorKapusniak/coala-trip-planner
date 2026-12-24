@@ -310,3 +310,8 @@ class CoalaState(AgentState):
 
 def brief_of(state: dict[str, Any]) -> TripBrief:
     return TripBrief.model_validate(state.get("brief") or {})
+
+
+def searched_part(brief: TripBrief) -> dict[str, Any]:
+    """The part of the note the offers depend on. A change here makes the old ones useless."""
+    return brief.model_dump(exclude={"budget", "budget_per_person", "style", "rejected"})
