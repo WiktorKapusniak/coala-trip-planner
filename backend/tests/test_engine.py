@@ -296,6 +296,6 @@ def test_google_link_opens_the_chosen_flight():
 
 
 async def test_points_around_lie_a_few_kilometres_from_the_centre():
-    points = await engine().points_around("Barcelona")
+    points = await engine(FakeTool()).points_around("Barcelona")
     centre = (BARCELONA.latitude, BARCELONA.longitude)
     assert [round(distance(centre, p) / 1000) for p in points] == [3, 3, 3, 3]
