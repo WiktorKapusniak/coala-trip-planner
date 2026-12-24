@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.agent.chat import ChatService, ChatView, Event
+from app.agent.chat import BUSY, Busy, ChatService, ChatView, Event, NoteEdit, NoteNotChanged
 from app.agent.costs import STAND_IN, spent_this_month
 from app.agent.plan_tools import Kind
 from app.agent.state import TripBrief
@@ -152,6 +152,19 @@ async def start_conversation(chat: Chat, session: Session, user_key: UserKey) ->
 @router.get("/conversations/{conversation_id}")
 async def read_conversation(conversation_id: ConversationId, chat: Chat) -> ChatView:
     return await chat.view(conversation_id)
+
+
+@router.patch("/conversations/{conversation_id}/note")
+async def edit_note(
+    conversation_id: ConversationId, edit: NoteEdit, chat: Chat, user_key: UserKey
+) -> ChatView:
+    """Changes the trip note without the language model, but not while it is answering."""
+    try:
+        return await chat.edit_note(conversation_id, user_key, edit)
+    except Busy as error:
+        raise HTTPException(409, BUSY) from error
+    except NoteNotChanged as error:
+        raise HTTPException(422, str(error)) from error
 
 
 @router.post(

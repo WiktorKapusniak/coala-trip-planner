@@ -92,13 +92,8 @@ async def update_trip_brief(changes: BriefChanges, runtime: Runtime) -> Command:
     async with runtime.context.sessions() as session:
         await note_rejected(session, runtime.context.user_key, before, after)
     update: dict[str, Any] = {"brief": after.model_dump(mode="json")}
-    if priced_part(before) != priced_part(after):
-        update["ideas"] = with_old_prices(runtime.state)
-    if searched_part(before) != searched_part(after):
-        # Old offers answer an old question, so their numbers stop working.
-        update |= {"found": {}, "chosen": False}
-    update |= (gone := forget_tours(before, after))
-    if gone and (runtime.state.get("outings") or before.tour):
+    update |= out_of_date(runtime.state, before, after)
+    if "outings" in update and (runtime.state.get("outings") or before.tour):
         places.append("The tours are gone from the trip. Offer to look for them again.")
     if card and not (before.departure_date or before.period or changes.departure_date):
         places.append("The dates come from the card of this place. Tell the user which they are.")
@@ -119,6 +114,17 @@ async def update_trip_brief(changes: BriefChanges, runtime: Runtime) -> Command:
     else:
         status = "Complete: call search_offers."
     return answer(runtime, "\n".join([f"Saved. Trip note: {note}", *places, status]), **update)
+
+
+def out_of_date(state: dict[str, Any], before: TripBrief, after: TripBrief) -> dict[str, Any]:
+    """What stops being true after a change of the note, as an update of the state."""
+    update: dict[str, Any] = {}
+    if priced_part(before) != priced_part(after):
+        update["ideas"] = with_old_prices(state)
+    if searched_part(before) != searched_part(after):
+        # Old offers answer an old question, so their numbers stop working.
+        update |= {"found": {}, "chosen": False}
+    return update | forget_tours(before, after)
 
 
 def _about_time(changes: BriefChanges, brief: TripBrief) -> list[str]:

@@ -128,7 +128,10 @@ not start.
    they were left out, the flights and matches with their real hours, and makes the
    map links.
 
-9. "Pobierz PDF" downloads the chosen variant: tickets, stay, costs, links and the plan of the days.
+9. The model may end a question with two to four ready answers. Code cuts them out of the text, drops
+   those with a price and sends them to the screen in a separate field, for buttons.
+   `PATCH /api/conversations/{id}/note` changes the trip note from the screen without the model.
+10. "Pobierz PDF" downloads the chosen variant: tickets, stay, costs, links and the plan of the days.
    No model takes part. The server reads the saved offers, fills the template in `backend/app/pdf/`
    and WeasyPrint turns it into pages. Only the owner of the trip can download it.
 

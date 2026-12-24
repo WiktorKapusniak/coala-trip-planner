@@ -6,14 +6,15 @@ import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Any, Literal
+from typing import Annotated, Any, Literal, Self
 
 from langchain_core.messages import AIMessage, AIMessageChunk, AnyMessage, HumanMessage, ToolMessage
 from langgraph.graph.state import CompiledStateGraph
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.agent.answers import Letters, split_answers
 from app.agent.compare import gains
 from app.agent.context import AgentContext
 from app.agent.explorer import Idea
@@ -22,19 +23,23 @@ from app.agent.finder import Pair, offer_ids
 from app.agent.idea_tools import latest_idea, with_destination
 from app.agent.plan_tools import Kind, chosen_cost, cost_of_trip, is_outdated, save_choice
 from app.agent.profile import load_profile
-from app.agent.state import TripBrief, brief_of
+from app.agent.state import Age, BriefChanges, Near, Rating, TripBrief, brief_of
+from app.agent.tools import out_of_date
 from app.agent.tour_card import TourCard, cost_of, forget_tours, outings_of
 from app.agent.tour_tools import add_to_trip, remove_from_trip
 from app.models import Proposal, Trip
 from app.search.airlines import AirlineLink, airline_links
 from app.search.engine import SearchEngine
+from app.search.providers.base import ProviderError
 from app.search.providers.openfootball import Fixtures
 from app.search.repository import AnyOffer, load_offers
-from app.search.schemas import FlightOffer, StayOffer
+from app.search.schemas import FlightOffer, PlaceName, StayOffer
 
 log = logging.getLogger(__name__)
 
 BUSY = "Jeszcze odpowiadam na poprzednią wiadomość. Poczekaj chwilę."
+RETRY_FIRST = "Ostatnia odpowiedź jest przerwana. Najpierw naciśnij „Spróbuj ponownie”."
+WRONG_NOTE = "Tak się nie da. Sprawdź daty i liczbę osób."
 NOTHING_TO_RETRY = "Ta rozmowa nie ma przerwanej odpowiedzi. Napisz, co dalej."
 # docker-compose.yml gives the server a little more time than this before stopping it by force.
 FINISH_SECONDS = 90
@@ -131,6 +136,52 @@ class ChatView(BaseModel):
     chosen: ChosenVariant | None = None
     outings: Outings = Outings()
     can_retry: bool = False
+    # Ready answers to the last question of the agent.
+    answers: list[str] = []
+    # The note is complete, but there are no offers for it: it was changed by hand, for example.
+    search_needed: bool = False
+
+
+class NoteEdit(BaseModel):
+    """What the user may change in the note without writing. A field left out keeps its value."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    origins: Annotated[list[PlaceName], Field(min_length=1, max_length=3)] | None = None
+    destination: PlaceName | None = None
+    departure_date: date | None = None
+    return_date: date | None = None
+    adults: int | None = None
+    children_ages: list[Age] | None = None
+    rooms: int | None = None
+    cabin_bags: int | None = None
+    checked_bags: int | None = None
+    max_stops: int | None = None
+    min_rating: Rating | None = None
+    min_stars: int | None = None
+    near: list[Near] | None = None
+    budget: int | None = None
+    budget_per_person: bool | None = None
+    forget: list[Literal["max_stops", "min_rating", "min_stars", "budget"]] = []
+
+    @model_validator(mode="after")
+    def check(self) -> Self:
+        if (self.departure_date is None) != (self.return_date is None):
+            raise ValueError("give both dates")
+        if self.departure_date and self.return_date <= self.departure_date:
+            raise ValueError("return_date must be after departure_date")
+        self.changes()
+        return self
+
+    def changes(self) -> BriefChanges:
+        """The limits of each field are there, so they are checked once and in one place."""
+        return BriefChanges.model_validate(self.model_dump(exclude_none=True))
+
+    def apply(self, brief: TripBrief) -> TripBrief:
+        if self.departure_date:
+            # The user picked the days on the screen, so the loose time from before is gone.
+            brief = brief.model_copy(update={"period": None, "nights": None})
+        return brief.updated(self.changes())
 
 
 class Event(BaseModel):
@@ -146,6 +197,14 @@ class Event(BaseModel):
 
 
 class NothingToRetry(Exception):
+    pass
+
+
+class NoteNotChanged(Exception):
+    """The message is in Polish, for the screen."""
+
+
+class Busy(Exception):
     pass
 
 
@@ -235,13 +294,45 @@ class ChatService:
             if not state.get("messages"):
                 async with self._sessions() as session:
                     known = await load_profile(session, user_key)
-                brief = known.note()
+                # The note is not empty when the user filled it in before writing anything.
+                brief = brief if state else known.note()
                 message = _user_message(text, brief, known=known.for_model())
                 return {"messages": [message], "brief": brief.model_dump(mode="json")}
             return {"messages": [_user_message(text, brief, outings=outings_of(state))]}
 
         async for event in self._answer(conversation_id, user_key, prepare):
             yield event
+
+    async def edit_note(
+        self, conversation_id: uuid.UUID, user_key: str, edit: NoteEdit
+    ) -> ChatView:
+        """Changes the trip note from the screen. The model takes no part, so it is quick and free.
+        It reads the new note with the next message."""
+        if conversation_id in self._running:
+            raise Busy
+        config = _config(conversation_id)
+        saved = await self._agent.aget_state(config)
+        if saved.next:
+            raise NoteNotChanged(RETRY_FIRST)
+        state = saved.values
+        before = brief_of(state)
+        if not state:
+            async with self._sessions() as session:
+                before = (await load_profile(session, user_key)).note()
+        try:
+            after = edit.apply(before)
+            after.check()
+            for name in {after.destination, *after.origins} - {before.destination, *before.origins}:
+                await self._engine.check_place(name)
+        except ProviderError as error:
+            raise NoteNotChanged(str(error)) from error
+        except ValueError as error:
+            raise NoteNotChanged(WRONG_NOTE) from error
+        # After "model" there is nothing left to do, so the conversation waits for a message.
+        update = out_of_date(state, before, after) | {"brief": after.model_dump(mode="json")}
+        await self._agent.aupdate_state(config, update, as_node="model")
+        await self._drop_old_steps(conversation_id)
+        return await self.view(conversation_id)
 
     async def retry(self, conversation_id: uuid.UUID, user_key: str) -> AsyncIterator[Event]:
         """Goes on from the step that failed. Everything before it is saved and not repeated."""
@@ -286,6 +377,7 @@ class ChatService:
             self._engine, self._fixtures, self._sessions, conversation_id, user_key
         )
         config = _config(conversation_id)
+        letters = Letters()
         try:
             async for mode, data in self._agent.astream(
                 await prepare(context, config),
@@ -299,7 +391,8 @@ class ChatService:
                 elif mode == "custom":
                     events.put_nowait(Event(type="status", text=data["status"]))
                 elif isinstance(data[0], AIMessageChunk) and data[0].text:
-                    events.put_nowait(Event(type="delta", text=data[0].text))
+                    if text := letters.add(data[0].id, data[0].text):
+                        events.put_nowait(Event(type="delta", text=text))
             await self._drop_old_steps(conversation_id)
         except NothingToRetry:
             events.put_nowait(Event(type="error", text=NOTHING_TO_RETRY))
@@ -339,11 +432,15 @@ class ChatService:
         messages: list[AnyMessage] = state.get("messages", [])
         proposals = await self._proposals(filter(None, map(_proposal_id, messages)))
         entries = []
+        answers: list[str] = []
         for message in messages:
+            answers = []
             if isinstance(message, HumanMessage):
                 entries.append(Entry(role="user", text=message.content[-1]["text"]))
             elif isinstance(message, AIMessage) and message.text.strip():
-                entries.append(Entry(role="assistant", text=message.text.strip()))
+                text, answers = split_answers(message.text)
+                if text:
+                    entries.append(Entry(role="assistant", text=text))
             elif proposal := proposals.get(_proposal_id(message)):
                 entries.append(Entry(role="proposal", proposal=proposal))
             elif ideas := _artifact(message).get("ideas"):
@@ -381,6 +478,8 @@ class ChatService:
             if trip
             else None,
             outings=outings,
+            answers=answers,
+            search_needed=bool(entries) and not brief.missing() and not state.get("found"),
         )
 
     async def _proposals(self, ids: Iterable[uuid.UUID]) -> dict[uuid.UUID | None, ProposalView]:
