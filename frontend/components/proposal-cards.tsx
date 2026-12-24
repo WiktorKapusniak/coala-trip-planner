@@ -34,6 +34,8 @@ export function ProposalCards(props: Props) {
   const { variants } = proposal;
   const selected = pressed ?? chosen?.kind;
   const recommended = variants.find((variant) => variant.kind === "sensible") ?? variants[0];
+  // With one card there is nothing to recommend it over.
+  const advised = variants.length > 1 && recommended.kind === "sensible" ? recommended : null;
   const [marked, setMarked] = useState(selected ?? recommended.kind);
   const [detailed, setDetailed] = useState<Kind>();
   const current = variants.find((variant) => variant.kind === marked) ?? recommended;
@@ -68,6 +70,10 @@ export function ProposalCards(props: Props) {
     );
   };
 
+  const withTours = (variant: Variant) =>
+    chosen?.kind === variant.kind &&
+    outings.cards.length > 0 && <WithTours chosen={chosen} currency={variant.currency} />;
+
   return (
     <section aria-label="Propozycje podróży" className="flex flex-col gap-4">
       <div className="hidden gap-4 @4xl:grid @4xl:grid-cols-[repeat(3,minmax(0,30rem))] @4xl:grid-rows-[repeat(5,auto)]">
@@ -79,7 +85,7 @@ export function ProposalCards(props: Props) {
             }`}
           >
             <header className="pb-4">
-              <Name variant={variant} recommended={variant === recommended} />
+              <Name variant={variant} recommended={advised === variant} />
               <Price variant={variant} className="mt-1 text-price" />
               <p className="mt-1.5 text-small text-pretty text-soft">{variant.why}</p>
               <ExtraMoney variant={variant} />
@@ -91,7 +97,7 @@ export function ProposalCards(props: Props) {
             <Stays variant={variant} />
             <Facts variant={variant} />
             <div className="flex flex-col justify-end gap-0.5">
-              <WithTours chosen={chosen?.kind === variant.kind ? chosen : null} outings={outings} currency={variant.currency} />
+              {withTours(variant)}
               {choice(variant, variant === recommended)}
               <button
                 type="button"
@@ -116,7 +122,7 @@ export function ProposalCards(props: Props) {
             className="press rounded-card bg-fill px-4.5 py-4 text-left ring-ink aria-pressed:ring-2"
           >
             <span className="flex items-start justify-between gap-3">
-              <Name variant={variant} recommended={variant === recommended} small />
+              <Name variant={variant} recommended={advised === variant} small />
               <Price variant={variant} className="text-card" />
             </span>
             <span className="mt-2.5 flex items-center gap-3">
@@ -129,7 +135,7 @@ export function ProposalCards(props: Props) {
             <Warnings variant={variant} />
           </button>
         ))}
-        <WithTours chosen={chosen?.kind === current.kind ? chosen : null} outings={outings} currency={current.currency} />
+        {withTours(current)}
         <div className="mt-1 flex items-end gap-2">
           <Button plain onClick={() => setDetailed(current.kind)} className="px-5!">
             Szczegóły
@@ -225,10 +231,9 @@ function inShort({ flight, stay }: Variant): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-type ToursProps = Pick<Props, "outings"> & { chosen: ChatView["chosen"]; currency: string };
+type ToursProps = { chosen: NonNullable<ChatView["chosen"]>; currency: string };
 
-function WithTours({ chosen, outings, currency }: ToursProps) {
-  if (!chosen || !outings.cards.length) return null;
+function WithTours({ chosen, currency }: ToursProps) {
   return (
     <p className="mb-1 flex flex-wrap justify-between gap-x-3 rounded-tile bg-white px-3.5 py-2.5 text-small font-semibold">
       <span>Razem z wycieczkami</span>
