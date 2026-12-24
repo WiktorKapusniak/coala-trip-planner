@@ -1,11 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "./button";
+import { IconButton } from "./button";
 
-type Props = { busy: boolean; hint: string; onSend: (text: string) => void };
+type Props = {
+  busy: boolean;
+  hint: string;
+  onSend: (text: string) => void;
+  /** The start screen: a large field on the photo with the yellow button of that screen. */
+  large?: boolean;
+  className?: string;
+};
 
-export function Composer({ busy, hint, onSend }: Props) {
+export function Composer({ busy, hint, onSend, large = false, className = "" }: Props) {
   const [text, setText] = useState("");
   const ready = !busy && text.trim() !== "";
 
@@ -21,11 +28,14 @@ export function Composer({ busy, hint, onSend }: Props) {
         event.preventDefault();
         submit();
       }}
-      className="glass flex items-end gap-2 rounded-[2.125rem] p-2 outline-ink focus-within:outline sm:p-2.5"
+      // The start screen opens with the cursor in this field, so its frame is quieter there.
+      className={`flex items-end gap-1 focus-within:outline-2 ${
+        large ? "outline-ink/35" : "outline-ink"
+      } ${className}`}
     >
       <textarea
         aria-label="Wiadomość"
-        autoFocus
+        autoFocus={large}
         rows={1}
         maxLength={4000}
         value={text}
@@ -38,11 +48,24 @@ export function Composer({ busy, hint, onSend }: Props) {
           }
         }}
         placeholder={hint}
-        className="field-sizing-content max-h-40 min-h-12 min-w-0 flex-1 resize-none bg-transparent py-3 pr-1 pl-4 text-lg leading-6 outline-none placeholder:text-muted"
+        className={`field-sizing-content max-h-40 min-w-0 flex-1 resize-none bg-transparent outline-none ${
+          large
+            ? "min-h-12 px-4 py-3 text-[1.1875rem] leading-6 tracking-[-0.014em] sm:pl-5"
+            : "min-h-11 py-2.5 pl-4 max-lg:pr-1 lg:min-h-9 lg:py-2 lg:pl-3.5 lg:text-small"
+        }`}
       />
-      <Button type="submit" disabled={!ready}>
-        Wyślij
-      </Button>
+      <IconButton
+        type="submit"
+        icon="send"
+        label="Wyślij"
+        disabled={!ready}
+        size={large ? 22 : 18}
+        className={
+          large
+            ? "size-12! bg-sun enabled:hover:bg-sun-deep"
+            : "bg-ink/8 enabled:bg-ink enabled:text-white disabled:text-muted lg:size-9"
+        }
+      />
     </form>
   );
 }

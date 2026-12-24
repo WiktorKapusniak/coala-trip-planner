@@ -1,0 +1,239 @@
+"use client";
+
+import { useState } from "react";
+import { summary } from "@/lib/brief";
+import { stagesOf, titleOf } from "@/lib/cards";
+import { cityOf, days, plural } from "@/lib/format";
+import { photoOfTheDay } from "@/lib/start-photos";
+import type { Brief, ChatView, Entry, Stage } from "@/lib/types";
+import type { useChat } from "@/lib/use-chat";
+import { usePhoto } from "@/lib/use-photo";
+import { Button } from "./button";
+import { DayPlan } from "./day-plan";
+import { DestinationList } from "./destination-list";
+import { Icon } from "./icon";
+import { Photo } from "./photo";
+import { ProposalCards } from "./proposal-cards";
+import { CardsSkeleton } from "./skeletons";
+import { StartPhoto } from "./start-photo";
+import { Steps } from "./steps";
+import { TourCards } from "./tour-cards";
+import { PlainHeader, TripHeader } from "./trip-header";
+import { TripNote } from "./trip-note";
+import { TripTabs } from "./trip-tabs";
+
+type Chat = ReturnType<typeof useChat>;
+
+type Props = {
+  chat: Chat;
+  view: ChatView | null;
+  cards: { making: Stage | null; stage: Stage | null };
+  /** The entry with the cards to show, or -1 when they are still being made. */
+  index: number;
+  onPick: (stage: Stage) => void;
+  onTalk: () => void;
+  className: string;
+};
+
+/** The trip next to the conversation: the place, the steps of planning and the cards of one step. */
+export function TripPanel({ chat, view, cards, index, onPick, onTalk, className }: Props) {
+  const entries = view?.entries ?? [];
+  const entry = entries[index];
+  const { stage, making } = cards;
+  // The note gets the place a moment after the button is pressed.
+  const { pressed } = chat;
+  const next = pressed && "destination" in pressed ? pressed.destination : null;
+  const place = entry?.proposal?.destination ?? next ?? view?.brief.destination ?? null;
+  const photo = usePhoto(place);
+
+  if (chat.loading) return <LoadingTrip className={className} />;
+  if (!stage) return <NothingYet brief={view?.brief} className={className} />;
+
+  const plain = stage === "ideas" || (stage === "plan" && !place);
+  const tabs = (
+    <TripTabs
+      stages={stagesOf(entries, making)}
+      current={stage}
+      onPick={onPick}
+      glass={!plain}
+    />
+  );
+  const heading = headingOf(stage, entry, place, view?.brief);
+  return (
+    <main
+      // A new step starts at the top.
+      key={`${view?.id} ${stage} ${index}`}
+      className={`flex min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain pb-28 max-lg:h-full lg:p-3 lg:pb-6 ${className}`}
+    >
+      {plain ? (
+        <PlainHeader {...heading} tabs={tabs} />
+      ) : (
+        <TripHeader {...heading} photo={photo} tabs={tabs} low={stage === "plan"} />
+      )}
+      <Latest chat={chat} index={index} onTalk={onTalk} />
+      <div className="@container flex flex-1 flex-col px-3 pt-4 lg:px-0 lg:pt-5">
+        {view && entry ? (
+          <Cards key={index} chat={chat} view={view} entry={entry} place={place} />
+        ) : (
+          <CardsSkeleton stage={stage} />
+        )}
+      </div>
+    </main>
+  );
+}
+
+type CardsProps = { chat: Chat; view: ChatView; entry: Entry; place: string | null };
+
+/** Only the newest cards of a kind can be chosen: older ones answer an older question. */
+function Cards({ chat, view, entry, place }: CardsProps) {
+  const { busy, pressed, send } = chat;
+  const { brief, chosen, outings } = view;
+  const newest = entry === view.entries.findLast((other) => other.role === entry.role);
+  if (entry.ideas)
+    return (
+      <DestinationList
+        ideas={entry.ideas}
+        chosen={newest && pressed && "destination" in pressed ? pressed.destination : brief.destination}
+        busy={busy}
+        onChoose={
+          newest
+            ? (name) => send(`Wybieram kierunek: ${name}`, { destination: name })
+            : undefined
+        }
+        onSend={newest ? send : undefined}
+      />
+    );
+  if (entry.proposal)
+    return (
+      <ProposalCards
+        trip={view.id}
+        proposal={entry.proposal}
+        chosen={chosen?.proposal_id === entry.proposal.id ? chosen : undefined}
+        outings={outings}
+        busy={busy}
+        pressed={newest && pressed && "choice" in pressed ? pressed.choice : undefined}
+        onChoose={newest ? (message, choice) => send(message, { choice }) : undefined}
+      />
+    );
+  if (entry.tours)
+    return (
+      <TourCards
+        cards={entry.tours.cards}
+        added={[...outings.cards.map((card) => card.offer_id), brief.tour?.offer_id]}
+        busy={busy}
+        onPress={newest ? send : undefined}
+      />
+    );
+  if (entry.plan)
+    return (
+      <DayPlan
+        plan={entry.plan}
+        place={place}
+        trip={newest && chosen?.has_plan ? view.id : undefined}
+      />
+    );
+  return null;
+}
+
+/** On a phone the conversation is not in sight, so its last words stand above the cards. */
+function Latest({ chat, index, onTalk }: Pick<Props, "chat" | "index" | "onTalk">) {
+  const { view, pending, draft, steps, busy, error, canRetry, retry } = chat;
+  const entries = view?.entries ?? [];
+  const asked = entries.findLastIndex((entry) => entry.role === "user");
+  const said = pending ? [] : entries.slice(asked + 1).filter((entry) => entry.role === "assistant");
+  // Older cards have nothing to do with the last words.
+  const text = draft || (index < 0 || index > asked ? said.map((entry) => entry.text).join("\n\n") : "");
+  if (!text && !busy && !error) return null;
+  return (
+    <div className="flex flex-col gap-3 px-5 pt-4 lg:hidden">
+      {text && (
+        <button type="button" onClick={onTalk} className="rounded-tile text-left">
+          <span className="line-clamp-4 text-pretty whitespace-pre-line">{text}</span>
+          <span className="sr-only">. Otwórz rozmowę</span>
+        </button>
+      )}
+      {busy && !draft && <Steps steps={steps} className="bg-fill" />}
+      {error && (
+        <div role="alert" className="flex flex-col items-start gap-3 rounded-card bg-fill p-4.5">
+          <p className="flex gap-2 text-small text-pretty">
+            <Icon name="warning" size={18} weight={2.2} className="mt-px" /> {error}
+          </p>
+          {canRetry && (
+            <Button plain onClick={retry}>
+              Spróbuj ponownie
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+type Heading = { title: string; text: string };
+
+function headingOf(
+  stage: Stage,
+  entry: Entry | undefined,
+  place: string | null,
+  brief: Brief | undefined,
+): Heading {
+  const known = brief ? summary(brief) : "";
+  if (stage === "ideas") {
+    const ideas = entry?.ideas;
+    if (!ideas) return { title: "Szukam miejsc dla Ciebie", text: known };
+    const { departure, back } = ideas.cards[0];
+    const same = ideas.cards.every((idea) => idea.departure === departure && idea.back === back);
+    const people = `Ceny orientacyjne za ${plural(ideas.people, "osobę", "osoby", "osób")}`;
+    return {
+      title: titleOf(entry),
+      text: same ? `${people}, ${days(departure, back)}` : people,
+    };
+  }
+  const city = place && cityOf(place);
+  // The note already holds what the user wants now, not what these cards were made for.
+  if (entry?.proposal && place !== brief?.destination)
+    return { title: city ?? "Loty i noclegi", text: "Wcześniejsze wyszukiwanie" };
+  return { title: city ?? (stage === "plan" ? "Plan dni" : "Twoja podróż"), text: known };
+}
+
+/** Wide screens only: a phone shows the conversation until there are some cards. */
+function NothingYet({ brief, className }: { brief: Brief | undefined; className: string }) {
+  const [today] = useState(photoOfTheDay);
+  const place = brief?.destination ?? null;
+  const photo = usePhoto(place);
+  return (
+    <main className={`min-w-0 flex-1 p-3 max-lg:hidden ${className}`}>
+      <div className="relative isolate flex h-full flex-col justify-end overflow-hidden rounded-photo text-white">
+        <div className="absolute inset-0 -z-10">
+          {place && photo !== null ? (
+            <Photo photo={photo} first sizes="75vw" />
+          ) : (
+            <StartPhoto photo={today} low />
+          )}
+        </div>
+        <div className="shade px-6.5 pb-6.5">
+          <h1 className="text-title font-semibold">{place ? cityOf(place) : "Twoja podróż"}</h1>
+          <p className="mt-1.5 max-w-[34em] font-medium text-pretty">
+            Tu zobaczysz miejsca, ceny i plan. Na razie ustalamy szczegóły.
+          </p>
+          {brief && <TripNote brief={brief} className="mt-5" />}
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function LoadingTrip({ className }: { className: string }) {
+  return (
+    <main
+      aria-hidden
+      className={`min-w-0 flex-1 overflow-hidden max-lg:h-full lg:p-3 ${className}`}
+    >
+      <div className="h-[calc(12.5rem+env(safe-area-inset-top))] animate-wait bg-[#ececf0] lg:h-64 lg:rounded-photo" />
+      <div className="@container px-3 pt-4 lg:px-0 lg:pt-5">
+        <CardsSkeleton stage="proposal" />
+      </div>
+    </main>
+  );
+}
+

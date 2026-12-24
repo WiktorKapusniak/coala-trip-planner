@@ -1,101 +1,151 @@
 "use client";
 
 import { useState } from "react";
-import { day, plural, safeUrl, weekday } from "@/lib/format";
+import { cityOf, safeUrl, weekday } from "@/lib/format";
 import type { Plan, PlanItem } from "@/lib/types";
+import { usePhoto } from "@/lib/use-photo";
+import { Icon } from "./icon";
 import { PdfButton } from "./pdf-button";
-import { Scene } from "./scene";
+import { Photo, PhotoCredit } from "./photo";
 
-/** `trip` is the conversation, given only with the plan that its PDF contains. */
-type Props = { plan: Plan; place: string | null; trip?: string };
+type Props = {
+  plan: Plan;
+  /** The city as on the cards, such as "Katania, Włochy". */
+  place: string | null;
+  /** The conversation, given only with the plan that its PDF contains. */
+  trip?: string;
+};
 
-/** One day at a time. The sun crosses the picture as the trip goes on. */
+/** One day at a time: the days on the left, or above the plan where there is little room. */
 export function DayPlan({ plan, place, trip }: Props) {
   const [chosen, setChosen] = useState(0);
   const { days } = plan;
   // A shorter plan may replace a longer one.
   const index = Math.min(chosen, days.length - 1);
   const one = days[index];
+  const photo = usePhoto(one?.sight ?? null, place ?? undefined);
   if (!one) return null;
+  const withPhoto = Boolean(one.sight) && photo !== null;
   return (
-    <section aria-label="Plan dni">
-      <div className="relative h-80 overflow-hidden rounded-[2.125rem] ring-1 ring-ink/5 sm:h-105 sm:rounded-[2.5rem]">
-        <Scene
-          place={place}
-          className="absolute inset-0"
-          sun={`${68 + (22 * index) / Math.max(1, days.length - 1)}%`}
-        />
-        <div className="relative p-5 sm:p-8">
-          <h2 className="text-[clamp(2.5rem,6.4vw,4.25rem)] leading-none font-semibold tracking-[-0.045em]">
-            Plan dni
-          </h2>
-          <p className="mt-2.5">
-            {day(days[0].day)} – {day(days[days.length - 1].day)},{" "}
-            {plural(days.length, "dzień", "dni", "dni")}
-          </p>
-        </div>
+    <section
+      aria-label="Plan dni"
+      className="flex flex-1 flex-col gap-4 @3xl:flex-row @3xl:items-start @3xl:gap-6"
+    >
+      <div
+        role="group"
+        aria-label="Dni podróży"
+        className="sticky top-3 z-10 hidden w-[clamp(15rem,30%,20rem)] shrink-0 flex-col gap-1 @3xl:flex"
+      >
+        {days.map((day, number) => (
+          <button
+            key={day.day}
+            type="button"
+            onClick={() => setChosen(number)}
+            aria-pressed={number === index}
+            className="press group flex min-h-16 items-center gap-3.5 rounded-row px-3.5 py-2 text-left hover:bg-fill aria-pressed:bg-ink aria-pressed:text-white"
+          >
+            <DayNumber date={day.day} />
+            <span className="font-medium text-pretty">{day.title}</span>
+          </button>
+        ))}
       </div>
 
-      <div className="glass-panel relative -mt-18 rounded-[1.75rem] p-4.5 sm:mx-6 sm:-mt-28 sm:rounded-4xl sm:p-6">
+      <div
+        role="group"
+        aria-label="Dni podróży"
+        className="flex gap-0.5 overflow-x-auto rounded-card bg-fill p-1 [scrollbar-width:none] @3xl:hidden"
+      >
+        {days.map((day, number) => (
+          <button
+            key={day.day}
+            type="button"
+            onClick={() => setChosen(number)}
+            aria-pressed={number === index}
+            aria-label={weekday(day.day)}
+            className="press group min-h-14 min-w-10.5 flex-1 rounded-[1.375rem] text-center aria-pressed:bg-ink aria-pressed:text-white"
+          >
+            <DayNumber date={day.day} small />
+          </button>
+        ))}
+      </div>
+
+      <div className="flex min-w-0 flex-1 flex-col">
         <div
-          role="group"
-          aria-label="Dni podróży"
-          className="-mx-2 -mt-2 mb-4 flex gap-1 overflow-x-auto p-1 [scrollbar-width:none]"
+          className={`relative isolate flex shrink-0 flex-col justify-end overflow-hidden rounded-card ${
+            withPhoto ? "h-59 text-white" : "bg-fill"
+          }`}
         >
-          {days.map((other, number) => (
-            <button
-              key={other.day}
-              onClick={() => setChosen(number)}
-              aria-pressed={number === index}
-              aria-label={weekday(other.day)}
-              className="min-h-14.5 min-w-15 flex-[1_0_auto] rounded-[1.25rem] text-[0.9375rem] leading-tight hover:bg-ink/6 aria-pressed:bg-sun sm:min-w-18"
-            >
-              <strong className="block text-lg font-semibold">{Number(other.day.slice(8))}</strong>
-              {shortWeekday(other.day)}
-            </button>
-          ))}
+          {withPhoto && (
+            <div className="absolute inset-0 -z-10">
+              <Photo photo={photo} sizes="(min-width: 64rem) 50vw, 100vw" />
+            </div>
+          )}
+          <div className={`px-5 pb-5 @3xl:px-6 ${photo ? "shade" : "pt-5"}`}>
+            <p className="text-small font-medium">{weekday(one.day)}</p>
+            <h2 className="mt-0.5 text-head font-semibold text-pretty @3xl:text-[2.125rem] @3xl:leading-[2.375rem]">
+              {one.title}
+            </h2>
+          </div>
         </div>
-        <h3 className="text-[1.75rem] leading-[1.15] font-semibold tracking-[-0.03em] text-pretty">
-          {one.title}
-        </h3>
-        <p className="mt-1 text-muted">{weekday(one.day)}</p>
-        <ol className="mt-3 divide-y divide-line">
+        <ol className="divide-y divide-line px-1 pt-1.5">
           {one.items.map((item, number) => (
-            <Item key={number} item={item} />
+            <Item key={`${index}-${number}`} item={item} />
           ))}
         </ol>
-        <p className="mt-3 mb-4 text-[0.9375rem] text-pretty text-muted">
-          Miejsca pochodzą z wiedzy AI. Przed wyjściem sprawdź godziny otwarcia i bilety.
-        </p>
-        {trip && (
-          <div className="sm:w-fit">
-            <PdfButton id={trip} />
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-x-6 gap-y-4 border-t border-line px-1 pt-4">
+          <div className="max-w-[32em] text-note text-pretty text-muted">
+            <p>Miejsca podpowiada AI. Przed wyjściem sprawdź godziny otwarcia i bilety.</p>
+            {withPhoto && <PhotoCredit photos={[photo]} />}
           </div>
-        )}
+          {trip && <PdfButton id={trip} className="max-sm:w-full" />}
+        </div>
       </div>
+      <span className="sr-only" aria-live="polite">
+        {place && cityOf(place)}, {weekday(one.day)}: {one.title}
+      </span>
     </section>
+  );
+}
+
+function DayNumber({ date, small = false }: { date: string; small?: boolean }) {
+  return (
+    <span className={small ? "block" : "w-10.5 shrink-0"}>
+      <span
+        className={`block font-semibold tabular-nums ${small ? "leading-5.5" : "text-card leading-6.5"}`}
+      >
+        {Number(date.slice(8))}
+      </span>
+      <span
+        className={`block text-muted group-aria-pressed:text-white/80 ${small ? "text-xs" : "text-note"}`}
+      >
+        {shortWeekday(date)}
+      </span>
+    </span>
   );
 }
 
 function Item({ item }: { item: PlanItem }) {
   const map = safeUrl(item.map_url);
   return (
-    <li className="grid grid-cols-[3.25rem_minmax(0,1fr)] gap-x-3 py-3.5 sm:grid-cols-[4rem_minmax(0,1fr)]">
-      <span className="font-semibold tabular-nums">{item.hour}</span>
-      <div className="max-w-prose">
-        <p className="text-pretty">{item.what}</p>
-        {item.note && <p className="text-[0.9375rem] text-muted">{item.note}</p>}
-        {map && (
-          <a
-            href={map}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex min-h-11 items-center text-[0.9375rem] underline decoration-1 underline-offset-4"
-          >
-            {item.place} na mapie
-          </a>
-        )}
+    <li className="flex items-start gap-3.5 py-3.5 sm:gap-5">
+      <span className="w-12 shrink-0 font-semibold tabular-nums sm:w-14">{item.hour}</span>
+      <div className="min-w-0 flex-1">
+        <p className="max-w-[40em] text-pretty">{item.what}</p>
+        {item.place && <p className="text-small text-soft">{item.place}</p>}
+        {item.note && <p className="text-small text-pretty text-soft">{item.note}</p>}
       </div>
+      {map && (
+        <a
+          href={map}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={`${item.place} na mapie`}
+          title="Pokaż na mapie"
+          className="press grid size-11 shrink-0 place-items-center rounded-full bg-fill hover:bg-ink/10"
+        >
+          <Icon name="pin" weight={1.8} />
+        </a>
+      )}
     </li>
   );
 }

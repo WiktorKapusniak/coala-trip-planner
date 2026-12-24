@@ -9,10 +9,14 @@ from app.agent.chat import ChatService
 from app.agent.graph import build_agent
 from app.agent.memory import open_memory
 from app.agent.model import build_model, choose_model
-from app.api import chat, export, login, profile, search
+from app.api import chat, export, login, photos, profile, search
 from app.auth import get_login
 from app.config import Settings, settings
 from app.db import SessionFactory
+from app.photos.commons import CommonsPhotos
+from app.photos.finder import PhotoFinder
+from app.photos.schemas import PhotoSource
+from app.photos.unsplash import UnsplashPhotos
 from app.search.engine import SearchEngine
 from app.search.places import PlaceResolver
 from app.search.providers.base import PlaceError, ProviderError
@@ -52,6 +56,12 @@ async def open_engine(config: Settings, client: httpx.AsyncClient) -> AsyncItera
         )
 
 
+def photo_sources(config: Settings, client: httpx.AsyncClient) -> list[PhotoSource]:
+    key = config.unsplash_access_key
+    best = [UnsplashPhotos(client, key.get_secret_value())] if key else []
+    return [*best, CommonsPhotos(client)]
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     get_login()  # stops here when nobody decided how people log in
@@ -63,6 +73,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         async with open_memory(settings.database_url) as memory:
             agent = build_agent(build_model(model_name, settings), model_name, settings, memory)
             app.state.search_engine = engine
+            app.state.photos = PhotoFinder(
+                PlaceResolver(client), photo_sources(settings, client), SessionFactory
+            )
             app.state.model_name = model_name
             app.state.chat = ChatService(agent, engine, Fixtures(client), SessionFactory)
             yield
@@ -74,6 +87,7 @@ app.include_router(login.router)
 app.include_router(search.router)
 app.include_router(chat.router)
 app.include_router(export.router)
+app.include_router(photos.router)
 app.include_router(profile.router)
 
 

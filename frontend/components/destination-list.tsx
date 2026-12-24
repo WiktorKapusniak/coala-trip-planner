@@ -1,103 +1,228 @@
-import { checkedAt, day, money, nights, plural } from "@/lib/format";
-import type { Idea, Ideas } from "@/lib/types";
-import { Button } from "./button";
-import { differentPictures, Scene, type Picture } from "./scene";
+"use client";
+
+import { useState } from "react";
+import { checkedAt, cityOf, days, money, nights, plural } from "@/lib/format";
+import type { Idea, Ideas, Photo as PhotoData } from "@/lib/types";
+import { usePhoto } from "@/lib/use-photo";
+import { Button, IconButton } from "./button";
+import { Icon } from "./icon";
+import { Photo, PhotoCredit } from "./photo";
 
 type Props = {
   ideas: Ideas;
   chosen: string | null;
   /** An answer is being written, so the buttons wait. */
   busy: boolean;
+  /** Only for the newest cards: older ones answer an older question. */
   onChoose?: (name: string) => void;
+  onSend?: (text: string) => void;
 };
 
-/** Places to go with rough prices. On a phone the cards lie in one row to swipe. */
-export function DestinationList({ ideas, chosen, busy, onChoose }: Props) {
-  const pictures = differentPictures(ideas.cards.map((card) => card.name));
+/** Places to go with rough prices. One is open, and a press on another opens that one. */
+export function DestinationList({ ideas, chosen, busy, onChoose, onSend }: Props) {
+  const { cards } = ideas;
+  const [open, setOpen] = useState(chosen ?? cards[0].name);
+  const [rejected, setRejected] = useState<string[]>([]);
+  const [photos, setPhotos] = useState<Record<string, PhotoData>>({});
+  const left = cards.filter((idea) => !rejected.includes(idea.name));
+  const main = left.find((idea) => idea.name === open) ?? left[0];
+
+  function toggle(name: string) {
+    setRejected((before) =>
+      before.includes(name) ? before.filter((other) => other !== name) : [...before, name],
+    );
+  }
+
   return (
     <section aria-label="Pomysły na kierunek" className="flex flex-col gap-4">
       <ul
-        className={`swipe -mx-4 grid scroll-px-4 auto-cols-[min(84%,21rem)] grid-flow-col gap-4 px-4 py-1 sm:-mx-5 sm:scroll-px-5 sm:px-5 ${
-          ideas.cards.length > 4
-            ? "lg:grid-flow-row lg:grid-cols-3"
-            : "lg:auto-cols-[minmax(0,26rem)]"
+        className={`grid gap-3 @xl:grid-cols-2 @4xl:auto-rows-[minmax(18rem,1fr)] @4xl:gap-4 ${
+          cards.length > 1 ? "@4xl:grid-cols-[2fr_1fr_1fr]" : ""
         }`}
       >
-        {ideas.cards.map((idea, index) => (
+        {cards.map((idea) => (
           <Destination
             key={idea.name}
             idea={idea}
-            picture={pictures[index]}
+            open={idea === main}
+            tall={cards.length > 3}
             chosen={idea.name === chosen}
+            rejected={rejected.includes(idea.name)}
             busy={busy}
+            onOpen={() => setOpen(idea.name)}
             onChoose={onChoose}
+            onReject={onSend && !chosen ? () => toggle(idea.name) : undefined}
+            onPhoto={(photo) => setPhotos((before) => ({ ...before, [idea.name]: photo }))}
           />
         ))}
       </ul>
-      <p className="max-w-prose text-[0.9375rem] text-pretty text-muted">
-        Ceny orientacyjne, razem dla {plural(ideas.people, "osoby", "osób", "osób")}, sprawdzone{" "}
-        {checkedAt(ideas.cards[0].checked_at)}. Nocleg to najtańszy z oceną co najmniej 8. Dokładnie
-        porównam ceny, gdy wybierzesz kierunek.
-      </p>
+      {rejected.length > 0 && onSend && (
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-card bg-fill p-4 pl-5">
+          <p className="text-pretty">
+            Odrzucasz: <span className="font-semibold">{rejected.map(cityOf).join(", ")}</span>
+          </p>
+          <Button
+            plain
+            disabled={busy}
+            onClick={() =>
+              onSend(`Nie dla mnie: ${rejected.map(cityOf).join(", ")}. Pokaż coś innego.`)
+            }
+          >
+            Pokaż inne miejsca
+          </Button>
+        </div>
+      )}
+      <div className="flex flex-col gap-1 px-1 text-note text-muted">
+        <p className="max-w-[60em] text-pretty">
+          Ceny orientacyjne, razem dla {plural(ideas.people, "osoby", "osób", "osób")}, sprawdzone{" "}
+          {checkedAt(cards[0].checked_at)}. Nocleg to najtańszy z oceną co najmniej 8. Dokładnie
+          porównam ceny, gdy wybierzesz miejsce.
+        </p>
+        <PhotoCredit photos={cards.map((idea) => photos[idea.name])} />
+      </div>
     </section>
   );
 }
 
 type CardProps = {
   idea: Idea;
-  picture: Picture;
+  open: boolean;
+  /** The open card is as high as two rows of the others. */
+  tall: boolean;
   chosen: boolean;
+  rejected: boolean;
   busy: boolean;
+  onOpen: () => void;
   onChoose?: (name: string) => void;
+  onReject?: () => void;
+  onPhoto: (photo: PhotoData) => void;
 };
 
-function Destination({ idea, picture, chosen, busy, onChoose }: CardProps) {
+function Destination(props: CardProps) {
+  const { idea, open, tall, chosen, rejected, busy, onOpen, onChoose, onReject, onPhoto } = props;
   const [city, country] = idea.name.split(", ");
+  const photo = usePhoto(idea.name);
   return (
     <li
-      className={`relative flex flex-col justify-end overflow-hidden rounded-[2.125rem] bg-[#d3dbe5] p-2.5 pt-52 ring-ink ${
-        chosen ? "ring-2" : ""
-      }`}
+      className={`relative isolate flex flex-col justify-end overflow-hidden rounded-[2rem] text-white ring-ink ring-offset-2 @4xl:rounded-card ${
+        open
+          ? `min-h-93 @xl:order-first @xl:col-span-2 @4xl:col-span-1 ${tall ? "@4xl:row-span-2" : ""} @4xl:col-start-1 @4xl:row-start-1`
+          : "min-h-57"
+      } ${chosen ? "ring-2" : ""}`}
     >
-      <Scene
-        place={idea.name}
-        picture={picture}
-        className="absolute inset-x-0 top-0 aspect-4/3 min-h-72 w-full mask-b-from-75%"
-      />
-      <div className="glass-panel relative flex flex-1 flex-col gap-2.5 rounded-[1.625rem] p-4.5">
-        <h2 className="text-[1.6875rem] leading-[1.1] font-semibold tracking-[-0.03em] break-words">
-          {city}{" "}
-          <span className="text-base font-normal tracking-normal text-muted">{country}</span>
+      <div className={`absolute inset-0 -z-10 transition-opacity ${rejected ? "opacity-35" : ""}`}>
+        <Photo
+          photo={photo}
+          first={open}
+          sizes="(min-width: 64rem) 45vw, 100vw"
+          onShow={onPhoto}
+        />
+      </div>
+      {rejected && <div className="absolute inset-0 -z-10 bg-ink/60" />}
+      <div className={`px-4.5 pb-4.5 ${photo ? "shade" : ""} ${open ? "@4xl:px-6.5 @4xl:pb-6.5" : ""}`}>
+        <h2
+          className={`font-semibold break-words ${
+            open ? "text-head @4xl:text-price" : "text-head @4xl:text-card"
+          }`}
+        >
+          {/* The whole closed card opens it, and the heading is the name of that button. */}
+          {open || rejected ? (
+            city
+          ) : (
+            <button
+              type="button"
+              onClick={onOpen}
+              className="text-left outline-white after:absolute after:inset-0"
+            >
+              {city}
+            </button>
+          )}{" "}
+          <span
+            className={`text-body font-medium tracking-[-0.014em] ${open ? "@4xl:text-card" : ""}`}
+          >
+            {country}
+          </span>
         </h2>
+        {rejected ? (
+          <p>Nie dla Ciebie</p>
+        ) : (
+          <>
+            <p className="mt-0.5 flex flex-wrap items-baseline gap-x-2 font-medium tabular-nums">
+              <span className={open ? "text-card font-semibold @4xl:hidden" : ""}>
+                ok. {rough(idea.total_price)}
+              </span>
+              <OldPrice idea={idea} className={open ? "@4xl:hidden" : ""} />
+            </p>
+            {idea.over_budget && (
+              <p className="flex items-center gap-1.5 text-small font-semibold">
+                <Icon name="warning" size={16} /> Ponad budżet
+              </p>
+            )}
+            <div className={open ? "" : "@4xl:hidden"}>
+              <p className="mt-1.5 max-w-[28em] text-small text-pretty @4xl:text-body">{idea.why}</p>
+            </div>
+            {open && <Details idea={idea} chosen={chosen} busy={busy} onChoose={onChoose} />}
+          </>
+        )}
+      </div>
+      {onReject && (
+        <IconButton
+          icon={rejected ? "undo" : "close"}
+          label={rejected ? `${city}: jednak tak` : `${city}: nie dla mnie`}
+          size={18}
+          onClick={onReject}
+          className="glass-dark absolute! top-3 right-3 outline-white"
+        />
+      )}
+    </li>
+  );
+}
+
+function Details({ idea, chosen, busy, onChoose }: Pick<CardProps, "idea" | "chosen" | "busy" | "onChoose">) {
+  return (
+    <>
+      <p className="mt-1.5 text-small">
+        {days(idea.departure, idea.back)}, {nights(idea.departure, idea.back)}
+        {idea.from_airport && `, z ${idea.from_airport} ${stops(idea.stops ?? 0)}`}
+      </p>
+      <div className="mt-3.5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
         <div>
-          <p className="text-[1.3125rem] tabular-nums">ok. {rough(idea.total_price)}</p>
-          <p className="text-[0.9375rem] text-muted tabular-nums">
+          <p className="hidden flex-wrap items-baseline gap-x-2.5 text-head font-semibold tabular-nums @4xl:flex">
+            ok. {rough(idea.total_price)} <OldPrice idea={idea} />
+          </p>
+          <p className="text-small tabular-nums">
             {idea.flight_price && `lot ${rough(idea.flight_price)}, `}
             nocleg {rough(idea.stay_price)}
           </p>
-          {idea.over_budget && (
-            <p className="mt-1.5 w-fit rounded-lg bg-white/85 px-2 py-0.5 text-[0.9375rem] font-medium">
-              Ponad budżet
-            </p>
-          )}
         </div>
-        <p className="text-[0.9375rem] text-pretty">{idea.why}</p>
-        <p className="text-[0.9375rem] text-pretty text-muted">
-          {day(idea.departure)} – {day(idea.back)}, {nights(idea.departure, idea.back)}
-          {idea.from_airport && `, z ${idea.from_airport} ${stops(idea.stops ?? 0)}`}
-        </p>
         {chosen ? (
-          <p className="mt-auto py-3 text-center font-semibold">Wybrany kierunek</p>
+          <p className="flex min-h-12 items-center gap-2 font-semibold">
+            <Icon name="check" weight={2.6} /> Wybrane miejsce
+          </p>
         ) : (
           onChoose && (
-            <Button disabled={busy} onClick={() => onChoose(idea.name)} className="mt-auto">
+            <Button
+              disabled={busy}
+              onClick={() => onChoose(idea.name)}
+              className="text-ink outline-white disabled:bg-white/80 max-sm:w-full"
+            >
               {idea.flight_price ? "Pokaż loty i noclegi" : "Pokaż noclegi"}
-              <span className="sr-only">, {city}</span>
             </Button>
           )
         )}
       </div>
-    </li>
+    </>
+  );
+}
+
+/** What the same place cost before the user changed the dates, the airport or the people. */
+function OldPrice({ idea, className = "" }: { idea: Idea; className?: string }) {
+  if (!idea.old_price || Number(idea.old_price) <= Number(idea.total_price)) return null;
+  return (
+    <s className={`text-small font-normal tabular-nums ${className}`}>
+      <span className="sr-only">wcześniej </span>
+      {rough(idea.old_price)}
+    </s>
   );
 }
 
