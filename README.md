@@ -121,7 +121,8 @@ not start.
      and after it, and compares the earliest start with the latest. One night at the destination
      always comes before the tour and one after it.
 8. `save_day_plan` takes a plan written by the model. Code checks that it covers every day from
-   landing to the flight home, adds the flights and matches with their real hours, and makes the
+   landing to the flight home and repeats no place by accident, adds the days of the flights when
+   they were left out, the flights and matches with their real hours, and makes the
    map links.
 
 9. "Pobierz PDF" downloads the chosen variant: tickets, stay, costs, links and the plan of the days.

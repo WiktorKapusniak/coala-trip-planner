@@ -19,6 +19,7 @@ from app.agent.finder import Pair, offer_ids
 from app.agent.state import TripBrief, brief_of, searched_part
 from app.agent.tour_card import TourCard, outings_of
 from app.models import Proposal, Trip
+from app.search.places import plain
 from app.search.providers.base import ProviderError
 from app.search.providers.openfootball import League, Match
 from app.search.repository import load_offers
@@ -46,6 +47,10 @@ class PlanItem(BaseModel):
     )
     tour: str | None = Field(
         None, description="Required for a tour added to the trip: its number, such as T1"
+    )
+    again: bool = Field(
+        False,
+        description="true when they come back on purpose to a place from another day: a beach",
     )
 
 
@@ -192,7 +197,7 @@ async def save_day_plan(days: list[PlanDay], runtime: Runtime) -> Command:
                 days = without_airports(days)
                 first, last = first + LANDING_TIME, last - AIRPORT_TIME
             # The organiser decides about the days of a longer tour, so code writes them.
-            days = [d for d in days if d.day not in away]
+            days = with_both_ends([d for d in days if d.day not in away], first, last)
             check_days(days, first, last, matches, outings, away)
         except ValueError as error:
             return answer(runtime, f"Not saved. {error}")
@@ -273,6 +278,31 @@ def without_airports(days: list[PlanDay]) -> list[PlanDay]:
     ]
 
 
+def with_both_ends(days: list[PlanDay], first: datetime, last: datetime) -> list[PlanDay]:
+    """Often nothing fits on the day of a flight, so the model leaves it out. It is no reason to
+    write the whole plan again."""
+    known = {day.day for day in days}
+    ends = {first.date(): "Przyjazd", last.date(): "Powrót do domu"}
+    missing = [PlanDay(day=d, title=title, items=[]) for d, title in ends.items() if d not in known]
+    return sorted([*days, *missing], key=lambda d: d.day)
+
+
+def _check_repeats(days: list[PlanDay]) -> None:
+    """All of them at once, so that one correction is enough."""
+    seen: dict[str, tuple[str, list[date]]] = {}
+    for day in days:
+        # Twice on one day is a walk back, not a repeat.
+        for place, item in {plain(i.place): i for i in day.items}.items():
+            if not (item.again or item.tour or item.match):
+                seen.setdefault(place, (item.place, []))[1].append(day.day)
+    repeated = [f"{name} on {', '.join(map(str, d))}" for name, d in seen.values() if len(d) > 1]
+    if repeated:
+        raise ValueError(
+            f"Repeated: {'; '.join(repeated)}. Put something else there, or again: true if they "
+            "really come back"
+        )
+
+
 def check_days(
     days: list[PlanDay],
     first: datetime,
@@ -310,6 +340,7 @@ def check_days(
                     f"{first:%Y-%m-%d %H:%M} to {last:%Y-%m-%d %H:%M}, counting time at the airport"
                 )
         _check_outings(day, last, outings)
+    _check_repeats(days)
     planned = [item.tour for day in days for item in day.items if item.tour]
     for number, card in outings.items():
         if planned.count(number) != 1:

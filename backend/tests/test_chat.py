@@ -136,6 +136,10 @@ async def test_stand_in_goes_from_a_sentence_to_three_cards(talk):
     assert [v["extra_price"] and Decimal(v["extra_price"]) for v in variants] == [None, 700, 2200]
     assert variants[0]["gains"] == [] and "ocena gości 8,2 zamiast 6" in variants[1]["gains"]
     assert await chat.entries() == events[-1]["view"]["entries"]
+    facts = next(m.text for m in reversed((await chat.state())["messages"]) if m.type == "tool")
+    assert (
+        "sensible: 600 PLN | WAW 2027-05-08 09:00" in facts and "Hotel 1500 | rating 8.2" in facts
+    )
 
 
 async def test_model_cannot_replace_the_cheapest_or_invent_offers(talk):
@@ -291,7 +295,7 @@ def day(number: int, *items: dict) -> dict:
     return {"day": f"2027-05-{number:02}", "title": "Dzień", "items": list(items)}
 
 
-WALK = {"what": "Spacer", "hour": "17:00", "place": "Barceloneta"}
+WALK = {"what": "Spacer", "hour": "17:00", "place": "Barceloneta", "again": True}
 
 
 async def test_choice_and_plan_are_saved_and_checked(talk):
@@ -333,9 +337,9 @@ async def test_choice_and_plan_are_saved_and_checked(talk):
     assert "They land 2027-05-08 10:00 and fly home 2027-05-15 09:00" in answers[2]
     assert "M1 | 2027-05-09 | hour not confirmed" in answers[3]
     assert "Osasuna plays away" in answers[3]
-    assert "Write exactly these days" in answers[4]
-    assert "they are free from 2027-05-08 10:45 to 2027-05-15 07:00" in answers[5]
     assert "needs match: one of M1" in answers[6]
+    assert answers[4].startswith("Saved")  # The day of the flight home was missing, code adds it.
+    assert "they are free from 2027-05-08 10:45 to 2027-05-15 07:00" in answers[5]
     assert answers[7].startswith("Saved")
     proposal = next(e["proposal"] for e in view["entries"] if e["role"] == "proposal")
     assert view["chosen"] == {
@@ -460,7 +464,13 @@ async def test_button_saves_the_choice_and_a_new_city_hides_it(talk):
     assert view["chosen"]["kind"] == "sensible"
     assert "Saved: sensible" in model.seen[-1][-1].text
     assert (await chat.state())["chosen"] is True
+
+    async def chosen_on_the_list() -> bool:
+        return (await chat.client.get("/api/conversations")).json()[0]["chosen"]
+
+    assert await chosen_on_the_list() is True
     assert (await chat.say("jednak Rzym"))[-1]["view"]["chosen"] is None
+    assert await chosen_on_the_list() is False
     assert (await chat.state())["chosen"] is False
 
 

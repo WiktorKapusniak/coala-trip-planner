@@ -56,6 +56,8 @@ class Place:
     country: str | None = None  # None when the user gave an airport code
     latitude: float | None = None
     longitude: float | None = None
+    # The town whose middle this is, when the place is an island.
+    centre: str | None = None
 
 
 class PlaceResolver:
@@ -123,7 +125,9 @@ class PlaceResolver:
         place = Place(city["name"], city.get("country"), city["latitude"], city["longitude"])
         if centre:
             hotels = await self._look_up(f"{centre}, {found.get('country')}")
-            return replace(place, latitude=hotels.latitude, longitude=hotels.longitude)
+            return replace(
+                place, latitude=hotels.latitude, longitude=hotels.longitude, centre=centre
+            )
         return place
 
     async def _get(self, path: str, params: dict[str, Any]) -> dict[str, Any]:

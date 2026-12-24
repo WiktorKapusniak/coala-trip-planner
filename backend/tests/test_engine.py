@@ -1,10 +1,11 @@
+from dataclasses import replace
 from datetime import date, datetime
 from decimal import Decimal
 
 import httpx
 import pytest
 
-from app.search.engine import SearchEngine, airbnb_url
+from app.search.engine import SearchEngine, _location, airbnb_url
 from app.search.google_link import google_link
 from app.search.providers.base import ProviderError
 from app.search.providers.beaches import distance
@@ -14,6 +15,7 @@ from app.search.providers.skiplagged import SkiplaggedFlights
 from app.search.providers.trivago import TrivagoStays
 from app.search.schemas import FlightOffer, FlightQuery, Segment, StayQuery, TripQuery
 from tests.conftest import BARCELONA, FakePlaces, FakeTool, load
+from tests.test_agent_parts import stay
 from tests.test_skiplagged import direct
 from tests.test_trivago import NOTHING, hotel
 
@@ -293,6 +295,22 @@ def test_google_link_opens_the_chosen_flight():
         "Ny0wNS0wOBoDQUdQKgJGUjIENzAxMmoHCAESA0tUV3IHCAESA0FHUBpAEgoyMDI3LTA1LTE1IiAKA0FHUBIKMjAyNy0w"
         "NS0xNRoDS1RXKgJGUjIENzAxMWoHCAESA0FHUHIHCAESA0tUV0ABQAFIAXABmAEB&hl=pl&gl=pl&curr=PLN"
     )
+
+
+@pytest.mark.parametrize(
+    ("hint", "centre", "shown"),
+    [
+        ("Barcelona, 14,5 km do: Centrum", None, "Barcelona, 1,3 km od centrum"),
+        ("14,5 km do: Centrum miasta", None, "1,3 km od centrum"),
+        ("0,5 km do: Plac targowy", None, "0,5 km do: Plac targowy, 1,3 km od centrum"),
+        ("Arona, 6,2 km do: Centrum", "Los Cristianos", "Arona, 1,3 km od: Los Cristianos"),
+        (None, None, "1,3 km od centrum"),
+    ],
+)
+def test_card_and_agent_give_the_same_distance(hint, centre, shown):
+    place = replace(BARCELONA, centre=centre)
+    offer = stay(1500, 8.2).model_copy(update={"location_hint": hint, "centre_m": 1310})
+    assert _location(offer, place) == shown
 
 
 async def test_points_around_lie_a_few_kilometres_from_the_centre():

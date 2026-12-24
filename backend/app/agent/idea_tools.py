@@ -70,13 +70,14 @@ asked for cheap.
     try:
         # The destination is only a placeholder here: the check needs a complete note.
         trip.model_copy(update={"destination": areas[0].name}).check()
-        found = await explore(
+        found, missing = await explore(
             runtime.context.engine, trip, [treat, *areas] if treat else areas, report
         )
     except (ProviderError, ValueError) as error:
         return answer(runtime, f"Not checked: {error}")
     if not found:
-        return answer(runtime, "Nothing found there on these dates. Try other places.")
+        text = "Nothing found there on these dates. Try other places."
+        return answer(runtime, "\n".join([text, *_no_price(missing)]))
     ideas = dict(runtime.state.get("ideas") or {})
     seen = places_shown(runtime.state)
     lines = [f"Rough prices for {_people(trip)}, flight and a stay rated 8.0 or more:"]
@@ -87,7 +88,8 @@ asked for cheap.
         lines.append(f"{number} | {_line(idea, trip)}{again}")
     if brief.adults is None:
         lines.append("The number of people is assumed. Ask about it.")
-    if treat:
+    lines += _no_price(missing)
+    if treat and treat.name not in missing:
         lines.append(f"{treat.name} is the treat: show it too, unless it is far over the budget.")
     lines.append("Now call show_destinations.")
     return answer(runtime, "\n".join(lines), ideas=ideas)
@@ -130,6 +132,14 @@ async def recheck_destinations(runtime: Runtime) -> Command:
             "which ones changed the most and why."
         )
     return answer(runtime, "\n".join(lines), ideas=known)
+
+
+def _no_price(missing: dict[str, str]) -> list[str]:
+    """Without this the model showed the rest, and the user wondered where one place went."""
+    if not missing:
+        return []
+    places = "; ".join(f"{name}: {why}" for name, why in missing.items())
+    return [f"No price for {places}. Tell the user."]
 
 
 def _change(idea: Idea) -> str:

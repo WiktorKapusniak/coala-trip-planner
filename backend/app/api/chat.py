@@ -7,7 +7,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.sse import EventSourceResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import exists, func, select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.chat import ChatService, ChatView, Event
@@ -106,7 +106,7 @@ async def note_activity(
 
 
 @router.get("/conversations")
-async def list_conversations(session: Session, user_key: UserKey) -> list[TripSummary]:
+async def list_conversations(session: Session, user_key: UserKey, chat: Chat) -> list[TripSummary]:
     newest_brief = (
         select(Proposal.brief)
         .where(Proposal.conversation_id == Conversation.id)
@@ -114,14 +114,18 @@ async def list_conversations(session: Session, user_key: UserKey) -> list[TripSu
         .limit(1)
         .scalar_subquery()
     )
-    rows = await session.execute(
-        select(Conversation, newest_brief, exists().where(Trip.conversation_id == Conversation.id))
-        .where(Conversation.user_key == user_key)
-        .order_by(Conversation.updated_at.desc())
-        .limit(100)
-    )
+    rows = (
+        await session.execute(
+            select(Conversation, newest_brief, Trip)
+            .outerjoin(Trip, Trip.conversation_id == Conversation.id)
+            .where(Conversation.user_key == user_key)
+            .order_by(Conversation.updated_at.desc())
+            .limit(100)
+        )
+    ).all()
+    valid = await chat.with_valid_choice([trip for _, _, trip in rows if trip])
     summaries = []
-    for conversation, saved, chosen in rows:
+    for conversation, saved, _ in rows:
         brief = TripBrief.model_validate(saved or {})
         summaries.append(
             TripSummary(
@@ -131,7 +135,7 @@ async def list_conversations(session: Session, user_key: UserKey) -> list[TripSu
                 destination=brief.destination,
                 departure_date=brief.departure_date,
                 return_date=brief.return_date,
-                chosen=chosen,
+                chosen=conversation.id in valid,
             )
         )
     return summaries

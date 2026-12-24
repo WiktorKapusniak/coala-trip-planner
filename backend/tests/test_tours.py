@@ -8,7 +8,7 @@ import pytest
 
 from app.agent.compare import gains
 from app.agent.finder import _contenders, find_offers, splits
-from app.agent.plan_tools import PlanDay, build_plan, check_days, tour_days
+from app.agent.plan_tools import PlanDay, build_plan, check_days, tour_days, with_both_ends
 from app.agent.state import BriefChanges, LongTour, TripBrief
 from app.agent.tour_card import TourCard
 from app.agent.tour_tools import TourPick, _check_words, add_to_trip, remove_from_trip
@@ -317,6 +317,20 @@ def test_plan_shows_the_tour_as_the_seller_does():
     assert "11 h 30 min" in shown["note"]
 
 
+def test_missing_days_of_the_flights_are_added_and_repeats_found():
+    days = with_both_ends([day(9, DINNER)], FIRST, LAST)
+    assert [(d.day.day, len(d.items)) for d in days] == [(8, 0), (9, 1), (10, 0)]
+    check_days(days, FIRST, LAST, {}, {})
+    late = datetime(2027, 5, 11, 20)
+    with pytest.raises(ValueError, match="exactly these days"):
+        check_days(with_both_ends([day(9, DINNER)], FIRST, late), FIRST, late, {}, {})
+    twice = with_both_ends([day(9, DINNER), day(10, DINNER)], FIRST, late)
+    with pytest.raises(ValueError, match="Repeated: .* on 2027-05-09, 2027-05-10"):
+        check_days(twice, FIRST, late, {}, {})
+    twice = with_both_ends([day(9, DINNER), day(10, DINNER | {"again": True})], FIRST, late)
+    check_days(twice, FIRST, late, {}, {})
+
+
 async def test_code_writes_the_days_of_a_long_tour():
     told = [TourDay(title=f"Etap {n}", meals="Breakfast, Dinner") for n in (1, 2, 3)]
     stays = [stay(1, 9, 4, START, date(2027, 5, 9)), stay(1, 9, 4, date(2027, 5, 11), END)]
@@ -324,7 +338,7 @@ async def test_code_writes_the_days_of_a_long_tour():
     found = await find_offers(engine, BRIEF, print, tour(3, itinerary=told))
     away = tour_days(found.suggestions["cheapest"], "Safari")
     assert list(away) == [date(2027, 5, 9) + timedelta(days=n) for n in range(3)]
-    days = [day(8), *(day(n, DINNER) for n in (12, 13, 14)), day(15)]
+    days = [day(8), *(day(n, DINNER | {"again": True}) for n in (12, 13, 14)), day(15)]
     last = datetime(2027, 5, 15, 8)
     check_days(days, FIRST, last, {}, {}, away)
     plan = build_plan(days, {}, "Barcelona", None, {}, away)["days"]
