@@ -43,6 +43,7 @@ from app.agent.idea_tools import (
 )
 from app.agent.period import long_weekends
 from app.agent.plan_tools import PLAN_TOOLS, was_said
+from app.agent.profile import note_rejected, remember
 from app.agent.state import BriefChanges, TripBrief, brief_of, searched_part
 from app.agent.tour_card import forget_tours
 from app.agent.tour_tools import TOUR_TOOLS
@@ -88,6 +89,8 @@ async def update_trip_brief(changes: BriefChanges, runtime: Runtime) -> Command:
         places = await _read_places(runtime.context.engine, before, after)
     except PlaceError as error:
         return answer(runtime, f"Not saved: {error}. Ask the user which city they mean.")
+    async with runtime.context.sessions() as session:
+        await note_rejected(session, runtime.context.user_key, before, after)
     update: dict[str, Any] = {"brief": after.model_dump(mode="json")}
     if priced_part(before) != priced_part(after):
         update["ideas"] = with_old_prices(runtime.state)
@@ -401,6 +404,7 @@ TOOLS = [
     search_offers,
     propose_trip,
     show_more,
+    remember,
     *TOUR_TOOLS,
     *PLAN_TOOLS,
 ]

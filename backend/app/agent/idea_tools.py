@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from app.agent.context import Runtime, answer
 from app.agent.explorer import MAX_CITIES, Area, Idea, explore, recheck
 from app.agent.period import When
+from app.agent.profile import load_profile
 from app.agent.state import BriefChanges, TripBrief, brief_of, searched_part
 from app.search.places import plain
 from app.search.providers.base import ProviderError
@@ -80,11 +81,15 @@ asked for cheap.
         return answer(runtime, "\n".join([text, *_no_price(missing)]))
     ideas = dict(runtime.state.get("ideas") or {})
     seen = places_shown(runtime.state)
+    async with runtime.context.sessions() as session:
+        known = await load_profile(session, runtime.context.user_key)
     lines = [f"Rough prices for {_people(trip)}, flight and a stay rated 8.0 or more:"]
     for idea in found:
         number = f"D{len(ideas) + 1}"
         ideas[number] = idea.model_dump(mode="json")
         again = " | ALREADY SHOWN" if idea.name in seen else ""
+        if before := known.turned_down(idea.name):
+            again += f" | TURNED DOWN ON AN EARLIER TRIP: {before.why or 'no reason given'}"
         lines.append(f"{number} | {_line(idea, trip)}{again}")
     if brief.adults is None:
         lines.append("The number of people is assumed. Ask about it.")
