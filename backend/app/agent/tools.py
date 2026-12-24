@@ -195,7 +195,8 @@ async def show_more(what: Literal["stays", "flights"], runtime: Runtime) -> Comm
     if what == "flights" and brief.transport == "own":
         return answer(runtime, "They do not fly on this trip.")
     tour = await _tour_of(runtime, brief)
-    cards = [Pair.of(v, await _offers_of(runtime, found)) for v in found.get("shown", [])]
+    offers_seen = await _offers_of(runtime, found)
+    cards = [Pair.of(variant, offers_seen) for variant in found.get("shown", [])]
     if not cards:
         return answer(runtime, "Nothing is on the cards yet. Call propose_trip.")
     async with runtime.context.sessions() as session:
