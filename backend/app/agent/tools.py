@@ -1,7 +1,8 @@
 """The trip note, the search and the cards. Each tool checks what the model sent first."""
 
 import uuid
-from typing import Any
+from decimal import Decimal
+from typing import Any, Literal
 
 from langchain.tools import tool
 from langgraph.types import Command
@@ -15,28 +16,44 @@ from app.agent.finder import (
     Pair,
     best_left,
     cheapest_stays,
+    find_more_stays,
     find_offers,
+    flight_gains,
     good_stays,
+    has_good_stay,
     is_direct,
     is_shared,
     kiwi_price,
     pair_up,
+    repeats,
     returns_elsewhere,
+    shortlist,
     splits,
     standard,
     strengths,
 )
-from app.agent.idea_tools import IDEA_TOOLS, latest_idea, places_shown, with_destination
+from app.agent.idea_tools import (
+    IDEA_TOOLS,
+    latest_idea,
+    places_shown,
+    priced_part,
+    to_recheck,
+    with_destination,
+    with_old_prices,
+)
 from app.agent.period import long_weekends
-from app.agent.plan_tools import PLAN_TOOLS, searched_part, was_said
-from app.agent.state import BriefChanges, TripBrief, brief_of
+from app.agent.plan_tools import PLAN_TOOLS, was_said
+from app.agent.state import BriefChanges, TripBrief, brief_of, searched_part
 from app.agent.tour_card import forget_tours
 from app.agent.tour_tools import TOUR_TOOLS
 from app.models import Proposal
 from app.search.engine import SearchEngine
 from app.search.providers.base import PlaceError, ProviderError
-from app.search.repository import load_offers, save_search
+from app.search.repository import AnyOffer, load_offers, load_searches, save_search
 from app.search.schemas import FlightOffer, Segment, StayOffer, TourOffer, Wait
+
+# Fewer well rated hotels than this are not worth showing before looking further.
+ENOUGH_HOTELS = 3
 
 
 class Choice(BaseModel):
@@ -72,6 +89,8 @@ async def update_trip_brief(changes: BriefChanges, runtime: Runtime) -> Command:
     except PlaceError as error:
         return answer(runtime, f"Not saved: {error}. Ask the user which city they mean.")
     update: dict[str, Any] = {"brief": after.model_dump(mode="json")}
+    if priced_part(before) != priced_part(after):
+        update["ideas"] = with_old_prices(runtime.state)
     if searched_part(before) != searched_part(after):
         # Old offers answer an old question, so their numbers stop working.
         update |= {"found": {}, "chosen": False}
@@ -83,6 +102,11 @@ async def update_trip_brief(changes: BriefChanges, runtime: Runtime) -> Command:
     places += _about_time(changes, after)
     if after.destination is None and (seen := places_shown(runtime.state)):
         places.append(f"Already shown, leave out of new ideas: {'; '.join(seen)}.")
+        if update.get("ideas") and to_recheck(update["ideas"], seen, after):
+            places.append(
+                "Their prices are for the old note. Call recheck_destinations before you look for "
+                "new places: some of them may be cheaper now."
+            )
     note = after.model_dump_json(exclude_defaults=True)
     missing = after.missing()
     if missing:
@@ -137,22 +161,143 @@ async def search_offers(runtime: Runtime) -> Command:
         found = await find_offers(runtime.context.engine, brief, report, tour)
     except (ProviderError, ValidationError) as error:
         return answer(runtime, f"Search failed: {error}")
-    offers = [*found.flights, *found.stays]
     async with runtime.context.sessions() as session:
-        await save_search(session, "agent", brief, offers, found.warnings)
+        offers = found.pool or found.flights
+        search_id = await save_search(session, "agent", brief, offers, found.warnings)
     if not found.suggestions:
         text = "Nothing found. " + ("No stays." if found.flights else "No flights.")
         lines = [text, *found.warnings, *_nearby_lines(found)]
         return answer(runtime, "\n".join(lines), found={})
-    numbers = {str(f.id): f"F{i}" for i, f in enumerate(found.flights, 1)}
-    numbers |= {str(s.id): f"S{i}" for i, s in enumerate(found.stays, 1)}
+    offers = _numbered(found, {})
     saved = {
-        "offers": {number: offer_id for offer_id, number in numbers.items()},
+        "offers": offers,
+        "latest": list(offers),
+        "searches": [str(search_id)],
         "airbnb_url": found.airbnb_url,
         "warnings": found.warnings,
         "other_dates": [_nearby_line(f) for f in found.nearby],
     }
-    return answer(runtime, describe(found, numbers, brief), found=saved)
+    return answer(runtime, describe(found, _by_id(offers), brief), found=saved)
+
+
+@tool
+async def show_more(what: Literal["stays", "flights"], runtime: Runtime) -> Command:
+    """Get offers that were not on any card yet, for the same trip. Call it whenever the user wants
+    others than those shown, before you say anything about what is left. Takes up to 15 seconds.
+
+    Args:
+        what: stays for other hotels or flats, flights for other connections.
+    """
+    found = runtime.state.get("found") or {}
+    if not found.get("offers"):
+        return answer(runtime, "No current offers. Call search_offers first.")
+    brief = brief_of(runtime.state)
+    if what == "flights" and brief.transport == "own":
+        return answer(runtime, "They do not fly on this trip.")
+    tour = await _tour_of(runtime, brief)
+    offers_seen = await _offers_of(runtime, found)
+    cards = [Pair.of(variant, offers_seen) for variant in found.get("shown", [])]
+    if not cards:
+        return answer(runtime, "Nothing is on the cards yet. Call propose_trip.")
+    async with runtime.context.sessions() as session:
+        pool = await load_searches(session, map(uuid.UUID, found.get("searches", [])))
+    pairs = _not_shown(what, _pairs_of(pool, brief, tour), cards)
+    found = dict(found)
+    if what == "stays" and not found.get("wider") and not _enough(pairs, brief):
+        runtime.stream_writer({"status": "Szukam noclegów dalej od centrum"})
+        nights = [(s.check_in, s.check_out) for s in min(cards, key=lambda p: p.total).stays]
+        try:
+            more = await find_more_stays(runtime.context.engine, brief, nights)
+        except ProviderError as error:
+            return answer(runtime, f"Search failed: {error}")
+        async with runtime.context.sessions() as session:
+            found["searches"] = [
+                *found.get("searches", []),
+                str(await save_search(session, "agent", brief, more, [])),
+            ]
+        found["wider"] = True
+        pairs = _not_shown(what, _pairs_of([*pool, *more], brief, tour), cards)
+    if not pairs:
+        text = (
+            f"The sources have no other {what} for this trip, also away from the centre. Say so, "
+            "and suggest one change that can bring more: other dates, another airport or a "
+            "lower rating."
+        )
+        return answer(runtime, text, found=found)
+    fresh = shortlist(pairs, brief)
+    offers = _numbered(fresh, found["offers"])
+    found |= {"offers": found["offers"] | offers, "latest": list(offers)}
+    lines = [
+        f"New {what}, none of them was on a card. Call propose_trip with these numbers.",
+        describe(fresh, _by_id(offers), brief),
+        *_compared_with_cards(fresh, cards, brief),
+    ]
+    return answer(runtime, "\n".join(lines), found=found)
+
+
+def _numbered(found: Found, known: dict[str, str]) -> dict[str, str]:
+    """Numbers for the offers the model reads. One that has a number keeps it."""
+    old, numbers = _by_id(known), {}
+    for letter, offers in (("F", found.flights), ("S", found.stays)):
+        count = sum(number.startswith(letter) for number in known)
+        for offer in offers:
+            number = old.get(str(offer.id))
+            if number is None:
+                count += 1
+                number = f"{letter}{count}"
+            numbers[number] = str(offer.id)
+    return numbers
+
+
+def _by_id(offers: dict[str, str]) -> dict[str, str]:
+    return {offer_id: number for number, offer_id in offers.items()}
+
+
+async def _offers_of(runtime: Runtime, found: dict[str, Any]) -> dict[uuid.UUID, AnyOffer]:
+    """The offers with a number, and the tour of the trip."""
+    ids = [*found["offers"].values()]
+    ids += [v["tour_id"] for v in found.get("shown", []) if v.get("tour_id")]
+    async with runtime.context.sessions() as session:
+        return await load_offers(session, map(uuid.UUID, ids))
+
+
+def _pairs_of(offers: list[AnyOffer], brief: TripBrief, tour: TourOffer | None) -> list[Pair]:
+    flights = [o for o in offers if isinstance(o, FlightOffer)]
+    return pair_up(flights, [o for o in offers if isinstance(o, StayOffer)], brief, tour)
+
+
+def _not_shown(what: str, pairs: list[Pair], cards: list[Pair]) -> list[Pair]:
+    if what == "flights":
+        seen = {p.flight.flight_key for p in cards if p.flight}
+        return [p for p in pairs if p.flight and p.flight.flight_key not in seen]
+    hotels = {stay.name for p in cards for stay in p.stays}
+    # With a tour there are two stays, and one new is already something else.
+    return [p for p in pairs if not {stay.name for stay in p.stays} <= hotels]
+
+
+def _enough(pairs: list[Pair], brief: TripBrief) -> bool:
+    budget = brief.total_budget()
+    good = [p for p in pairs if has_good_stay(p) and (budget is None or p.total <= budget)]
+    return len({p.stay.name for p in good}) >= ENOUGH_HOTELS
+
+
+def _compared_with_cards(fresh: Found, cards: list[Pair], brief: TripBrief) -> list[str]:
+    """What the new ones cost and give next to the best card so far, so the answer to "others?"
+    is never just "no"."""
+    best = max(cards, key=lambda p: p.total)
+    lines = [f"Next to the dearest card so far, {best.total} PLN:"]
+    for kind, pair in fresh.suggestions.items():
+        difference = pair.total - best.total
+        cost = f"{abs(difference)} PLN {'more' if difference >= 0 else 'less'}"
+        better = ", ".join(gains(pair, best)) or "nothing the code can name"
+        lines.append(f"{kind}: {cost}, and it is better in: {better}")
+    budget = brief.total_budget()
+    if budget and all(p.total > budget for p in fresh.suggestions.values()):
+        lines.append(
+            "All new ones are over the budget. Say how much more they cost and what that buys, "
+            "and ask if they want to add it."
+        )
+    return lines
 
 
 @tool
@@ -181,13 +326,14 @@ Nothing about the price or budget.
     async with runtime.context.sessions() as session:
         by_id = await load_offers(session, [uuid.UUID(i) for i in numbers.values()])
         offers = {number: by_id[uuid.UUID(i)] for number, i in numbers.items()}
-        allowed = [o for number, o in offers.items() if number not in (exclude or [])]
-        pairs = pair_up(
-            [o for o in allowed if isinstance(o, FlightOffer)],
-            [o for o in allowed if isinstance(o, StayOffer)],
-            brief,
-            tour,
-        )
+        # After show_more only the new offers count, unless the user goes back to an old one.
+        latest = found.get("latest") or list(numbers)
+        wanted = {
+            n for c in (sensible, comfortable) if c for n in (c.flight, c.stay, c.second_stay)
+        }
+        compared = latest if wanted <= {*latest, None} else list(numbers)
+        allowed = [offers[number] for number in compared if number not in (exclude or [])]
+        pairs = _pairs_of(allowed, brief, tour)
         if not pairs:
             return answer(runtime, "Nothing is left after these exclusions. Search again.")
         cheapest = min(pairs, key=lambda p: p.total)
@@ -204,9 +350,14 @@ Nothing about the price or budget.
             except ValueError as error:
                 return answer(runtime, f"Not shown. {kind}: {error}")
             variant = _variant(kind, pair, choice.why)
-            if any(_same_offers(variant, shown) for shown in variants):
+            if any(_same_offers(variant, shown) for shown in variants) or any(
+                repeats(pair, other) for other in taken
+            ):
+                text = "Choose another stay" + ("." if best else ", or null: two cards are fine.")
                 return answer(
-                    runtime, f"Not shown. {kind} repeats another variant. Choose other or null."
+                    runtime,
+                    f"Not shown. {kind} is the hotel of another card without a better flight. "
+                    f"{text}",
                 )
             variants.append(variant)
             taken.append(pair)
@@ -218,7 +369,7 @@ Nothing about the price or budget.
             brief=brief.model_dump(mode="json"),
             variants=variants,
             airbnb_url=found.get("airbnb_url"),
-            warnings=found.get("warnings", []),
+            warnings=[*found.get("warnings", []), *_about_earlier(found, cheapest)],
         )
         session.add(proposal)
         await session.commit()
@@ -226,7 +377,20 @@ Nothing about the price or budget.
     if other_dates := found.get("other_dates"):
         text += "\nCheaper on other dates. Tell the user and ask if the trip can move:\n"
         text += "\n".join(other_dates)
-    return answer(runtime, text, artifact={"proposal_id": str(proposal.id)})
+    # Cards for the same search add up, so that show_more knows what the user has seen.
+    found = found | {"shown": [*found.get("shown", []), *variants]}
+    found["lowest"] = str(min(cheapest.total, Decimal(found.get("lowest", cheapest.total))))
+    return answer(runtime, text, artifact={"proposal_id": str(proposal.id)}, found=found)
+
+
+def _about_earlier(found: dict[str, Any], cheapest: Pair) -> list[str]:
+    """The next cards are the cheapest of what is left, and their name must not mislead."""
+    lowest = Decimal(found.get("lowest", cheapest.total))
+    if cheapest.total <= lowest:
+        return []
+    return [
+        f"To kolejne propozycje. Najtańsza podróż z wcześniejszych kart kosztuje {lowest:.0f} zł"
+    ]
 
 
 TOOLS = [
@@ -234,6 +398,7 @@ TOOLS = [
     *IDEA_TOOLS,
     search_offers,
     propose_trip,
+    show_more,
     *TOUR_TOOLS,
     *PLAN_TOOLS,
 ]
@@ -387,6 +552,7 @@ def describe(found: Found, numbers: dict[str, str], brief: TripBrief) -> str:
         lines += [
             f"{n} | {_stay_line(s)}" for n, s in stays.items() if (s.check_in, s.check_out) == dates
         ]
+    lines += _notable_lines(found, numbers)
     lines += _dates_compared(found)
     lines.append("== Suggested pairs ==")
     for kind, pair in found.suggestions.items():
@@ -394,10 +560,34 @@ def describe(found: Found, numbers: dict[str, str], brief: TripBrief) -> str:
         line = f"{kind}: {' + '.join(numbers[i] for i in ids)} = {pair.total} PLN"
         if note := _budget_note(kind, pair, brief):
             line += f" ({note})"
+        for other in found.suggestions.values():
+            if other is pair:
+                break
+            if [s.name for s in other.stays] == [s.name for s in pair.stays]:
+                better = ", ".join(flight_gains(pair, other))
+                line += f" The same stay again, so say in why what is better: {better}."
         lines.append(line)
     lines += [f"Warning: {w}" for w in found.warnings]
     lines += _nearby_lines(found)
     return "\n".join(lines)
+
+
+def _notable_lines(found: Found, numbers: dict[str, str]) -> list[str]:
+    if not found.notable:
+        return []
+    cheapest = min(f.total_price for f in found.flights)
+    kinds: dict[str, list[str]] = {}
+    for what, flight in found.notable.items():
+        kinds.setdefault(str(flight.id), []).append(what)
+    prices = {str(f.id): f.total_price for f in found.notable.values()}
+    lines = ["== Flights worth a few words, also when no card has them =="]
+    for flight_id, what in kinds.items():
+        extra = prices[flight_id] - cheapest
+        lines.append(
+            f"{numbers[flight_id]}: the cheapest {' and '.join(what)}, {extra} PLN more than the "
+            "cheapest flight"
+        )
+    return lines
 
 
 def _dates_compared(found: Found) -> list[str]:

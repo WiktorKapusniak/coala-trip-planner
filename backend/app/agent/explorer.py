@@ -39,12 +39,17 @@ class Idea(BaseModel):
     """One destination with a rough cost for the whole group."""
 
     name: str  # Polish, such as "Katania, Włochy"
+    # In English, as the flight source calls it, to ask about the same city again.
+    city: str | None = None
+    country: str | None = None
     departure: date
     back: date
     from_airport: str | None = None
     stops: int | None = None
     flight_price: Decimal | None = None
     stay_price: Decimal
+    # What the card showed before the trip note changed.
+    old_price: Decimal | None = None
     checked_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
     @computed_field
@@ -84,6 +89,26 @@ async def explore(
     return sorted(filter(None, ideas), key=lambda idea: idea.total_price)
 
 
+async def recheck(
+    engine: SearchEngine, trip: TripBrief, ideas: list[Idea], report: Callable[[str], None]
+) -> list[Idea]:
+    """The same places for a changed trip note, such as another airport or one more person."""
+    report("Przeliczam miejsca, które już widzisz")
+    found = await _all_that_worked(_again(engine, trip, idea) for idea in ideas)
+    return sorted(filter(None, found), key=lambda idea: idea.total_price)
+
+
+async def _again(engine: SearchEngine, trip: TripBrief, idea: Idea) -> Idea | None:
+    place = CityFlight(city=idea.city, country=idea.country, flight=None)
+    if trip.transport == "plane":
+        flights = await _flights(engine, trip, Area(name=idea.city, country=idea.country))
+        place = next((f for f in flights if f.city == idea.city), None)
+        if place is None:
+            return None
+    new = await _with_stay(engine, trip, idea.name, place)
+    return new and new.model_copy(update={"old_price": idea.total_price})
+
+
 async def _flights(engine: SearchEngine, trip: TripBrief, area: Area) -> list[CityFlight]:
     query = trip.model_copy(update={"destination": area.name}).flight_query()
     return await engine.explore(query, area.country)
@@ -98,10 +123,11 @@ async def _with_stay(
     stay = _typical((await engine.stays(query)).offers)
     if stay is None:
         return None
+    known = {"name": name, "city": place.city, "country": place.country}
     if flight is None:
-        return Idea(name=name, departure=check_in, back=check_out, stay_price=stay.total_price)
+        return Idea(**known, departure=check_in, back=check_out, stay_price=stay.total_price)
     return Idea(
-        name=name,
+        **known,
         departure=flight.outbound[0].departure.date(),
         back=flight.inbound[0].departure.date(),
         from_airport=flight.outbound[0].from_airport,

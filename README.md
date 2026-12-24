@@ -96,12 +96,17 @@ not start.
    that suit them, such as Sicily or the whole of Europe. Code finds the cheapest easy flight to each
    city there and the cheapest stay rated 8.0 or more. That takes about 13 seconds and uses no SerpApi
    requests. `show_destinations` shows three or four of them with rough prices. Rejected places are
-   kept in the trip note with the reason, and code never offers them again.
+   kept in the trip note with the reason, and code never offers them again. After a change of the
+   airport, dates or people `recheck_destinations` prices the places from the cards again.
 3. `search_offers` runs the search engine once the note has a destination, and gives every offer a
-   short number.
+   short number. Stays are searched on the three cheapest pairs of dates and on up to two more: the
+   cheapest with at most one stop, from the city named first, or direct.
 4. `propose_trip` shows three variants. Code picks the cheapest. The model points to the other two
    by number, and the prices and links on the cards come from the database. Code refuses a pair that
    is weaker than the one it suggested, unless the user ruled that one out or it breaks the budget.
+   The same hotel comes twice only with a better flight, so sometimes there are two cards.
+   `show_more` finds offers that were on no card yet: first among those already saved, then away from
+   the centre, and says what more money would buy.
 5. The "Wybieram" button saves the choice in the `trips` table without the model. `choose_variant`
    does it for a choice made in words, and the model has to quote them.
 6. `find_matches` reads the league schedule. There is no source for concerts and cups yet, so the

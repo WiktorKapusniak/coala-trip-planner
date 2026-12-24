@@ -4,12 +4,10 @@ from app.agent.finder import (
     BEACH_WALK,
     CENTRE_WALK,
     Pair,
-    has_easy_flight,
+    flight_gains,
     is_close,
     is_shared,
-    returns_elsewhere,
 )
-from app.search.engine import is_direct
 from app.search.schemas import StayOffer
 
 # A smaller difference between guest ratings means nothing.
@@ -20,7 +18,7 @@ IN_TOWN = 3000  # more than this is another part of the city or another town
 
 def gains(pair: Pair, cheapest: Pair) -> list[str]:
     """What is better than in the cheapest variant, in Polish, for the card."""
-    found = _flight_gains(pair, cheapest)
+    found = flight_gains(pair, cheapest)
     if not pair.after or not cheapest.after:
         return found + _stay_gains(pair.stay, cheapest.stay)
     # With a tour in the middle a card has two stays, and each may be better in its own way.
@@ -30,20 +28,6 @@ def gains(pair: Pair, cheapest: Pair) -> list[str]:
     ):
         if better := _stay_gains(mine, other):
             found.append(f"{when}: {', '.join(better)}")
-    return found
-
-
-def _flight_gains(pair: Pair, cheapest: Pair) -> list[str]:
-    mine, other = pair.flight, cheapest.flight
-    if not mine or not other or mine.id == other.id:
-        return []
-    found = []
-    if is_direct(mine) and not is_direct(other):
-        found.append("lot bez przesiadek")
-    if has_easy_flight(pair) and not has_easy_flight(cheapest):
-        found.append("wygodniejsze godziny lotu")
-    if returns_elsewhere(other) and not returns_elsewhere(mine):
-        found.append("powrót na to samo lotnisko")
     return found
 
 

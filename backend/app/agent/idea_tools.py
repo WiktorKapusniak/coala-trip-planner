@@ -8,11 +8,16 @@ from langgraph.types import Command
 from pydantic import BaseModel, Field
 
 from app.agent.context import Runtime, answer
-from app.agent.explorer import Area, Idea, explore
+from app.agent.explorer import MAX_CITIES, Area, Idea, explore, recheck
 from app.agent.period import When
-from app.agent.state import BriefChanges, TripBrief, brief_of
+from app.agent.state import BriefChanges, TripBrief, brief_of, searched_part
 from app.search.places import plain
 from app.search.providers.base import ProviderError
+
+# A mark on a place whose price was checked for another note.
+OLD = "old"
+# Prices move by a few złoty all the time.
+SAME_PRICE = 30
 
 
 class Pick(BaseModel):
@@ -89,6 +94,72 @@ asked for cheap.
 
 
 @tool
+async def recheck_destinations(runtime: Runtime) -> Command:
+    """Price the places from the cards again, after the airport, dates or people have changed.
+    Takes 10-20 s."""
+    brief = brief_of(runtime.state)
+    known = dict(runtime.state.get("ideas") or {})
+    old = to_recheck(known, places_shown(runtime.state), brief)
+    if not old:
+        return answer(runtime, "Nothing to price again. Call check_destinations.")
+    if brief.transport == "plane" and not brief.origins:
+        return answer(runtime, "Not checked. Ask which city they can start from.")
+    # A note without dates takes those of the cards.
+    changes = {"destination": None, "adults": brief.adults or 2}
+    trip = with_destination(brief, old[0]).model_copy(update=changes)
+
+    def report(text: str) -> None:
+        runtime.stream_writer({"status": text})
+
+    try:
+        trip.model_copy(update={"destination": old[0].name}).check()
+        found = await recheck(runtime.context.engine, trip, old, report)
+    except (ProviderError, ValueError) as error:
+        return answer(runtime, f"Not checked: {error}")
+    lines = [f"The same places for {_people(trip)}, with the note as it is now:"]
+    for idea in found:
+        number = f"D{len(known) + 1}"
+        known[number] = idea.model_dump(mode="json")
+        lines.append(f"{number} | {_line(idea, trip)} | {_change(idea)}")
+    names = {idea.name for idea in found}
+    if lost := [idea.name for idea in old if idea.name not in names]:
+        lines.append(f"No price now for: {'; '.join(lost)}. Say so.")
+    if found:
+        lines.append(
+            "Now call show_destinations with those that got cheaper or still suit them, and say "
+            "which ones changed the most and why."
+        )
+    return answer(runtime, "\n".join(lines), ideas=known)
+
+
+def _change(idea: Idea) -> str:
+    difference = idea.total_price - idea.old_price
+    if abs(difference) < SAME_PRICE:
+        return "price as before"
+    return f"{'DEARER' if difference > 0 else 'CHEAPER'} by {abs(difference):.0f} PLN"
+
+
+def priced_part(brief: TripBrief) -> dict[str, Any]:
+    """The prices on the cards of places hold only for these. Nobody named means two adults."""
+    limits = {"min_rating", "min_stars", "near", "accept_tiring", "tour", "destination"}
+    return searched_part(brief) | {"adults": brief.adults or 2} | dict.fromkeys(limits)
+
+
+def with_old_prices(state: dict[str, Any]) -> dict[str, Any]:
+    """The note has changed, so the numbers of the places found so far cannot be shown again."""
+    return {n: idea | {OLD: True} for n, idea in (state.get("ideas") or {}).items()}
+
+
+def to_recheck(ideas: dict[str, Any], shown: list[str], brief: TripBrief) -> list[Idea]:
+    """The places on the cards that have only an old price, the last ones first."""
+    latest = {idea["name"]: idea for idea in ideas.values()}
+    old = [latest[name] for name in reversed(shown) if latest.get(name, {}).get(OLD)]
+    # Conversations from before this change do not know the city.
+    known = [Idea.model_validate(i) for i in old if i.get("city")]
+    return [i for i in known if not brief.has_rejected(i.name)][:MAX_CITIES]
+
+
+@tool
 async def show_destinations(
     picks: Annotated[list[Pick], Field(min_length=1, max_length=6)], runtime: Runtime
 ) -> Command:
@@ -96,6 +167,9 @@ async def show_destinations(
     ideas = runtime.state.get("ideas") or {}
     if unknown := [p.number for p in picks if p.number not in ideas]:
         return answer(runtime, f"Not shown. There is no {', '.join(unknown)}.")
+    if old := [p.number for p in picks if ideas[p.number].get(OLD)]:
+        text = f"Not shown. {', '.join(old)} have prices for the old note. "
+        return answer(runtime, text + "Call recheck_destinations or check_destinations.")
     brief = brief_of(runtime.state)
     if gone := [p.number for p in picks if brief.has_rejected(ideas[p.number]["name"])]:
         return answer(runtime, f"Not shown. The user has already rejected {', '.join(gone)}.")
@@ -140,7 +214,7 @@ def _names(idea: Idea) -> set[str]:
     return {plain(idea.name), plain(idea.name.split(",")[0])}
 
 
-IDEA_TOOLS = [check_destinations, show_destinations]
+IDEA_TOOLS = [check_destinations, recheck_destinations, show_destinations]
 
 
 def _people(trip: TripBrief) -> str:
