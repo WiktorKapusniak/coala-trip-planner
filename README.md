@@ -91,7 +91,10 @@ not start.
 
 ## How the agent works
 
-1. `update_trip_brief` writes what you say in the trip note: from, to, dates, people, budget.
+1. `update_trip_brief` writes what you say in the trip note: from, to, dates, people, budget. A new
+   trip starts from the profile: usual start, people and bags, taken from your last trip until you
+   correct them, and places you turned down. `remember` changes it when you say what is always so,
+   `GET` and `PUT /api/profile` read and replace it. It is in the `profiles` table.
 2. `check_destinations` helps people who do not know where to go. The model names four to six places
    that suit them, such as Sicily or the whole of Europe. Code finds the cheapest easy flight to each
    city there and the cheapest stay rated 8.0 or more. That takes about 13 seconds and uses no SerpApi

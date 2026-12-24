@@ -173,7 +173,7 @@ async def test_bad_tokens(client, bad):
     ids=["not on the list", "no address", "password instead of Google", "unknown way"],
 )
 async def test_not_invited(client, stranger):
-    for path in ("/api/me", "/api/conversations", "/api/ai"):
+    for path in ("/api/me", "/api/conversations", "/api/ai", "/api/profile"):
         assert (await client.get(path, headers=bearer(stranger))).status_code == 403
     response = await client.post("/api/conversations", headers=bearer(stranger))
     assert response.status_code == 403
@@ -204,6 +204,7 @@ async def test_each_person_sees_only_their_own_trips(chats):
     assert sent.status_code == 404
     assert (await chats.post(f"{url}/retry", headers=olek)).status_code == 404
     assert (await chats.get("/api/conversations", headers=olek)).json() == []
+    assert (await chats.get("/api/profile", headers=olek)).json()["usual"]["origins"] == []
 
     assert (await chats.get(url, headers=anna)).status_code == 200
     [summary] = (await chats.get("/api/conversations", headers=anna)).json()

@@ -88,6 +88,18 @@ class Trip(Base):
     )
 
 
+class Profile(Base):
+    """What is usual for a person. See `ProfileData` in app/agent/profile.py."""
+
+    __tablename__ = "profiles"
+
+    user_key: Mapped[str] = mapped_column(String(100), primary_key=True)
+    data: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
 class ModelCall(Base):
     """One question to the language model and its cost. The monthly limits add these up."""
 

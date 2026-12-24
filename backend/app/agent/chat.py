@@ -21,6 +21,7 @@ from app.agent.failures import explain
 from app.agent.finder import Pair, offer_ids
 from app.agent.idea_tools import latest_idea, with_destination
 from app.agent.plan_tools import Kind, chosen_cost, cost_of_trip, is_outdated, save_choice
+from app.agent.profile import load_profile
 from app.agent.state import TripBrief, brief_of
 from app.agent.tour_card import TourCard, cost_of, forget_tours, outings_of
 from app.agent.tour_tools import add_to_trip, remove_from_trip
@@ -231,6 +232,12 @@ class ChatService:
                 brief = brief_of(state | update)
                 added = outings_of(state | update)
                 return {"messages": [_user_message(text, brief, done, added)], **update}
+            if not state.get("messages"):
+                async with self._sessions() as session:
+                    known = await load_profile(session, user_key)
+                brief = known.note()
+                message = _user_message(text, brief, known=known.for_model())
+                return {"messages": [message], "brief": brief.model_dump(mode="json")}
             return {"messages": [_user_message(text, brief, outings=outings_of(state))]}
 
         async for event in self._answer(conversation_id, user_key, prepare):
@@ -397,12 +404,18 @@ def _next_step(brief: TripBrief) -> str:
 
 
 def _user_message(
-    text: str, brief: TripBrief, pressed: str | None = None, outings: Iterable[TourCard] = ()
+    text: str,
+    brief: TripBrief,
+    pressed: str | None = None,
+    outings: Iterable[TourCard] = (),
+    known: str = "",
 ) -> HumanMessage:
     note = brief.model_dump_json(exclude_defaults=True, exclude={"tour": {"offer_id"}})
     context = f"Today is {date.today():%A, %Y-%m-%d}. Trip note: {note}"
     if added := ", ".join(f"{card.number} {card.name}" for card in outings):
         context += f"\nDay tours in the trip: {added}"
+    if known:
+        context += f"\n{known}"
     if pressed:
         context += f"\nThe user pressed the button on a card. {pressed}"
     context = f"<context>{context}</context>"
