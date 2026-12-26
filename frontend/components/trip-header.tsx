@@ -12,6 +12,9 @@ type Props = {
   low?: boolean;
 };
 
+/** A route has a few cities in its title. */
+const LONG = 26;
+
 /** The place on a photo. On a phone it reaches the edges and lies under the floating buttons. */
 export function TripHeader({ title, text, note, photo, tabs, low = false }: Props) {
   return (
@@ -28,7 +31,11 @@ export function TripHeader({ title, text, note, photo, tabs, low = false }: Prop
         className={`flex items-end justify-between gap-4 px-5 pb-4 lg:px-6.5 lg:pb-5 ${photo ? "shade" : ""}`}
       >
         <div className="min-w-0">
-          <h1 className="text-title font-semibold break-words">{title}</h1>
+          <h1
+            className={`font-semibold break-words ${title.length > LONG ? "text-head lg:text-price" : "text-title"}`}
+          >
+            {title}
+          </h1>
           <p
             className={`mt-0.5 text-small font-medium lg:mt-1.5 lg:text-body ${note ? "lg:sr-only" : ""}`}
           >

@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { summary } from "@/lib/brief";
-import { stagesOf, titleOf } from "@/lib/cards";
+import { placeOf, samePlaces, summary } from "@/lib/brief";
+import { isChoice, stagesOf, titleOf } from "@/lib/cards";
 import { cityOf, days, plural } from "@/lib/format";
 import { nextSteps, searchAgain } from "@/lib/next-steps";
 import { photoOfTheDay } from "@/lib/start-photos";
-import type { Brief, ChatView, Entry, Stage } from "@/lib/types";
+import type { Brief, ChatView, Entry, Pressed, Proposal, Stage } from "@/lib/types";
 import type { useChat } from "@/lib/use-chat";
 import { usePhoto } from "@/lib/use-photo";
 import { Button } from "./button";
@@ -16,6 +16,7 @@ import { Icon } from "./icon";
 import { NextSteps } from "./next-steps";
 import { Photo } from "./photo";
 import { ProposalCards } from "./proposal-cards";
+import { RouteCards } from "./route-cards";
 import { CardsSkeleton } from "./skeletons";
 import { StartPhoto } from "./start-photo";
 import { Steps } from "./steps";
@@ -44,14 +45,14 @@ export function TripPanel({ chat, view, cards, index, onPick, onTalk, className 
   const { stage, making } = cards;
   // The note gets the place a moment after the button is pressed.
   const { pressed } = chat;
-  const next = pressed && "destination" in pressed ? pressed.destination : null;
+  const next = pressed && placePressed(pressed, entries);
   const place = entry?.proposal?.destination ?? next ?? view?.brief.destination ?? null;
   const photo = usePhoto(place);
 
   if (chat.loading) return <LoadingTrip className={className} />;
   if (!stage) return <NothingYet chat={chat} className={className} />;
 
-  const plain = stage === "ideas" || (stage === "plan" && !place);
+  const plain = isChoice(stage) || (stage === "plan" && !place);
   const tabs = (
     <TripTabs
       stages={stagesOf(entries, making)}
@@ -61,7 +62,12 @@ export function TripPanel({ chat, view, cards, index, onPick, onTalk, className 
     />
   );
   // Cards for another place are only for reading, and so is what is written over them.
-  const old = entry?.proposal && place !== view?.brief.destination;
+  // After a change of the note the last ones stay with it, so that it can be changed once more.
+  const old =
+    view &&
+    entry?.proposal &&
+    !isForNote(entry.proposal, view.brief) &&
+    !isOutdated(chat, entry);
   const heading = {
     ...headingOf(stage, entry, place, view?.brief),
     note: view && !old && <TripNote brief={view.brief} chat={chat} />,
@@ -110,6 +116,22 @@ function Cards({ chat, view, entry, place }: CardsProps) {
         onSend={newest ? send : undefined}
       />
     );
+  if (entry.routes) {
+    const { cards } = entry.routes;
+    const saved = cards.findLast((card) => samePlaces(card.stops, brief.route));
+    return (
+      <RouteCards
+        routes={entry.routes}
+        chosen={(newest && pressed && "route" in pressed ? pressed.route : saved?.number) ?? null}
+        busy={busy}
+        onChoose={
+          newest
+            ? (card) => send(`Wybieram trasę: ${card.name}`, { route: card.number })
+            : undefined
+        }
+      />
+    );
+  }
   if (entry.proposal) {
     const { label, text } = searchAgain(brief);
     const cards = (
@@ -201,6 +223,17 @@ function Latest({ chat, index, onTalk }: Pick<Props, "chat" | "index" | "onTalk"
   );
 }
 
+/** The first town of a route or the city whose button was just pressed. */
+function placePressed(pressed: Pressed, entries: Entry[]): string | null {
+  if ("destination" in pressed) return pressed.destination;
+  if (!("route" in pressed)) return null;
+  const routes = entries.findLast((entry) => entry.routes)?.routes;
+  return routes?.cards.find((card) => card.number === pressed.route)?.stops[0].city ?? null;
+}
+
+const isForNote = ({ destination, route }: Proposal, brief: Brief) =>
+  destination === brief.destination && samePlaces(route, brief.route);
+
 type Heading = { title: string; text: string };
 
 function headingOf(
@@ -221,9 +254,20 @@ function headingOf(
       text: same ? `${people}, ${days(departure, back)}` : people,
     };
   }
-  const city = place && cityOf(place);
+  if (stage === "routes") {
+    const routes = entry?.routes;
+    if (!routes) return { title: "Układam trasy dla Ciebie", text: known };
+    return {
+      title: titleOf(entry),
+      text: `Ceny orientacyjne za ${plural(routes.people, "osobę", "osoby", "osób")}`,
+    };
+  }
+  // The note has no route yet when its button was just pressed.
+  const city = (entry?.proposal ?? brief)?.destination === place
+    ? placeOf(entry?.proposal ?? brief!)
+    : place && cityOf(place);
   // The note already holds what the user wants now, not what these cards were made for.
-  if (entry?.proposal && place !== brief?.destination)
+  if (entry?.proposal && brief && !isForNote(entry.proposal, brief))
     return { title: city ?? "Loty i noclegi", text: "Wcześniejsze wyszukiwanie" };
   return { title: city ?? (stage === "plan" ? "Plan dni" : "Twoja podróż"), text: known };
 }
@@ -245,7 +289,7 @@ function NothingYet({ chat, className }: { chat: Chat; className: string }) {
           )}
         </div>
         <div className="shade px-6.5 pb-6.5">
-          <h1 className="text-title font-semibold">{place ? cityOf(place) : "Twoja podróż"}</h1>
+          <h1 className="text-title font-semibold">{(brief && placeOf(brief)) ?? "Twoja podróż"}</h1>
           <p className="mt-1.5 max-w-[34em] font-medium text-pretty">
             Tu zobaczysz miejsca, ceny i plan. Na razie ustalamy szczegóły.
           </p>

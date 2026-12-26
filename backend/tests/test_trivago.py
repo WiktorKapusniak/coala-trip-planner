@@ -153,3 +153,12 @@ def test_single_rooms_are_not_called_flats():
     assert read_type(link, "Habitaciones Gran Via") is None
     assert read_type(link, "1-room apartment") == "apartment"
     assert read_type("https://www.trivago.pl/pl/lm/sun-hotel-malaga?cip=1", "Sun Hotel") == "hotel"
+
+
+async def test_a_cabin_on_a_ferry_is_not_a_place_to_stay():
+    sails = "Go Nordic Cruiseline Ferry - Oslo to Copenhagen"
+    tool = FakeTool(
+        {"accommodations": [hotel(sails, 100), hotel("Ferry Inn", 300)]}, *[NOTHING] * 4
+    )
+    offers, _ = await TrivagoStays(tool).search(query(), BARCELONA)
+    assert [o.name for o in offers] == ["Ferry Inn"]

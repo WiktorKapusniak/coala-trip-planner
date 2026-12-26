@@ -14,7 +14,7 @@ export function CardsSkeleton({ stage }: { stage: Stage }) {
           ))}
         </div>
       )}
-      {(stage === "proposal" || stage === "tours") && (
+      {(stage === "proposal" || stage === "routes" || stage === "tours") && (
         <div className="grid gap-2.5 @4xl:grid-cols-3 @4xl:gap-4">
           {[1, 2, 3].map((card) => (
             <VariantSkeleton key={card} />

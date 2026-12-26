@@ -12,9 +12,10 @@ from weasyprint import HTML
 from weasyprint.urls import URLFetcher, URLFetcherResponse
 
 from app.agent.chat import Outings, PlanView, Variant
+from app.agent.route_plan import MODES
 from app.agent.state import TripBrief
 from app.agent.tour_card import TourCard
-from app.search.schemas import FlightOffer, Segment, Wait
+from app.search.schemas import FlightOffer, RideOffer, Segment, Wait
 
 HERE = Path(__file__).parent
 WARSAW = ZoneInfo("Europe/Warsaw")
@@ -53,13 +54,16 @@ def render_trip(
     outings = outings or Outings()
     tours = [variant.tour] if variant.tour else []
     tours += outings.cards
-    offers = [variant.flight, variant.stay, variant.after, *tours]
+    stays = [variant.stay, *([variant.after] if variant.after else []), *variant.more]
+    offers = [variant.flight, *stays, *variant.rides, *tours]
     html = pages.get_template("trip.html").render(
         place=brief.destination or variant.stay.name,
+        route=route_title(variant),
         people=(brief.adults or 1) + len(brief.children_ages),
         variant=variant,
         flight=variant.flight,
-        stays=[stay for stay in (variant.stay, variant.after) if stay],
+        stays=stays,
+        rides=variant.rides,
         tours=tours,
         total=variant.total_price + outings.total_price,
         plan=plan,
@@ -71,9 +75,32 @@ def render_trip(
     )
 
 
+def route_title(variant: Variant) -> str | None:
+    """ "Kopenhaga – Oslo – Bergen", only for a trip through several places."""
+    if not variant.more:
+        return None
+    return " – ".join(town(stay.city) for stay in (variant.stay, *variant.more))
+
+
+def town(city: str | None) -> str:
+    return (city or "").split(",")[0]
+
+
+def ride_name(ride: RideOffer) -> str:
+    return f"{MODES[ride.mode]} {town(ride.start)} – {town(ride.end)}"
+
+
+def ride_time(ride: RideOffer) -> str:
+    if ride.departure is None or ride.arrival is None:
+        return f"około {duration(ride.minutes)} od drzwi do drzwi, godzinę wybierasz u przewoźnika"
+    later = f" ({day(ride.arrival)})" if ride.arrival.date() > ride.departure.date() else ""
+    return f"{ride.departure:%H:%M} – {ride.arrival:%H:%M}{later}"
+
+
 def travel_dates(variant: Variant) -> tuple[date, date]:
     """From the tickets, because flexible dates may differ from the ones in the trip note."""
-    flight, check_out = variant.flight, (variant.after or variant.stay).check_out
+    last_stay = [variant.stay, variant.after, *variant.more][-1 if variant.more else 1]
+    flight, check_out = variant.flight, (last_stay or variant.stay).check_out
     if flight is None:
         return variant.stay.check_in, check_out
     last = flight.inbound[-1].arrival.date() if flight.inbound else check_out
@@ -192,8 +219,11 @@ pages.filters |= {
     "length_of": length,
     "money": money,
     "other_airport": other_airport,
+    "ride_name": ride_name,
+    "ride_time": ride_time,
     "sentence": sentence,
     "stops": stops,
+    "town": town,
     "waiting": waiting,
     "web": web,
     "weekday": weekday,

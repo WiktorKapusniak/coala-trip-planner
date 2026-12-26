@@ -1,0 +1,164 @@
+"use client";
+
+import { useState } from "react";
+import { checkedAt, cityOf, days, money, plural, routeOf } from "@/lib/format";
+import { MODES } from "@/lib/route";
+import type { Photo as PhotoData, RouteCard, Routes } from "@/lib/types";
+import { usePhoto } from "@/lib/use-photo";
+import { Button } from "./button";
+import { Icon } from "./icon";
+import { Photo, PhotoCredit } from "./photo";
+import { Move, roughly } from "./route-line";
+
+type Props = {
+  routes: Routes;
+  /** The number of the card in the trip note. */
+  chosen: string | null;
+  /** An answer is being written, so the buttons wait. */
+  busy: boolean;
+  /** Only for the newest cards: older ones answer an older question. */
+  onChoose?: (card: RouteCard) => void;
+};
+
+/** Trips through several places with rough prices. */
+export function RouteCards({ routes, chosen, busy, onChoose }: Props) {
+  const { cards, people } = routes;
+  const [photos, setPhotos] = useState<Record<string, PhotoData>>({});
+  const places = photoPlaces(cards);
+  const unpriced = cards.some((card) => card.rides.some((ride) => !ride.price));
+  return (
+    <section aria-label="Pomysły na trasę" className="flex flex-col gap-4">
+      <ul className="grid gap-4 @2xl:grid-cols-2 @4xl:grid-cols-[repeat(3,minmax(0,30rem))]">
+        {cards.map((card, index) => (
+          <Route
+            key={card.number}
+            card={card}
+            place={places[index]}
+            chosen={card.number === chosen}
+            // One yellow button on the screen: the first route is the advice.
+            main={!chosen && index === 0}
+            busy={busy}
+            onChoose={onChoose}
+            onPhoto={(photo) => setPhotos((before) => ({ ...before, [card.number]: photo }))}
+          />
+        ))}
+      </ul>
+      <div className="flex flex-col gap-1 px-1 text-note text-muted">
+        <p className="max-w-[60em] text-pretty">
+          Ceny orientacyjne, razem dla {plural(people, "osoby", "osób", "osób")}, sprawdzone{" "}
+          {checkedAt(cards[0].checked_at)}. Suma to loty, noclegi i przejazdy
+          {unpriced && ", ale bez tych z dopiskiem „cena u przewoźnika”"}. Dokładnie porównam ceny,
+          gdy wybierzesz trasę.
+        </p>
+        <PhotoCredit photos={cards.map((card) => photos[card.number])} />
+      </div>
+    </section>
+  );
+}
+
+type RouteProps = Pick<Props, "busy" | "onChoose"> & {
+  card: RouteCard;
+  place: string;
+  chosen: boolean;
+  main: boolean;
+  onPhoto: (photo: PhotoData) => void;
+};
+
+function Route({ card, place, chosen, main, busy, onChoose, onPhoto }: RouteProps) {
+  const photo = usePhoto(place);
+  return (
+    <li
+      className={`row-span-3 grid grid-rows-subgrid gap-0 overflow-hidden rounded-card bg-fill ring-ink ${chosen ? "ring-2" : ""}`}
+    >
+      <header>
+        <div className="relative isolate flex h-48 flex-col justify-end overflow-hidden text-white">
+          <div className="absolute inset-0 -z-10">
+            <Photo photo={photo} first sizes="(min-width: 64rem) 30vw, 100vw" onShow={onPhoto} />
+          </div>
+          <div className={`px-5 pb-4 ${photo ? "shade" : ""}`}>
+            <h2 className="text-card font-semibold text-pretty">{card.name}</h2>
+            <p className="text-small font-medium text-pretty">
+              {routeOf(card.stops.map((stop) => stop.city))}
+            </p>
+          </div>
+        </div>
+        <p className="px-5 pt-4 text-small text-pretty">{card.why}</p>
+      </header>
+
+      <div className="px-5 py-4">
+        {card.lands_at && (
+          <p className="mb-3 text-small text-soft">
+            Przylot do {card.lands_at}, powrót z {card.leaves_from}
+          </p>
+        )}
+        <ol className="flex flex-col">
+          {card.stops.map((stop, index) => {
+            const ride = card.rides[index - 1];
+            const { text, price } = ride ? roughly(ride.minutes, ride.price) : {};
+            return (
+              <li key={index}>
+                {ride && (
+                  <Move mode={ride.mode} text={`${MODES[ride.mode]}, ${text}`} price={price!} />
+                )}
+                <div className="flex gap-3">
+                  <span className="grid size-12 shrink-0 place-items-center rounded-tile bg-white shadow-[0_0_0_0.5px_rgb(0_0_0/0.14)]">
+                    <span className="text-center text-xs text-muted">
+                      <span className="block text-body leading-5 font-semibold text-ink tabular-nums">
+                        {stop.nights}
+                      </span>
+                      {plural(stop.nights, "noc", "noce", "nocy").split(" ")[1]}
+                    </span>
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="font-semibold">{cityOf(stop.city)}</h3>
+                    <p className="text-small text-pretty text-soft">{stop.see}</p>
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+
+      <div className="flex flex-col border-t border-line px-5 pt-3 pb-5">
+        <p className="text-head font-semibold tabular-nums">ok. {rough(card.total_price)}</p>
+        <p className="text-small text-pretty text-soft tabular-nums">
+          {days(card.departure, card.back)}
+          {card.flight_price && `, loty ${rough(card.flight_price)}`}, noclegi{" "}
+          {rough(card.stay_price)}
+        </p>
+        {card.over_budget && (
+          <p className="mt-1.5 flex items-center gap-2 text-small font-semibold">
+            <Icon name="warning" size={18} weight={2.2} /> Ponad budżet
+          </p>
+        )}
+        <div className="mt-auto flex flex-col pt-4">
+          {chosen ? (
+            <p className="flex min-h-12 items-center justify-center gap-2 font-semibold">
+              <Icon name="check" weight={2.6} /> Wybrana trasa
+            </p>
+          ) : (
+            onChoose && (
+              <Button plain={!main} disabled={busy} onClick={() => onChoose(card)}>
+                Wybierz tę trasę<span className="sr-only">: {card.name}</span>
+              </Button>
+            )
+          )}
+        </div>
+      </div>
+    </li>
+  );
+}
+
+/** The place with the most nights, but another one for every card when the routes share it. */
+function photoPlaces(cards: RouteCard[]): string[] {
+  const used: string[] = [];
+  for (const { stops } of cards) {
+    const longest = stops.toSorted((a, b) => b.nights - a.nights).map((stop) => stop.city);
+    used.push(longest.find((city) => !used.includes(city)) ?? longest[0]);
+  }
+  return used;
+}
+
+/** A rough price should not look exact: 1337 -> 1340 zł. */
+const rough = (price: string) => money(Math.round(Number(price) / 10) * 10);

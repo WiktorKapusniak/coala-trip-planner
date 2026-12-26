@@ -23,7 +23,9 @@ export function DayPlan({ plan, place, trip }: Props) {
   // A shorter plan may replace a longer one.
   const index = Math.min(chosen, days.length - 1);
   const one = days[index];
-  const photo = usePhoto(one?.sight ?? null, place ?? undefined);
+  // On a route every day has its own town.
+  const near = one?.town ?? place;
+  const photo = usePhoto(one?.sight ?? null, near ?? undefined);
   if (!one) return null;
   const withPhoto = Boolean(one.sight) && photo !== null;
   return (
@@ -81,7 +83,10 @@ export function DayPlan({ plan, place, trip }: Props) {
             </div>
           )}
           <div className={`px-5 pb-5 @3xl:px-6 ${photo ? "shade" : "pt-5"}`}>
-            <p className="text-small font-medium">{weekday(one.day)}</p>
+            <p className="text-small font-medium">
+              {weekday(one.day)}
+              {one.town && `, ${cityOf(one.town)}`}
+            </p>
             <h2 className="mt-0.5 text-head font-semibold text-pretty @3xl:text-[2.125rem] @3xl:leading-[2.375rem]">
               {one.title}
             </h2>
@@ -101,7 +106,7 @@ export function DayPlan({ plan, place, trip }: Props) {
         </div>
       </div>
       <span className="sr-only" aria-live="polite">
-        {place && cityOf(place)}, {weekday(one.day)}: {one.title}
+        {near && cityOf(near)}, {weekday(one.day)}: {one.title}
       </span>
     </section>
   );
@@ -130,7 +135,10 @@ function Item({ item }: { item: PlanItem }) {
     <li className="flex items-start gap-3.5 py-3.5 sm:gap-5">
       <span className="w-12 shrink-0 font-semibold tabular-nums sm:w-14">{item.hour}</span>
       <div className="min-w-0 flex-1">
-        <p className="max-w-[40em] text-pretty">{item.what}</p>
+        <p className="flex max-w-[40em] gap-2 text-pretty">
+          {item.ride && <Icon name={item.ride} weight={1.8} className="mt-0.5" />}
+          {item.what}
+        </p>
         {item.place && <p className="text-small text-soft">{item.place}</p>}
         {item.note && <p className="text-small text-pretty text-soft">{item.note}</p>}
       </div>

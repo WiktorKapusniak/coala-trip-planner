@@ -3,8 +3,15 @@ import { Icon } from "./icon";
 
 type Linked = { url: string; seller: string; total_price: string; currency: string };
 
+type Props = {
+  label: string;
+  offer: Linked;
+  /** In place of the price of the offer, when nobody knows it. */
+  price?: string;
+};
+
 /** Opens the page of the seller. */
-export function OfferLink({ label, offer }: { label: string; offer: Linked }) {
+export function OfferLink({ label, offer, price }: Props) {
   return (
     <div>
       <a
@@ -18,7 +25,7 @@ export function OfferLink({ label, offer }: { label: string; offer: Linked }) {
           <span className="block text-note text-muted">{offer.seller}</span>
         </span>
         <span className="flex shrink-0 items-center gap-2 font-semibold tabular-nums">
-          {money(offer.total_price, offer.currency)}
+          {price ?? money(offer.total_price, offer.currency)}
           <Icon name="out" size={16} className="text-muted" />
         </span>
       </a>

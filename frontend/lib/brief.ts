@@ -1,5 +1,5 @@
-import { cityOf, day, days, money, nights, plural } from "./format";
-import type { Brief } from "./types";
+import { cityOf, day, days, money, nights, plural, routeOf } from "./format";
+import type { Brief, Stop } from "./types";
 
 export type FactKey = "origins" | "destination" | "dates" | "people" | "budget";
 
@@ -7,9 +7,9 @@ export type FactKey = "origins" | "destination" | "dates" | "people" | "budget";
 export type Fact = { key: FactKey; name: string; value: string | null };
 
 export function facts(brief: Brief): Fact[] {
-  const { origins, destination } = brief;
+  const { origins } = brief;
   const list: Fact[] = [
-    { key: "destination", name: "Dokąd", value: destination && cityOf(destination) },
+    { key: "destination", name: "Dokąd", value: placeOf(brief) },
     { key: "dates", name: "Kiedy", value: when(brief) },
     { key: "people", name: "Ile osób", value: people(brief) },
     { key: "budget", name: "Budżet", value: budgetOf(brief) },
@@ -23,6 +23,16 @@ export function facts(brief: Brief): Fact[] {
     });
   return list;
 }
+
+/** "Bergen", or "Kopenhaga – Oslo – Bergen" for a trip through several places. */
+export function placeOf({ destination, route }: Pick<Brief, "destination" | "route">): string | null {
+  if (route.length) return routeOf(route.map((stop) => stop.city));
+  return destination && cityOf(destination);
+}
+
+/** Whether both are about the same places in the same order. */
+export const samePlaces = (one: Stop[], other: Stop[]) =>
+  one.map((stop) => stop.city).join() === other.map((stop) => stop.city).join();
 
 export function when(brief: Brief): string | null {
   const { period, departure_date: start, return_date: end, flex_days: flex } = brief;

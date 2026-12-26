@@ -1,0 +1,132 @@
+{
+ "legs": [
+  {
+   "departurePort": {
+    "name": "OSLO",
+    "code": "OSL"
+   },
+   "arrivalPort": {
+    "name": "COPENHAGEN",
+    "code": "CPH"
+   },
+   "departureDate": "2027-05-14",
+   "options": [
+    {
+     "id": "OSL/CPH/2027-05-14T16:30:00Z/6a4a83/GNCL",
+     "segments": [
+      {
+       "vehicleIsMandatory": false,
+       "departurePort": {
+        "name": "OSLO",
+        "code": "OSL"
+       },
+       "arrivalPort": {
+        "name": "COPENHAGEN",
+        "code": "CPH"
+       },
+       "departureDateTime": "2027-05-14T16:30:00Z",
+       "arrivalDateTime": "2027-05-15T10:00:00Z",
+       "ownerCompany": {
+        "name": "GO NORDIC CRUISELINE",
+        "code": "GNCL"
+       },
+       "marketingCompany": {
+        "name": "GO NORDIC CRUISELINE",
+        "iconURL": "https://images.ferryhopper.com/companies/optimized/GNCL-min.png"
+       },
+       "vessel": {
+        "name": "M/S Nordic Crown",
+        "code": "6a4a83"
+       },
+       "accommodations": [
+        {
+         "type": "E41",
+         "expectedPrice": {
+          "totalPriceInCents": 6500
+         },
+         "classAnalysis": {
+          "capacity": 1,
+          "category": "CABIN"
+         },
+         "petFriendly": false,
+         "sharedBerths": false
+        },
+        {
+         "type": "E42",
+         "expectedPrice": {
+          "totalPriceInCents": 6500
+         },
+         "classAnalysis": {
+          "capacity": 2,
+          "category": "CABIN"
+         },
+         "petFriendly": false,
+         "sharedBerths": false
+        },
+        {
+         "type": "E43",
+         "expectedPrice": {
+          "totalPriceInCents": 6500
+         },
+         "classAnalysis": {
+          "capacity": 3,
+          "category": "CABIN"
+         },
+         "petFriendly": false,
+         "sharedBerths": false
+        },
+        {
+         "type": "B21",
+         "expectedPrice": {
+          "totalPriceInCents": 8500
+         },
+         "classAnalysis": {
+          "capacity": 1,
+          "category": "CABIN"
+         },
+         "petFriendly": false,
+         "sharedBerths": false
+        },
+        {
+         "type": "B2",
+         "expectedPrice": {
+          "totalPriceInCents": 8500
+         },
+         "classAnalysis": {
+          "capacity": 2,
+          "category": "CABIN"
+         },
+         "petFriendly": false,
+         "sharedBerths": false
+        },
+        {
+         "type": "E_ALLERGY2",
+         "expectedPrice": {
+          "totalPriceInCents": 100
+         },
+         "classAnalysis": {
+          "capacity": 2,
+          "category": "CABIN"
+         },
+         "petFriendly": false,
+         "sharedBerths": false
+        }
+       ],
+       "hasCabin": true,
+       "hasVehicles": true,
+       "vehicles": [],
+       "pets": {
+        "policy": "NOT_ALLOWED",
+        "accommodations": [],
+        "sizes": []
+       },
+       "hasETicket": false
+      }
+     ],
+     "bookableInChat": false
+    }
+   ]
+  }
+ ],
+ "minTurnaroundMinutes": 30
+}

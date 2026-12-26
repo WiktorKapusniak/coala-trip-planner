@@ -12,8 +12,10 @@ from pydantic import BaseModel, Field, ValidationError
 
 from app.agent.context import Runtime, answer
 from app.agent.plan_tools import chosen_cost, was_said
+from app.agent.route import ride_days
 from app.agent.state import LongTour, TripBrief, brief_of
 from app.agent.tour_card import TourCard, cost_of, outings_of
+from app.search.places import plain
 from app.search.providers.base import ProviderError
 from app.search.repository import save_search
 from app.search.schemas import TourOffer, TourQuery
@@ -53,6 +55,7 @@ async def search_tours(
     max_days: Annotated[int, Field(ge=1, le=21)] = 1,
     start: date | None = None,
     end: date | None = None,
+    city: str | None = None,
 ) -> Command:
     """Find guided tours, tickets and activities at the destination from the trip note.
 
@@ -64,8 +67,19 @@ One idea at a time, without dates.
         max_days: The longest that suits them. Leave 1 for anything that ends the same day.
         start: Only to look at other days than the trip note has.
         end: Only to look at other days than the trip note has.
+        city: Only on a route: the stop to look in, written as in the note.
     """
     brief = brief_of(runtime.state)
+    if brief.route:
+        stop = next((s.city for s in brief.route if city and _same_town(city, s.city)), None)
+        if stop is None:
+            stops = ", ".join(s.city for s in brief.route)
+            return answer(runtime, f"Not searched. Give city, one of: {stops}.")
+        if min_days > 1:
+            return answer(runtime, "Not searched. A tour with nights on the way fits no route.")
+        brief = brief.model_copy(update={"destination": stop})
+        if brief.departure_date and not start:
+            start, end = _days_in(brief, stop)
     start, end = start or brief.departure_date, end or brief.return_date or start
     known = {"destination": brief.destination, "adults": brief.adults, "dates": start}
     if missing := [name for name, value in known.items() if not value]:
@@ -162,6 +176,17 @@ async def remove_tour(tour: Number, runtime: Runtime) -> Command:
 TOUR_TOOLS = [search_tours, show_tours, add_tour, remove_tour]
 
 
+def _same_town(one: str, other: str) -> bool:
+    return plain(one.split(",")[0]) == plain(other.split(",")[0])
+
+
+def _days_in(brief: TripBrief, city: str) -> tuple[date, date]:
+    """From coming to a stop to leaving it, by the nights in the note."""
+    moves = ride_days(brief.route, brief.departure_date)
+    number = next(n for n, stop in enumerate(brief.route) if stop.city == city)
+    return [brief.departure_date, *moves][number], [*moves, brief.return_date][number]
+
+
 def add_to_trip(
     state: dict[str, Any], number: str, variant_cost: Decimal | None
 ) -> tuple[str, dict[str, Any]]:
@@ -172,6 +197,8 @@ def add_to_trip(
     card, brief = TourCard.model_validate(saved), brief_of(state)
     if not card.why:
         return f"Not added. Show {number} with show_tours first.", {}
+    if card.days > 1 and brief.route:
+        return "Not added. A tour with nights on the way fits no route.", {}
     if card.days > 1:
         return _add_long(card, brief)
     numbers = list(dict.fromkeys([*(state.get("outings") or []), number]))
