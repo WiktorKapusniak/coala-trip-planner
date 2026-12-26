@@ -16,7 +16,7 @@ from app.search.schemas import FlightOffer, FlightQuery, RideOffer, RideQuery
 # Nobody flies shorter, and Kiwi then offers a flight through another country.
 SHORTEST_FLIGHT = 150
 # Further than this a flight with one change is still better than a day in a train.
-LONG_WAY = 1500
+LONG_WAY = 600
 FERRY_WAY = 1500
 # The ride to the airport, two hours there, and the ride to the town.
 AIRPORT_TIME = 180
@@ -71,7 +71,7 @@ class RideSearch:
         async def tickets() -> list[RideOffer]:
             if self._tickets is None:
                 return []
-            return await ask("autobusów", self._tickets.search(query, start, end))
+            return await ask("autobusów i cen pociągów", self._tickets.search(query, start, end))
 
         async def nothing() -> list[RideOffer]:
             return []

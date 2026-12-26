@@ -1,3 +1,4 @@
+import asyncio
 from datetime import date
 from decimal import Decimal
 
@@ -5,6 +6,8 @@ import pytest
 from pydantic import ValidationError
 
 from app.search.places import Place
+from app.search.providers import kiwi
+from app.search.providers.base import ProviderError
 from app.search.providers.kiwi import KiwiFlights, build_arguments, spread_bags
 from app.search.schemas import FlightQuery
 from tests.conftest import BARCELONA, WARSAW, FakeTool, load
@@ -18,6 +21,37 @@ def query(**changes) -> FlightQuery:
         "return_date": date(2027, 5, 15),
     }
     return FlightQuery(**(values | changes))
+
+
+REFUSED = {"error": "Something went wrong."}
+
+
+@pytest.fixture
+def no_pauses(monkeypatch):
+    monkeypatch.setattr(kiwi, "PAUSES", (0, 0))
+
+
+async def test_asks_again_when_kiwi_refuses_for_a_moment(no_pauses):
+    tool = FakeTool(REFUSED, load("kiwi_warsaw_barcelona.json"))
+    offers, _ = await KiwiFlights(tool).search(query(), WARSAW, BARCELONA)
+    assert len(offers) == 3 and len(tool.calls) == 2
+
+
+async def test_gives_up_after_the_third_refusal(no_pauses, caplog):
+    tool = FakeTool(REFUSED, REFUSED, REFUSED)
+    with pytest.raises(ProviderError, match="Something went wrong"):
+        await KiwiFlights(tool).search(query(), WARSAW, BARCELONA)
+    assert len(tool.calls) == 3
+    assert "Warsaw - Barcelona" in caplog.text
+
+
+async def test_the_same_question_at_the_same_moment_is_asked_once():
+    tool = FakeTool(load("kiwi_warsaw_barcelona.json"))
+    source = KiwiFlights(tool)
+    asked = [source.search(query(), WARSAW, BARCELONA) for _ in range(3)]
+    first, *others = await asyncio.gather(*asked)
+    assert len(tool.calls) == 1 and len(first[0]) == 3
+    assert [len(offers) for offers, _ in others] == [3, 3]
 
 
 async def test_reads_a_real_answer():

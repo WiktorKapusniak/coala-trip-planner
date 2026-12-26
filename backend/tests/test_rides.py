@@ -25,6 +25,7 @@ COPENHAGEN = Place("Copenhagen", "Denmark", 55.68, 12.57)
 GOTHENBURG = Place("Gothenburg", "Sweden", 57.71, 11.97)
 QUERY = RideQuery(start="Oslo", end="Kopenhaga", day=date(2027, 5, 14), adults=2)
 BERGEN = Place("Bergen", "Norway", 60.39, 5.32)
+TROMSO = Place("Tromsø", "Norway", 69.65, 18.96)
 WAYS = load("google_ways.json")
 
 
@@ -35,9 +36,13 @@ class FakeRates:
 
 class Places:
     async def resolve(self, text: str) -> Place:
-        return {"Oslo": OSLO, "Kopenhaga": COPENHAGEN, "Göteborg": GOTHENBURG, "Bergen": BERGEN}[
-            text
-        ]
+        return {
+            "Oslo": OSLO,
+            "Kopenhaga": COPENHAGEN,
+            "Göteborg": GOTHENBURG,
+            "Bergen": BERGEN,
+            "Tromsø": TROMSO,
+        }[text]
 
 
 class Google:
@@ -157,6 +162,30 @@ async def test_ferry_between_other_towns_is_refused():
     assert await Ferries(nothing, FakeRates()).search(QUERY, OSLO, GOTHENBURG) == []
 
 
+async def test_town_without_a_known_port_has_no_ferry():
+    unknown = FakeTool(ProviderError("search_ferry_trips odrzuca pytanie: PORT_NOT_FOUND: Leg 1"))
+    rides = RideSearch(Places(), NoFlights(), ferries=Ferries(unknown, FakeRates()))
+    _, silent = await rides.search(QUERY)
+    assert len(unknown.calls) == 1 and silent == []
+
+
+@pytest.mark.parametrize(("end", "stops"), [("Tromsø", [0, 1]), ("Kopenhaga", [0])])
+async def test_flight_with_a_change_is_for_a_long_way(end, stops):
+    """Stockholm to Tromsø once came with nothing but a train of 23 hours."""
+
+    class Flights:
+        def __init__(self):
+            self.asked = []
+
+        async def search(self, query, *_):
+            self.asked.append(query.max_stops)
+            return [], []
+
+    flights = Flights()
+    await RideSearch(Places(), flights).search(QUERY.model_copy(update={"end": end}))
+    assert flights.asked == stops
+
+
 def test_place_on_a_ferry_fits_the_group_and_the_time_of_day():
     options = [
         cabin("A_HANDICAP2", 2, 100),
@@ -204,7 +233,7 @@ async def test_prices_and_times_come_together(sessions):
     assert train.url.startswith("https://www.google.com/maps/dir/?api=1&origin=Oslo%2C+Norway")
     # Known to the code only, to put the ways in order.
     assert train.total_price == 0 and 300 < train.likely_price < 600
-    assert silent == ["Nie udało się sprawdzić autobusów: Oslo – Kopenhaga"]
+    assert silent == ["Nie udało się sprawdzić autobusów i cen pociągów: Oslo – Kopenhaga"]
 
 
 async def test_buses_are_asked_about_in_a_rough_search_only_without_trains(sessions):

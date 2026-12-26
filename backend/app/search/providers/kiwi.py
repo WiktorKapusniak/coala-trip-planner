@@ -1,4 +1,7 @@
 import asyncio
+import json
+import logging
+import random
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
@@ -11,6 +14,10 @@ from app.search.tickets import pair_ways
 
 NAME = "kiwi"
 CENT = Decimal("0.01")
+# Seconds before the second and the third try.
+PAUSES = (1, 3)
+
+log = logging.getLogger(__name__)
 
 
 class KiwiFlights:
@@ -18,13 +25,35 @@ class KiwiFlights:
 
     def __init__(self, call: ToolCaller) -> None:
         self._call = call
+        # Routes compared at the same moment often start or end with the same flight.
+        self._running: dict[str, asyncio.Task[dict[str, Any]]] = {}
+
+    async def _ask(self, arguments: dict[str, Any]) -> dict[str, Any]:
+        """One question for everybody who asks the same at the same moment."""
+        key = json.dumps(arguments, sort_keys=True)
+        if key not in self._running:
+            task = self._running[key] = asyncio.create_task(self._ask_again(arguments))
+            task.add_done_callback(lambda _: self._running.pop(key, None))
+        # One search that gives up must not take the answer away from the others.
+        return await asyncio.shield(self._running[key])
+
+    async def _ask_again(self, arguments: dict[str, Any]) -> dict[str, Any]:
+        """Kiwi sometimes refuses a whole series of good questions for a second or two."""
+        way = f"{arguments['flyFrom']} - {arguments['flyTo']}"
+        for pause in (*PAUSES, None):
+            data = await self._call("search-flight", arguments)
+            if not (error := data.get("error")):
+                return data
+            log.warning("Kiwi refused %s: %s", way, error)
+            if pause is not None:
+                # Not all at once again.
+                await asyncio.sleep(pause * random.uniform(1, 1.5))
+        raise ProviderError(f"Kiwi: {error}")
 
     async def search(
         self, query: FlightQuery, origin: Place, destination: Place
     ) -> tuple[list[FlightOffer], list[str]]:
-        data = await self._call("search-flight", build_arguments(query, origin, destination))
-        if data.get("error"):
-            raise ProviderError(f"Kiwi: {data['error']}")
+        data = await self._ask(build_arguments(query, origin, destination))
         items = data.get("itineraries") or []
         right = [i for i in items if goes_between(i, origin, destination)]
         warnings = []
@@ -49,14 +78,12 @@ class KiwiFlights:
         there = query.model_copy(update=one_way)
         back = there.model_copy(update={"departure_date": query.return_date})
         answers = await asyncio.gather(
-            self._call("search-flight", build_arguments(there, origin, destination)),
-            self._call("search-flight", build_arguments(back, destination, origin)),
+            self._ask(build_arguments(there, origin, destination)),
+            self._ask(build_arguments(back, destination, origin)),
         )
         # Home and back between the same two cities, see comes_back.
         ways: dict[tuple[str, str], tuple[list[FlightOffer], list[FlightOffer]]] = {}
         for way, data in enumerate(answers):
-            if data.get("error"):
-                raise ProviderError(f"Kiwi: {data['error']}")
             start, end = (destination, origin) if way else (origin, destination)
             for item in data.get("itineraries") or []:
                 if goes_between(item, start, end):
@@ -77,9 +104,7 @@ class KiwiFlights:
         items = []
         # Far places have no flights with one stop, so ask again without this condition.
         for limit in [{"max_sector_stopovers": 1}, {}] if query.max_stops is None else [{}]:
-            data = await self._call("search-flight", arguments | limit)
-            if data.get("error"):
-                raise ProviderError(f"Kiwi: {data['error']}")
+            data = await self._ask(arguments | limit)
             if items := [i for i in data.get("itineraries") or [] if comes_back(i)]:
                 break
         flights = []
