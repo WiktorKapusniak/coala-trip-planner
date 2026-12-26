@@ -73,5 +73,8 @@ def database() -> None:
             if not found.fetchone():
                 server.execute("create database coala_test")
     except psycopg.OperationalError:
+        # GitHub always starts a database. Skipping there would show green without these tests.
+        if os.environ.get("CI"):
+            raise
         pytest.skip("database is not running")
     subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], check=True)

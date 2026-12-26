@@ -14,6 +14,7 @@ from app.api import chat, export, login, photos, profile, search
 from app.auth import get_login
 from app.config import Settings, settings
 from app.db import SessionFactory
+from app.photos.chosen import ChosenPhotos
 from app.photos.commons import CommonsPhotos
 from app.photos.finder import PhotoFinder
 from app.photos.schemas import PhotoSource
@@ -60,7 +61,7 @@ async def open_engine(config: Settings, client: httpx.AsyncClient) -> AsyncItera
 def photo_sources(config: Settings, client: httpx.AsyncClient) -> list[PhotoSource]:
     key = config.unsplash_access_key
     best = [UnsplashPhotos(client, key.get_secret_value())] if key else []
-    return [*best, CommonsPhotos(client)]
+    return [ChosenPhotos(), *best, CommonsPhotos(client)]
 
 
 @asynccontextmanager

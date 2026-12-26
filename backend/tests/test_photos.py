@@ -8,6 +8,7 @@ from sqlalchemy import delete, update
 from app import db
 from app.main import app
 from app.models import PlacePhoto
+from app.photos.chosen import ChosenPhotos
 from app.photos.commons import CommonsPhotos
 from app.photos.finder import TRY_AGAIN, PhotoFinder
 from app.photos.schemas import Photo, PhotoSize, Subject
@@ -15,10 +16,16 @@ from app.photos.unsplash import UnsplashPhotos
 from app.search.places import Place
 from app.search.providers.base import PlaceError, ProviderError
 
-CATANIA = Subject("Catania", "Italy", 37.5, 15.09, 40)
+CATANIA = Subject("Catania", "Italy", 37.5, 15.09)
 
 
-def file(title: str, width: int = 4000, height: int = 2500, awards: str = "") -> dict[str, Any]:
+def file(
+    title: str,
+    width: int = 4000,
+    height: int = 2500,
+    awards: str = "",
+    licence: str = "CC BY-SA 4.0",
+) -> dict[str, Any]:
     name = title.replace(" ", "_")
     info = {
         "mime": "image/jpeg",
@@ -28,49 +35,49 @@ def file(title: str, width: int = 4000, height: int = 2500, awards: str = "") ->
         "descriptionurl": f"https://commons.wikimedia.org/wiki/File:{name}",
         "extmetadata": {
             "Artist": {"value": '<a href="//x">Jan  Kowalski</a>'},
-            "LicenseShortName": {"value": "CC BY-SA 4.0"},
+            "LicenseShortName": {"value": licence},
             "Assessments": {"value": awards},
         },
     }
     return {"title": f"File:{title}", "index": 1, "imageinfo": [info]}
 
 
-def claims(latitude: float, picture: str | None) -> dict[str, Any]:
-    def claim(value: Any) -> list[dict[str, Any]]:
-        return [{"mainsnak": {"datavalue": {"value": value}}}]
-
-    found = {"P625": claim({"latitude": latitude, "longitude": 15.09})}
-    return {"claims": found | ({"P18": claim(picture)} if picture else {})}
+def page(title: str, latitude: float, picture: str | None) -> dict[str, Any]:
+    found = {"title": title, "coordinates": [{"lat": latitude, "lon": 15.09}]}
+    return found | ({"pageimage": picture} if picture else {})
 
 
 class Wikimedia:
-    """Two cities with one name, the picture of the right one and the awarded photos."""
+    """Two cities with one name, the picture of the right one and the awarded photos nearby."""
 
-    def __init__(self, own: list[dict[str, Any]], awarded: list[dict[str, Any]]) -> None:
-        self.own, self.awarded = own, awarded
-        self.titles: str | None = None
+    def __init__(self, own: dict[str, Any] | None, *awarded: dict[str, Any]) -> None:
+        self.own, self.awarded = own, list(awarded)
+        self.asked: list[httpx.QueryParams] = []
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         asked = request.url.params
-        if asked["action"] == "wbsearchentities":
-            return httpx.Response(200, json={"search": [{"id": "Q1"}, {"id": "Q2"}]})
-        if asked["action"] == "wbgetentities":
-            both = {"Q1": claims(-33.0, "Far away.jpg"), "Q2": claims(37.5, "Main.jpg")}
-            return httpx.Response(200, json={"entities": both})
-        self.titles = asked.get("titles", self.titles)
-        pages = self.own if "titles" in asked else self.awarded
+        self.asked.append(asked)
+        if request.url.host == "en.wikipedia.org":
+            pages = [page("Catania", -33.0, "Far.jpg"), page("Catania, Italy", 37.5, "Main.jpg")]
+        elif "titles" in asked:
+            pages = [self.own] if self.own else []
+        else:
+            pages = self.awarded
         return httpx.Response(200, json={"query": {"pages": pages}})
 
 
-async def commons(answer) -> Photo | None:
+async def commons(answer, subject: Subject = CATANIA) -> Photo | None:
     async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as client:
-        return await CommonsPhotos(client).find(CATANIA)
+        return await CommonsPhotos(client).find(subject)
 
 
 async def test_picture_of_the_right_city():
-    source = Wikimedia([file("Main.jpg", width=3000, height=2000)], [])
+    source = Wikimedia(file("Main.jpg", width=3000, height=2000))
     photo = await commons(source)
-    assert source.titles == "File:Main.jpg"
+    assert [asked["titles"] for asked in source.asked] == [
+        "Catania, Italy|Catania",
+        "File:Main.jpg",
+    ]
     assert photo is not None
     assert (photo.author, photo.licence) == ("Jan Kowalski", "CC BY-SA 4.0")
     assert [size.width for size in photo.sizes] == [960, 1280, 1920]
@@ -78,36 +85,62 @@ async def test_picture_of_the_right_city():
 
 
 @pytest.mark.parametrize(
-    ("own", "awarded", "expected"),
+    "own",
     [
-        # An awarded view is better than an ordinary main picture.
-        ("Main.jpg", file("Panorama of Catania.jpg", awards="featured"), "Panorama_of_Catania.jpg"),
-        ("Collage of Catania.jpg", file("Catania skyline.jpg", awards="quality"), "skyline.jpg"),
-        # Birds get awards too.
-        ("Main.jpg", file("Sparrow in Catania.jpg", awards="featured"), "Main.jpg"),
-        ("Map of Catania.jpg", file("Sparrow in Catania.jpg", awards="featured"), None),
+        None,
+        file("Catania collage.jpg"),
+        file("Main.jpg", width=1580, height=900),
+        file("Main.jpg", width=2500, height=3500),
+        file("Main.jpg", licence="Resolution restricted-by-sa"),
     ],
 )
-async def test_best_photo(own, awarded, expected):
-    photo = await commons(Wikimedia([file(own)], [awarded]))
-    assert photo.page.endswith(expected) if expected else photo is None
+async def test_awarded_view_instead_of_an_unfit_picture(own):
+    good = file("Panorama of Catania.jpg", awards="featured")
+    # Birds get awards too, and another view waits behind the better one.
+    others = [file("Sparrow in Catania.jpg", awards="featured"), file("View of Catania.jpg")]
+    source = Wikimedia(own, *others, good)
+    photo = await commons(source)
+    assert photo is not None and photo.page.endswith("Panorama_of_Catania.jpg")
+    assert "nearcoord:10km,37.5,15.09" in source.asked[-1]["gsrsearch"]
+    assert await commons(Wikimedia(own, others[0])) is None
 
 
-@pytest.mark.parametrize("size", [{"width": 1200, "height": 800}, {"width": 2500, "height": 3500}])
-async def test_small_and_upright_photos_are_refused(size):
-    assert await commons(Wikimedia([file("Main.jpg", **size)], [])) is None
+async def test_place_with_that_name_only_far_away():
+    here = Subject("Catania", "Italy", 50.0, 20.0)
+    assert await commons(Wikimedia(file("Main.jpg")), here) is None
 
 
-@pytest.mark.parametrize(
-    "answer",
-    [
-        httpx.Response(429, text="too many requests"),
-        httpx.Response(200, json={"error": {"code": "cirrussearch-too-busy-error"}}),
-    ],
-)
-async def test_busy_wikimedia_is_an_error(answer):
+async def test_limit_of_questions_is_waited_for(monkeypatch):
+    waits = []
+
+    async def sleep(seconds: float) -> None:
+        waits.append(seconds)
+
+    monkeypatch.setattr("app.photos.commons.asyncio.sleep", sleep)
+    source = Wikimedia(file("Main.jpg"))
+    limits = [httpx.Response(429, headers={"Retry-After": "48"})]
+    photo = await commons(lambda request: limits.pop() if limits else source(request))
+    assert photo is not None and waits == [48]
     with pytest.raises(ProviderError):
-        await commons(lambda _: answer)
+        await commons(lambda _: httpx.Response(429))
+
+
+async def test_busy_wikimedia_is_an_error():
+    busy = {"error": {"code": "cirrussearch-too-busy-error"}}
+    with pytest.raises(ProviderError, match="too-busy"):
+        await commons(lambda _: httpx.Response(200, json=busy))
+
+
+async def test_photos_chosen_by_hand():
+    chosen = ChosenPhotos()
+    catania = await chosen.find(CATANIA)
+    assert catania is not None
+    # A suburb gets the photo of its city, a sight only its own.
+    assert await chosen.find(Subject("Aci Castello", "Italy", 37.55, 15.14)) == catania
+    assert await chosen.find(Subject("Teatro Massimo Bellini", "Italy", 37.5, 15.09, True)) is None
+    etna = await chosen.find(Subject("Mount Etna", "Italy", 37.5, 15.09, True))
+    assert etna is not None and etna != catania
+    assert await chosen.find(Subject("Catania", "Australia", -33.0, 151.0)) is None
 
 
 def shot(slug: str, width: int = 5000) -> dict[str, Any]:
@@ -191,13 +224,14 @@ async def test_photo_stays_the_same(finder):
 async def test_next_source_and_a_sight(finder):
     first, second = Source(ProviderError("down")), Source(PHOTO)
     assert await finder(first, second).find("Mount Etna", "Katania, Włochy") == PHOTO
-    assert second.subjects == [Subject("Mount Etna", "Italy", 37.5, 15.09, 200)]
+    assert second.subjects == [Subject("Mount Etna", "Italy", 37.5, 15.09, True)]
 
 
 async def test_failure_is_not_remembered_but_a_missing_photo_is(finder):
     source = Source(ProviderError("down"), None, PHOTO)
     photos = finder(source)
-    assert await photos.find("Katania") is None
+    with pytest.raises(ProviderError):
+        await photos.find("Katania")
     assert await photos.find("Katania") is None
     assert await photos.find("Katania") is None
     assert len(source.subjects) == 2
