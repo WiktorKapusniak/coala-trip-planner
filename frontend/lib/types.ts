@@ -162,6 +162,8 @@ export type Photo = {
   sizes: { url: string; width: number }[];
   width: number;
   height: number;
+  /** What stays when the photo is cut to a low strip: 0 is its top, 100 its bottom. */
+  focus: number;
   author: string;
   page: string;
   source: string;

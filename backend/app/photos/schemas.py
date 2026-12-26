@@ -20,6 +20,8 @@ class Photo(BaseModel):
     sizes: list[PhotoSize]  # the smallest first
     width: int
     height: int
+    # What stays when the photo is cut to a low strip: 0 is its top, 100 its bottom.
+    focus: int = 50
     # The sources ask to name the author next to the photo.
     author: str
     page: str

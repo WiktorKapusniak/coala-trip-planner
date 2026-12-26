@@ -278,6 +278,7 @@ The sources are asked in this order:
 
 1. `backend/app/photos/chosen.json`, a list of popular places with photos picked by hand. It needs no
    question to anyone. A city without its own entry takes the nearest one within `radius_km`.
+   `focus` says which part of the photo stays when it is cut to a low strip.
 2. [Unsplash](https://unsplash.com/developers), optional: put `UNSPLASH_ACCESS_KEY=...` in `.env`.
    The free key allows 50 questions an hour, and one new place takes two.
 3. [Wikimedia Commons](https://commons.wikimedia.org), without a key. The English Wikipedia finds the
