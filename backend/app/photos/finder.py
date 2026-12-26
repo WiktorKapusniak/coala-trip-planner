@@ -14,10 +14,6 @@ from app.photos.schemas import Photo, PhotoSource, Subject
 from app.search.places import PlaceResolver, plain
 from app.search.providers.base import PlaceError, ProviderError
 
-# How far a photo may be taken from the middle of the city, in kilometres.
-CITY_KM = 40
-# A sight for a day trip.
-SIGHT_KM = 200
 # A place without a photo is worth asking about again, because people add new ones.
 TRY_AGAIN = timedelta(days=7)
 
@@ -38,7 +34,7 @@ class PhotoFinder:
 
     async def find(self, name: str, near: str | None = None) -> Photo | None:
         """`name` is a city as on a card, or a sight in English when `near` says which city it is
-        by. None when nobody has a good photo or no source answers.
+        by. None when nobody has a good photo. Raises ProviderError when that is not known yet.
         """
         key = plain(f"{name} | {near}" if near else name)
         if key not in self._running:
@@ -54,12 +50,8 @@ class PhotoFinder:
             return Photo.model_validate(saved.photo)
         if saved and datetime.now(UTC) - saved.checked_at < TRY_AGAIN:
             return None
-        try:
-            subject = await self._subject(name, near)
-            photo = await self._ask(subject) if subject else None
-        except ProviderError as error:
-            log.warning("No photo of %s: %s", name, error)
-            return None
+        subject = await self._subject(name, near)
+        photo = await self._ask(subject) if subject else None
         await self._save(key, photo)
         return photo
 
@@ -75,7 +67,7 @@ class PhotoFinder:
             country=place.country,
             latitude=place.latitude,
             longitude=place.longitude,
-            radius_km=SIGHT_KM if near else CITY_KM,
+            sight=near is not None,
         )
 
     async def _ask(self, subject: Subject) -> Photo | None:
@@ -88,6 +80,7 @@ class PhotoFinder:
                 if photo := await source.find(subject):
                     return photo
             except ProviderError as error:
+                log.warning("No photo of %s: %s", subject.name, error)
                 failure = error
         if failure:
             raise failure

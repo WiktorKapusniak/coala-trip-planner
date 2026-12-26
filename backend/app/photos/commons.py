@@ -1,13 +1,12 @@
 """Photos from Wikimedia Commons, free and without a key.
 
-Wikidata says which picture stands for a place, and people on Commons vote for the best photos.
+Wikipedia knows where a place is and which picture stands for it. When that one is a collage or too
+small, a photo awarded by the community and taken nearby takes its place.
 """
 
 import asyncio
 import html
-import math
 import re
-from collections.abc import Iterable
 from typing import Any
 
 import httpx
@@ -15,13 +14,13 @@ import httpx
 from app.photos.schemas import Photo, PhotoSize, Subject
 from app.search.providers.base import ProviderError
 
-WIKIDATA = "https://www.wikidata.org/w/api.php"
+WIKIPEDIA = "https://en.wikipedia.org/w/api.php"
 COMMONS = "https://commons.wikimedia.org/w/api.php"
 HEADERS = {"User-Agent": "trip-photos/1.0 (python-httpx)"}
-# Codes of Wikidata: the main picture, a view from the air, the coordinates.
-PICTURE, AERIAL, POINT = "P18", "P8592", "P625"
 # "Commons quality assessment is featured picture or quality image".
 AWARDED = "haswbstatement:P6731=Q63348049|P6731=Q63348069"
+# They allow about ten questions a minute and then say how long to wait.
+LONGEST_WAIT = 60
 
 # Commons keeps ready thumbnails only in some widths, and these are among them.
 WIDTHS = (960, 1280, 1920, 3840)
@@ -36,75 +35,68 @@ VIEW = re.compile(
     re.I,
 )
 UNFIT = re.compile(
-    r"collage|montage|\bmaps?\b|\bflag|coat of arms|\blogo|interior|inside|ceiling|\bplan\b"
-    r"|satellite|\bISS\b|sentinel|landsat|\b1[89]\d\d\b|black and white|engraving|painting",
+    r"collage|montage|\bmaps?\b|\bflag|coat of arms|\blogo|interior|inside|ceiling|chapel|cappella"
+    r"|\bplan\b|satellite|\bISS\b|space|sentinel|landsat|\b1[89]\d\d\b|black and white|engraving"
+    r"|painting|\bferry|\btrain|\btram|airport",
     re.I,
 )
+FREE = re.compile(r"CC|Public domain|FAL|No restrictions", re.I)
 
 
 class CommonsPhotos:
     def __init__(self, client: httpx.AsyncClient) -> None:
         self._client = client
-        # They ask to send few questions at a time, and a set of cards asks about five places.
-        self._turn = asyncio.Semaphore(3)
+        # One question at a time, so that a wait for the limit stops all of them.
+        self._turn = asyncio.Lock()
 
     async def find(self, subject: Subject) -> Photo | None:
-        claims = await self._claims(subject)
-        if claims is None:
-            return None
-        own = [*_values(claims, PICTURE), *_values(claims, AERIAL)]
-        named, awarded = await asyncio.gather(
-            self._files({"titles": "|".join(f"File:{name}" for name in own[:4])})
-            if own
-            else _none(),
-            self._files(
+        try:
+            page = await self._page(subject)
+            if page is None:
+                return None
+            if name := page.get("pageimage"):
+                own = await self._files({"titles": f"File:{name}"})
+                if own and _fits(own[0]):
+                    return _photo(own[0])
+            point = page["coordinates"][0]
+            awarded = await self._files(
                 {
                     "generator": "search",
                     "gsrnamespace": 6,
                     "gsrlimit": 50,
-                    "gsrsearch": f'intitle:"{subject.name}" {AWARDED}',
+                    # Only one word: with OR between more of them the other conditions find nothing.
+                    "gsrsearch": f"view nearcoord:10km,{point['lat']},{point['lon']} {AWARDED}",
                 }
-            ),
-        )
-        try:
-            # max() keeps the first of equal ones, so the picture of Wikidata wins a tie.
-            rated = [(_rate(file, True), file) for file in named]
-            rated += [(_rate(file, False), file) for file in awarded]
-            points, best = max(rated, key=lambda pair: pair[0], default=(0, None))
-            return _photo(best) if best and points else None
-        except (KeyError, IndexError, TypeError, ValueError) as error:
-            raise ProviderError("Wikimedia Commons: unexpected answer") from error
+            )
+            views = [file for file in awarded if VIEW.search(file["title"]) and _fits(file)]
+            # The best award first. max() keeps the order of the search for the rest.
+            best = max(views, key=_is_featured, default=None)
+            return _photo(best) if best else None
+        except (KeyError, IndexError, TypeError, ValueError, AttributeError) as error:
+            raise ProviderError("Wikimedia: unexpected answer") from error
 
-    async def _claims(self, subject: Subject) -> dict[str, Any] | None:
-        """What Wikidata knows about the place. Many have the same name, so the point decides."""
-        found = await self._get(
-            WIKIDATA,
+    async def _page(self, subject: Subject) -> dict[str, Any] | None:
+        """The article about the place, which has to be about the right one of the same name."""
+        titles = [subject.name]
+        if subject.country and not subject.sight:
+            titles.insert(0, f"{subject.name}, {subject.country}")  # "Split" alone is a list
+        answer = await self._get(
+            WIKIPEDIA,
             {
-                "action": "wbsearchentities",
-                "search": subject.name,
-                "language": "en",
-                "limit": 7,
+                "titles": "|".join(titles),
+                "redirects": 1,
+                "prop": "coordinates|pageimages",
+                "piprop": "name",
             },
         )
-        ids = [item["id"] for item in found.get("search", [])]
-        if not ids:
-            return None
-        answer = await self._get(
-            WIKIDATA, {"action": "wbgetentities", "ids": "|".join(ids), "props": "claims"}
-        )
-        entities = [answer.get("entities", {}).get(item, {}).get("claims") or {} for item in ids]
-        near = [
-            claims
-            for claims in entities
-            if any(_km(subject, point) <= subject.radius_km for point in _values(claims, POINT))
-        ]
-        return next((claims for claims in near if _values(claims, PICTURE)), None)
+        points = [(p, p["coordinates"][0]) for p in _pages(answer) if p.get("coordinates")]
+        near = [page for page, point in points if subject.is_near(point["lat"], point["lon"])]
+        return next((page for page in near if page.get("pageimage")), near[0] if near else None)
 
     async def _files(self, question: dict[str, Any]) -> list[dict[str, Any]]:
         answer = await self._get(
             COMMONS,
             {
-                "action": "query",
                 "prop": "imageinfo",
                 "iiprop": "url|size|mime|extmetadata",
                 "iiurlwidth": WIDTHS[0],
@@ -112,17 +104,18 @@ class CommonsPhotos:
                 **question,
             },
         )
-        pages = answer.get("query", {}).get("pages", [])
-        return sorted(
-            (page for page in pages if page.get("imageinfo")),
-            key=lambda page: page.get("index", 0),
-        )
+        files = [page for page in _pages(answer) if page.get("imageinfo")]
+        return sorted(files, key=lambda file: file.get("index", 0))
 
     async def _get(self, url: str, params: dict[str, Any]) -> dict[str, Any]:
-        params = {"format": "json", "formatversion": 2, **params}
+        params = {"action": "query", "format": "json", "formatversion": 2, **params}
         try:
             async with self._turn:
-                response = await self._client.get(url, params=params, headers=HEADERS, timeout=10)
+                response = await self._ask(url, params)
+                if response.status_code == 429:
+                    wait = int(response.headers.get("Retry-After", 5))
+                    await asyncio.sleep(min(wait, LONGEST_WAIT))
+                    response = await self._ask(url, params)
             response.raise_for_status()
             answer = response.json()
         except (httpx.HTTPError, ValueError) as error:
@@ -131,37 +124,28 @@ class CommonsPhotos:
             raise ProviderError(f"Wikimedia: {answer['error'].get('code')}")
         return answer
 
-
-async def _none() -> list[dict[str, Any]]:
-    return []
-
-
-def _values(claims: dict[str, Any], code: str) -> Iterable[Any]:
-    snaks = [claim["mainsnak"] for claim in claims.get(code, [])]
-    return [snak["datavalue"]["value"] for snak in snaks if "datavalue" in snak]
+    async def _ask(self, url: str, params: dict[str, Any]) -> httpx.Response:
+        return await self._client.get(url, params=params, headers=HEADERS, timeout=15)
 
 
-def _km(subject: Subject, point: dict[str, Any]) -> float:
-    """Good enough for a few hundred kilometres."""
-    north = math.radians(point["latitude"] - subject.latitude)
-    east = math.radians(point["longitude"] - subject.longitude)
-    return 6371 * math.hypot(north, east * math.cos(math.radians(subject.latitude)))
+def _pages(answer: dict[str, Any]) -> list[dict[str, Any]]:
+    return answer.get("query", {}).get("pages", [])
 
 
-def _rate(file: dict[str, Any], own: bool) -> int:
-    """0 when the photo is not good enough. `own` is one that Wikidata gives for the place."""
-    info, title = file["imageinfo"][0], file["title"]
-    awards = _text(info, "Assessments")
-    view = bool(VIEW.search(title))
-    if (
-        info["mime"] != "image/jpeg"
-        or info["width"] < MIN_WIDTH
-        or not RATIO[0] <= info["width"] / info["height"] <= RATIO[1]
-        or UNFIT.search(title)
-        or not (own or view)
-    ):
-        return 0
-    return 3 * own + 3 * ("featured" in awards) + 2 * ("quality" in awards) + 2 * view
+def _fits(file: dict[str, Any]) -> bool:
+    """Sharp on a large screen, wide enough for a card, showing the place and free to use."""
+    info = file["imageinfo"][0]
+    return (
+        info["mime"] == "image/jpeg"
+        and info["width"] >= MIN_WIDTH
+        and RATIO[0] <= info["width"] / info["height"] <= RATIO[1]
+        and not UNFIT.search(file["title"])
+        and bool(FREE.match(_text(info, "LicenseShortName")))
+    )
+
+
+def _is_featured(file: dict[str, Any]) -> bool:
+    return "featured" in _text(file["imageinfo"][0], "Assessments")
 
 
 def _photo(file: dict[str, Any]) -> Photo:
@@ -180,7 +164,7 @@ def _photo(file: dict[str, Any]) -> Photo:
         author=_text(info, "Artist")[:80] or "Wikimedia Commons",
         page=info["descriptionurl"],
         source="Wikimedia Commons",
-        licence=_text(info, "LicenseShortName") or None,
+        licence=_text(info, "LicenseShortName"),
     )
 
 

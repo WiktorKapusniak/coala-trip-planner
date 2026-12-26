@@ -194,12 +194,17 @@ sight around that city. The first good one is saved in the `place_photos` table,
 looks the same. A place without a photo is asked about again after a week. The files stay on the site
 they come from, and the page names the author.
 
-- [Wikimedia Commons](https://commons.wikimedia.org), without a key. Wikidata finds the place by its
-  name and coordinates and says which picture stands for it. Code compares that picture with the
-  photos awarded by the community and refuses collages, maps, small and upright ones.
-- [Unsplash](https://unsplash.com/developers), optional and asked first: put
-  `UNSPLASH_ACCESS_KEY=...` in `.env`. The free key allows 50 questions an hour, and one new place
-  takes two.
+The sources are asked in this order:
+
+1. `backend/app/photos/chosen.json`, a list of popular places with photos picked by hand. It needs no
+   question to anyone. A city without its own entry takes the nearest one within `radius_km`.
+2. [Unsplash](https://unsplash.com/developers), optional: put `UNSPLASH_ACCESS_KEY=...` in `.env`.
+   The free key allows 50 questions an hour, and one new place takes two.
+3. [Wikimedia Commons](https://commons.wikimedia.org), without a key. The English Wikipedia finds the
+   article about the place, its coordinates tell whether it is the right one, and its main picture is
+   taken. A collage, a map, a small or an upright picture gives way to a photo awarded by the
+   community and taken within 10 km. Wikimedia allows about ten questions a minute, so the backend
+   asks one at a time, waits as long as it is told to, and the page asks again after an error.
 
 The start screen has its own twelve photos in `frontend/public/start`, another one every day.
 

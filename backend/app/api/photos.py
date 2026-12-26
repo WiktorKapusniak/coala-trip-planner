@@ -22,5 +22,8 @@ async def find_photo(
     finder: Annotated[PhotoFinder, Depends(get_finder)],
     near: Annotated[str | None, Query(min_length=2, max_length=100)] = None,
 ) -> Photo | None:
-    """A photo of a city, or of a sight `near` a city. null when there is no good one."""
+    """A photo of a city, or of a sight `near` a city. null when there is no good one.
+
+    An error means that it is worth asking again: the free sources limit questions in a minute.
+    """
     return await finder.find(place, near)
