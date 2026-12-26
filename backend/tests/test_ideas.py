@@ -86,7 +86,7 @@ async def test_place_without_a_price_is_named():
     assert missing == {
         "Sicily": "turned down before or not known as a city",
         "Crete": "no well rated stay with a price on these dates",
-        "Malta": "no flights on these dates",
+        "Malta": "no flights on these dates, or the source does not know such an area",
     }
 
 

@@ -16,6 +16,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.context import AgentContext, Runtime, answer
 from app.agent.finder import Pair, offer_ids
+from app.agent.opening import (
+    CLOSED,
+    SOURCE,
+    Visit,
+    add_notes,
+    is_open,
+    open_hours,
+    said,
+    sights_of,
+)
 from app.agent.state import TripBrief, brief_of, searched_part
 from app.agent.tour_card import TourCard, outings_of
 from app.models import Proposal, Trip
@@ -47,6 +57,15 @@ class PlanItem(BaseModel):
     )
     tour: str | None = Field(
         None, description="Required for a tour added to the trip: its number, such as T1"
+    )
+    town: str | None = Field(
+        None,
+        max_length=60,
+        description="Only when it is not in the town they stay in: the other one, such as Uppsala",
+    )
+    can_close: bool = Field(
+        False,
+        description="true for what has closing days: a museum, gallery, palace, market hall, zoo",
     )
     again: bool = Field(
         False,
@@ -199,12 +218,52 @@ async def save_day_plan(days: list[PlanDay], runtime: Runtime) -> Command:
             # The organiser decides about the days of a longer tour, so code writes them.
             days = with_both_ends([d for d in days if d.day not in away], first, last)
             check_days(days, first, last, matches, outings, away)
+            notes = await _check_hours(runtime, days, brief.destination or "")
         except ValueError as error:
             return answer(runtime, f"Not saved. {error}")
         plan = build_plan(days, matches, brief.destination or "", chosen.flight, outings, away)
+        add_notes(plan, notes)
         trip.plan = plan
         await session.commit()
     return answer(runtime, "Saved. The plan is on the screen.", artifact={"plan": plan})
+
+
+async def _check_hours(runtime: Runtime, days: list[PlanDay], city: str) -> dict[Visit, str]:
+    """Notes about the opening hours. Raises ValueError once, when something is closed: the map
+    may be wrong, so a second plan is saved with a warning instead."""
+    visits = [
+        (day.day, item) for day in days for item in day.items if item.can_close and not item.tour
+    ]
+    if not visits:
+        return {}
+    runtime.stream_writer({"status": "Sprawdzam godziny otwarcia"})
+    places = ((item.place, item.town or city) for _, item in visits)
+    sights = await sights_of(places, runtime.context.engine.sight)
+    notes, closed = {}, []
+    for day, item in visits:
+        sight = sights.get((item.place, item.town or city))
+        hours = open_hours(sight, day) if sight else None
+        if hours is None:
+            continue
+        notes[day, item.hour, item.place] = f"{said(hours).capitalize()} {SOURCE}"
+        if not is_open(hours, time.fromisoformat(item.hour)):
+            notes[day, item.hour, item.place] += ", sprawdź przed wyjściem"
+            closed.append(f"{item.place} on {day:%A} {day} at {item.hour} ({sight.hours})")
+    if closed and not _was_told(runtime.state["messages"]):
+        raise ValueError(
+            f"{CLOSED}: {'; '.join(closed)}. Swap the days or the hours so that they are open, or "
+            "put something else there. Keep the rest as it is"
+        )
+    return notes
+
+
+def _was_told(messages: list[AnyMessage]) -> bool:
+    for message in reversed(messages):
+        if isinstance(message, HumanMessage):
+            break
+        if CLOSED in message.text:
+            return True
+    return False
 
 
 PLAN_TOOLS = [find_matches, choose_variant, save_day_plan]
@@ -390,7 +449,7 @@ def build_plan(
                     if match and not match.hour
                     else None,
                     "place": item.place,
-                    "map_url": _map_url(item.place, city),
+                    "map_url": _map_url(item.place, item.town or city),
                 }
             )
         result.append({"day": day.day.isoformat(), "title": day.title, "items": items})

@@ -47,6 +47,7 @@ CENTRE_WALK = 1500
 # Other dates are worth mentioning when they are at least this much cheaper.
 NEARBY_DAYS = 2
 NEARBY_PRICE = Decimal("0.9")
+NEARBY_SAVING = 50
 
 # Leaving earlier means a night without sleep, and after midnight there is no way home.
 EARLIEST = time(7)
@@ -429,9 +430,14 @@ def _better_nearby(offers: list[FlightOffer], others: list[FlightOffer]) -> list
     # `others` come only from Kiwi, so they are compared with what Kiwi wants for the first ones.
     best = min((p for o in offers if not o.tiring and (p := kiwi_price(o))), default=None)
     options = cheapest_per_dates([o for o in others if not o.tiring and o.dates not in known])
-    return [o for o in options if best is None or o.total_price <= best * NEARBY_PRICE][
-        :DATE_OPTIONS
-    ]
+    # Another source may be cheaper on their dates. A cheap flight for 14 zł less moves nobody.
+    lowest = min((o.total_price for o in offers if not o.tiring), default=None)
+    return [
+        o
+        for o in options
+        if (best is None or o.total_price <= best * NEARBY_PRICE)
+        and (lowest is None or lowest - o.total_price >= NEARBY_SAVING)
+    ][:DATE_OPTIONS]
 
 
 def kiwi_price(flight: FlightOffer) -> Decimal | None:
@@ -591,8 +597,9 @@ def best_left(
     affordable = [p for p in equal if p.total <= full]
     if not affordable:
         return min(equal, key=lambda p: p.total)
-    # More money has to buy something: a tenth of the budget is worth a 0.12 better rating.
-    return max(affordable, key=lambda p: (_comfort(p) - 1.2 * float(p.total / full), -p.total))
+    # More money has to buy something: a tenth of the budget is worth a 0.3 better rating, because
+    # nobody notices less. With a big budget one more star used to cost 3000 zł.
+    return max(affordable, key=lambda p: (_comfort(p) - 3 * float(p.total / full), -p.total))
 
 
 def repeats(pair: Pair, other: Pair) -> bool:

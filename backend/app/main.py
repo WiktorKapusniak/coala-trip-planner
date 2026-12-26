@@ -22,6 +22,7 @@ from app.search.providers.mcp_tools import McpToolCaller
 from app.search.providers.nbp import Rates
 from app.search.providers.openfootball import Fixtures
 from app.search.providers.serpapi import SerpApiFlights
+from app.search.providers.sights import Sights
 from app.search.providers.skiplagged import SkiplaggedFlights
 from app.search.providers.tourradar import TourRadarTours
 from app.search.providers.trivago import TrivagoStays
@@ -48,6 +49,7 @@ async def open_engine(config: Settings, client: httpx.AsyncClient) -> AsyncItera
             google=google,
             skiplagged=SkiplaggedFlights(skiplagged) if config.use_skiplagged else None,
             beaches=Beaches(client),
+            sights=Sights(client),
             tours=TourSearch(places, ViatorTours(viator), TourRadarTours(tourradar, Rates(client))),
         )
 

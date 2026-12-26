@@ -21,6 +21,7 @@ RATING = "8.0"
 MIN_REVIEWS = 50
 # A slow source must not hold back the answer: the rest is enough to choose from.
 PATIENCE = 20
+NO_FLIGHTS = "no flights on these dates, or the source does not know such an area"
 
 
 class Area(BaseModel):
@@ -98,7 +99,7 @@ async def explore(
         if cities is None:
             missing[area.name] = "the source did not answer"
         elif not here:
-            missing[area.name] = "no flights on these dates"
+            missing[area.name] = NO_FLIGHTS
         elif not here & with_name:
             missing[area.name] = "turned down before or not known as a city"
         elif not here & with_price:

@@ -1,18 +1,28 @@
 """Says what the extra money buys. Plain code, so a card never promises what is not there."""
 
+from datetime import time
+
 from app.agent.finder import (
     BEACH_WALK,
     CENTRE_WALK,
+    EARLIEST,
+    LATEST,
+    MIN_REVIEWS,
     Pair,
     flight_gains,
+    hardships,
     is_close,
     is_shared,
+    returns_elsewhere,
 )
 from app.search.schemas import StayOffer
 
 # A smaller difference between guest ratings means nothing.
 RATING_STEP = 0.3
 CLOSER = 400  # metres
+LOW_RATING = 7
+# They have to be at the airport two hours earlier, and there is hardly any transport before six.
+EARLY_RETURN = time(8)
 IN_TOWN = 3000  # more than this is another part of the city or another town
 
 
@@ -28,6 +38,41 @@ def gains(pair: Pair, cheapest: Pair) -> list[str]:
     ):
         if better := _stay_gains(mine, other):
             found.append(f"{when}: {', '.join(better)}")
+    return found
+
+
+def cautions(pair: Pair) -> list[str]:
+    """What the user should know before choosing, in Polish, for the card. The model was asked to
+    say it and praised a flight at 5:45 without a word about the hour."""
+    found = []
+    if flight := pair.flight:
+        found += [f"lot: {hardships(flight)}"] if flight.tiring else []
+        if (start := flight.outbound[0].departure).time() < EARLIEST:
+            found.append(f"wylot już o {start:%H:%M}")
+        if not time(6) <= (landing := flight.outbound[-1].arrival).time() <= LATEST:
+            found.append(f"lądowanie na miejscu o {landing:%H:%M}")
+        if flight.inbound:
+            if (back := flight.inbound[0].departure).time() < EARLY_RETURN:
+                found.append(f"powrót o {back:%H:%M}, na lotnisku trzeba być 2 h wcześniej")
+            if not time(6) <= (home := flight.inbound[-1].arrival).time() <= LATEST:
+                found.append(f"lądowanie w domu o {home:%H:%M}")
+        if returns_elsewhere(flight):
+            found.append(f"powrót na inne lotnisko: {flight.inbound[-1].to_airport}")
+    return found + list(dict.fromkeys(c for stay in pair.stays for c in _stay_cautions(stay)))
+
+
+def _stay_cautions(stay: StayOffer) -> list[str]:
+    found = []
+    if is_shared(stay):
+        found.append("hostel albo wspólne mieszkanie")
+    if stay.rating is None:
+        found.append("nocleg bez ocen gości")
+    elif stay.rating < LOW_RATING:
+        found.append(f"niska ocena gości: {_number(stay.rating)}")
+    elif (stay.reviews or 0) < MIN_REVIEWS:
+        found.append(f"mało opinii: {stay.reviews or 0}")
+    if stay.centre_m is not None and stay.centre_m > IN_TOWN:
+        found.append(f"{_metres(stay.centre_m)} od centrum w linii prostej")
     return found
 
 
