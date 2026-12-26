@@ -35,6 +35,7 @@ export function Photo({ photo, sizes, className = "", first = false, onShow }: P
           referrerPolicy="no-referrer"
           onLoad={() => onShow?.(photo)}
           onError={() => setFailed(largest.url)}
+          style={{ objectPosition: `50% ${photo.focus}%` }}
           className={`size-full animate-appear object-cover ${className}`}
         />
       )}

@@ -28,7 +28,8 @@
    "author": "Wadiia",
    "page": "https://commons.wikimedia.org/wiki/File:Abu_dhabi_skylines_2014.jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY-SA 4.0"
+   "licence": "CC BY-SA 4.0",
+   "focus": 35
   }
  },
  {
@@ -61,6 +62,104 @@
    "page": "https://commons.wikimedia.org/wiki/File:South_view_sea_side_from_Kasbah_of_Agadir_Oufella_(cropped).jpg",
    "source": "Wikimedia Commons",
    "licence": "CC BY-SA 4.0"
+  }
+ },
+ {
+  "name": "Alicante",
+  "latitude": 38.345,
+  "longitude": -0.483,
+  "radius_km": 12,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1680537732160-01750bae5217?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8QWxpY2FudGUlMjBTcGFpbnxlbnwxfDB8fHwxNzk4MjgxODQyfDA&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1680537732160-01750bae5217?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8QWxpY2FudGUlMjBTcGFpbnxlbnwxfDB8fHwxNzk4MjgxODQyfDA&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1680537732160-01750bae5217?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8QWxpY2FudGUlMjBTcGFpbnxlbnwxfDB8fHwxNzk4MjgxODQyfDA&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1680537732160-01750bae5217?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8QWxpY2FudGUlMjBTcGFpbnxlbnwxfDB8fHwxNzk4MjgxODQyfDA&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 6000,
+   "height": 4000,
+   "author": "Dean Milenkovic",
+   "page": "https://unsplash.com/photos/a-view-of-a-city-from-a-high-point-of-view-Ih5MQMqPjQ8?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null
+  }
+ },
+ {
+  "name": "Amman",
+  "latitude": 31.95,
+  "longitude": 35.933,
+  "radius_km": 12,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1607700233797-8b4cdabbc936?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mnx8QW1tYW4lMjBKb3JkYW58ZW58MXwwfHx8MTc5ODI4Mjg0N3ww&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1607700233797-8b4cdabbc936?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mnx8QW1tYW4lMjBKb3JkYW58ZW58MXwwfHx8MTc5ODI4Mjg0N3ww&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1607700233797-8b4cdabbc936?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mnx8QW1tYW4lMjBKb3JkYW58ZW58MXwwfHx8MTc5ODI4Mjg0N3ww&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1607700233797-8b4cdabbc936?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mnx8QW1tYW4lMjBKb3JkYW58ZW58MXwwfHx8MTc5ODI4Mjg0N3ww&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 4608,
+   "height": 3072,
+   "author": "Mohammad Almashni",
+   "page": "https://unsplash.com/photos/brown-concrete-building-under-blue-sky-during-daytime-vOf3uYa8Xy8?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null,
+   "focus": 42
+  }
+ },
+ {
+  "name": "Amsterdam",
+  "latitude": 52.373,
+  "longitude": 4.894,
+  "radius_km": 12,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1605101100278-5d1deb2b6498?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8NXx8QW1zdGVyZGFtJTIwTmV0aGVybGFuZHN8ZW58MXwwfHx8MTc5ODI4MTg1MXww&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1605101100278-5d1deb2b6498?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8NXx8QW1zdGVyZGFtJTIwTmV0aGVybGFuZHN8ZW58MXwwfHx8MTc5ODI4MTg1MXww&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1605101100278-5d1deb2b6498?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8NXx8QW1zdGVyZGFtJTIwTmV0aGVybGFuZHN8ZW58MXwwfHx8MTc5ODI4MTg1MXww&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1605101100278-5d1deb2b6498?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8NXx8QW1zdGVyZGFtJTIwTmV0aGVybGFuZHN8ZW58MXwwfHx8MTc5ODI4MTg1MXww&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 6000,
+   "height": 4000,
+   "author": "Max van den Oetelaar",
+   "page": "https://unsplash.com/photos/white-boat-on-river-between-buildings-during-daytime--e4vLFZV9QM?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null,
+   "focus": 42
   }
  },
  {
@@ -125,6 +224,71 @@
    "page": "https://commons.wikimedia.org/wiki/File:Athens_Acropolis_at_Daybreak.jpg",
    "source": "Wikimedia Commons",
    "licence": "CC BY 4.0"
+  }
+ },
+ {
+  "name": "Ayia Napa",
+  "latitude": 34.98,
+  "longitude": 34,
+  "radius_km": 12,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1619025000734-0722968f4310?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8N3x8QXlpYSUyME5hcGElMjBDeXBydXN8ZW58MXwwfHx8MTc5ODI4MTg0OHww&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1619025000734-0722968f4310?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8N3x8QXlpYSUyME5hcGElMjBDeXBydXN8ZW58MXwwfHx8MTc5ODI4MTg0OHww&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1619025000734-0722968f4310?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8N3x8QXlpYSUyME5hcGElMjBDeXBydXN8ZW58MXwwfHx8MTc5ODI4MTg0OHww&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1619025000734-0722968f4310?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8N3x8QXlpYSUyME5hcGElMjBDeXBydXN8ZW58MXwwfHx8MTc5ODI4MTg0OHww&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 3841,
+   "height": 2879,
+   "author": "Datingscout",
+   "page": "https://unsplash.com/photos/aerial-view-of-city-buildings-near-body-of-water-during-daytime-EvX5T8Ifu9U?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null
+  }
+ },
+ {
+  "name": "Bali",
+  "latitude": -8.335,
+  "longitude": 115.088,
+  "radius_km": 60,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1518548419970-58e3b4079ab2?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Nnx8QmFsaSUyMEluZG9uZXNpYXxlbnwxfDB8fHwxNzk4MjgyODQ4fDA&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1518548419970-58e3b4079ab2?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Nnx8QmFsaSUyMEluZG9uZXNpYXxlbnwxfDB8fHwxNzk4MjgyODQ4fDA&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1518548419970-58e3b4079ab2?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Nnx8QmFsaSUyMEluZG9uZXNpYXxlbnwxfDB8fHwxNzk4MjgyODQ4fDA&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1518548419970-58e3b4079ab2?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Nnx8QmFsaSUyMEluZG9uZXNpYXxlbnwxfDB8fHwxNzk4MjgyODQ4fDA&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 3456,
+   "height": 2304,
+   "author": "Harry Kessell",
+   "page": "https://unsplash.com/photos/tanah-lot-temple-at-golden-hour-eE2trMn-6a0?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null,
+   "focus": 36
   }
  },
  {
@@ -216,7 +380,8 @@
    "author": "Benjamin Smith",
    "page": "https://commons.wikimedia.org/wiki/File:Bari_-_Lungomare_Imperatore_Augusto_%26_Mare.jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY-SA 4.0"
+   "licence": "CC BY-SA 4.0",
+   "focus": 58
   }
  },
  {
@@ -244,7 +409,8 @@
    "author": "Commander, U.S. Naval Forces Europe-Africa/U.S. 6th Fleet",
    "page": "https://commons.wikimedia.org/wiki/File:USS_Oak_Hill,_26th_MEU_Marines_Visit_Batumi,_Georgia_(40817303032).jpg",
    "source": "Wikimedia Commons",
-   "licence": "Public domain"
+   "licence": "Public domain",
+   "focus": 22
   }
  },
  {
@@ -340,7 +506,41 @@
    "author": "Kasa Fue, Georgfotoart",
    "page": "https://commons.wikimedia.org/wiki/File:Museumsinsel_Berlin_Juli_2021_1_(cropped)_b.jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY-SA 4.0"
+   "licence": "CC BY-SA 4.0",
+   "focus": 33
+  }
+ },
+ {
+  "name": "Bilbao",
+  "latitude": 43.257,
+  "longitude": -2.924,
+  "radius_km": 12,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1636556590144-7e3189066277?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8QmlsYmFvJTIwU3BhaW58ZW58MXwwfHx8MTc5ODI4MTg0M3ww&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1636556590144-7e3189066277?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8QmlsYmFvJTIwU3BhaW58ZW58MXwwfHx8MTc5ODI4MTg0M3ww&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1636556590144-7e3189066277?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8QmlsYmFvJTIwU3BhaW58ZW58MXwwfHx8MTc5ODI4MTg0M3ww&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1636556590144-7e3189066277?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8QmlsYmFvJTIwU3BhaW58ZW58MXwwfHx8MTc5ODI4MTg0M3ww&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 4167,
+   "height": 2778,
+   "author": "David Vives",
+   "page": "https://unsplash.com/photos/a-large-building-next-to-a-body-of-water--AQJPGnTVLE?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null,
+   "focus": 35
   }
  },
  {
@@ -404,7 +604,8 @@
    "author": "Fabio Ciminelli",
    "page": "https://commons.wikimedia.org/wiki/File:Torri_di_Bologna,_Bologna.jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY-SA 4.0"
+   "licence": "CC BY-SA 4.0",
+   "focus": 30
   }
  },
  {
@@ -496,7 +697,8 @@
    "author": "Jorge Franganillo",
    "page": "https://commons.wikimedia.org/wiki/File:Bra%C8%99ov,_Pia%C8%9Ba_Sfatului_-_Flickr_-_Jorge_Franganillo.jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY 2.0"
+   "licence": "CC BY 2.0",
+   "focus": 28
   }
  },
  {
@@ -528,7 +730,8 @@
    "author": "Zairon",
    "page": "https://commons.wikimedia.org/wiki/File:Br%C3%BCgge_Blick_vom_Belfried_4.jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY-SA 4.0"
+   "licence": "CC BY-SA 4.0",
+   "focus": 33
   }
  },
  {
@@ -556,7 +759,8 @@
    "author": "Francisco Conde Sánchez",
    "page": "https://commons.wikimedia.org/wiki/File:Grand_Place_Bruselas_2.jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY-SA 3.0"
+   "licence": "CC BY-SA 3.0",
+   "focus": 25
   }
  },
  {
@@ -676,6 +880,70 @@
   }
  },
  {
+  "name": "Cagliari",
+  "latitude": 39.228,
+  "longitude": 9.111,
+  "radius_km": 12,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1570299630578-d53714c0aa9a?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8OXx8Q2FnbGlhcmklMjBJdGFseXxlbnwxfDB8fHwxNzk4MjgxODQwfDA&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1570299630578-d53714c0aa9a?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8OXx8Q2FnbGlhcmklMjBJdGFseXxlbnwxfDB8fHwxNzk4MjgxODQwfDA&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1570299630578-d53714c0aa9a?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8OXx8Q2FnbGlhcmklMjBJdGFseXxlbnwxfDB8fHwxNzk4MjgxODQwfDA&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1570299630578-d53714c0aa9a?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8OXx8Q2FnbGlhcmklMjBJdGFseXxlbnwxfDB8fHwxNzk4MjgxODQwfDA&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 6000,
+   "height": 4000,
+   "author": "George Liapis",
+   "page": "https://unsplash.com/photos/dome-buildings-during-golden-hour-P8022270hwY?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null
+  }
+ },
+ {
+  "name": "Cairo",
+  "latitude": 30.044,
+  "longitude": 31.236,
+  "radius_km": 12,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1705874930271-88eeb8f533dc?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mjh8fENhaXJvJTIwRWd5cHR8ZW58MXwwfHx8MTc5ODI4MTg0OXww&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1705874930271-88eeb8f533dc?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mjh8fENhaXJvJTIwRWd5cHR8ZW58MXwwfHx8MTc5ODI4MTg0OXww&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1705874930271-88eeb8f533dc?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mjh8fENhaXJvJTIwRWd5cHR8ZW58MXwwfHx8MTc5ODI4MTg0OXww&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1705874930271-88eeb8f533dc?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mjh8fENhaXJvJTIwRWd5cHR8ZW58MXwwfHx8MTc5ODI4MTg0OXww&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 8517,
+   "height": 5678,
+   "author": "Chris Andrawes",
+   "page": "https://unsplash.com/photos/a-group-of-people-riding-horses-in-front-of-a-pyramid-75q9AxjIUr8?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null
+  }
+ },
+ {
   "name": "Cancún",
   "latitude": 21.161,
   "longitude": -86.847,
@@ -736,7 +1004,8 @@
    "author": "Der Berzerker",
    "page": "https://commons.wikimedia.org/wiki/File:Camps_bay_(53460319478)_(cropped).jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY-SA 2.0"
+   "licence": "CC BY-SA 2.0",
+   "focus": 35
   }
  },
  {
@@ -768,7 +1037,8 @@
    "author": "Dariolp83",
    "page": "https://commons.wikimedia.org/wiki/File:Catania_vista_dall%27alto_e_il_vulcano_Etna_a_sovrastarla.jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY-SA 4.0"
+   "licence": "CC BY-SA 4.0",
+   "focus": 30
   }
  },
  {
@@ -868,6 +1138,38 @@
   }
  },
  {
+  "name": "Colombo",
+  "latitude": 6.934,
+  "longitude": 79.843,
+  "radius_km": 12,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1740812517101-fee71e001ebc?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mnx8Q29sb21ibyUyMFNyaSUyMExhbmthfGVufDF8MHx8fDE3OTgyODI4NDl8MA&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1740812517101-fee71e001ebc?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mnx8Q29sb21ibyUyMFNyaSUyMExhbmthfGVufDF8MHx8fDE3OTgyODI4NDl8MA&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1740812517101-fee71e001ebc?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mnx8Q29sb21ibyUyMFNyaSUyMExhbmthfGVufDF8MHx8fDE3OTgyODI4NDl8MA&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1740812517101-fee71e001ebc?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mnx8Q29sb21ibyUyMFNyaSUyMExhbmthfGVufDF8MHx8fDE3OTgyODI4NDl8MA&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 8108,
+   "height": 5068,
+   "author": "Zoshua Colah",
+   "page": "https://unsplash.com/photos/a-view-of-a-city-with-tall-buildings-rxMPvBoo8Vc?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null
+  }
+ },
+ {
   "name": "Copenhagen",
   "latitude": 55.676,
   "longitude": 12.568,
@@ -896,7 +1198,41 @@
    "author": "Moahim",
    "page": "https://commons.wikimedia.org/wiki/File:2018_-_Christiansborg_from_the_Marble_Bridge.jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY-SA 4.0"
+   "licence": "CC BY-SA 4.0",
+   "focus": 38
+  }
+ },
+ {
+  "name": "Corfu",
+  "latitude": 39.624,
+  "longitude": 19.921,
+  "radius_km": 25,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1553773417-f089dabf62a6?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mnx8Q29yZnUlMjBHcmVlY2V8ZW58MXwwfHx8MTc5ODI4MTg0Nnww&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1553773417-f089dabf62a6?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mnx8Q29yZnUlMjBHcmVlY2V8ZW58MXwwfHx8MTc5ODI4MTg0Nnww&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1553773417-f089dabf62a6?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mnx8Q29yZnUlMjBHcmVlY2V8ZW58MXwwfHx8MTc5ODI4MTg0Nnww&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1553773417-f089dabf62a6?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mnx8Q29yZnUlMjBHcmVlY2V8ZW58MXwwfHx8MTc5ODI4MTg0Nnww&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 5220,
+   "height": 3480,
+   "author": "Alexander Mils",
+   "page": "https://unsplash.com/photos/boats-on-dock-dpKpRm5qSHM?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null,
+   "focus": 55
   }
  },
  {
@@ -929,6 +1265,137 @@
    "page": "https://commons.wikimedia.org/wiki/File:Vista_Calle_Suecia.jpg",
    "source": "Wikimedia Commons",
    "licence": "CC BY 2.0"
+  }
+ },
+ {
+  "name": "Delhi",
+  "latitude": 28.61,
+  "longitude": 77.23,
+  "radius_km": 12,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1705524220939-dac17cf94236?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MjN8fERlbGhpJTIwSW5kaWF8ZW58MXwwfHx8MTc5ODI4Mjg1MHww&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1705524220939-dac17cf94236?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MjN8fERlbGhpJTIwSW5kaWF8ZW58MXwwfHx8MTc5ODI4Mjg1MHww&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1705524220939-dac17cf94236?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MjN8fERlbGhpJTIwSW5kaWF8ZW58MXwwfHx8MTc5ODI4Mjg1MHww&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1705524220939-dac17cf94236?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MjN8fERlbGhpJTIwSW5kaWF8ZW58MXwwfHx8MTc5ODI4Mjg1MHww&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 5478,
+   "height": 3652,
+   "author": "Lalit Krishna",
+   "page": "https://unsplash.com/photos/a-large-brick-building-with-a-flag-on-top-of-it--yqunXLwxtk?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null,
+   "focus": 46
+  }
+ },
+ {
+  "name": "Djerba",
+  "latitude": 33.8,
+  "longitude": 10.883,
+  "radius_km": 25,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6a/Kasba_of_Ghazi_Mostpha.jpg/960px-Kasba_of_Ghazi_Mostpha.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+     "width": 960
+    },
+    {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6a/Kasba_of_Ghazi_Mostpha.jpg/1280px-Kasba_of_Ghazi_Mostpha.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+     "width": 1280
+    },
+    {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6a/Kasba_of_Ghazi_Mostpha.jpg/1920px-Kasba_of_Ghazi_Mostpha.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+     "width": 1920
+    },
+    {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6a/Kasba_of_Ghazi_Mostpha.jpg/3840px-Kasba_of_Ghazi_Mostpha.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+     "width": 3840
+    }
+   ],
+   "width": 4216,
+   "height": 2372,
+   "author": "IssamBarhoumi",
+   "page": "https://commons.wikimedia.org/wiki/File:Kasba_of_Ghazi_Mostpha.jpg",
+   "source": "Wikimedia Commons",
+   "licence": "CC BY-SA 4.0"
+  }
+ },
+ {
+  "name": "Doha",
+  "latitude": 25.287,
+  "longitude": 51.533,
+  "radius_km": 12,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1562823083-3f86817ec7a2?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTl8fERvaGElMjBRYXRhcnxlbnwxfDB8fHwxNzk4MjgyODQ3fDA&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1562823083-3f86817ec7a2?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTl8fERvaGElMjBRYXRhcnxlbnwxfDB8fHwxNzk4MjgyODQ3fDA&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1562823083-3f86817ec7a2?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTl8fERvaGElMjBRYXRhcnxlbnwxfDB8fHwxNzk4MjgyODQ3fDA&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1562823083-3f86817ec7a2?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTl8fERvaGElMjBRYXRhcnxlbnwxfDB8fHwxNzk4MjgyODQ3fDA&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 5184,
+   "height": 3456,
+   "author": "Rowen Smith",
+   "page": "https://unsplash.com/photos/two-ships-on-body-of-water-near-the-city-bL5GFVYyJC4?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null,
+   "focus": 32
+  }
+ },
+ {
+  "name": "Dubai",
+  "latitude": 25.205,
+  "longitude": 55.271,
+  "radius_km": 12,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1512453979798-5ea266f8880c?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8RHViYWklMjBVbml0ZWQlMjBBcmFiJTIwRW1pcmF0ZXN8ZW58MXwwfHx8MTc5ODI4Mjg0Nnww&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1512453979798-5ea266f8880c?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8RHViYWklMjBVbml0ZWQlMjBBcmFiJTIwRW1pcmF0ZXN8ZW58MXwwfHx8MTc5ODI4Mjg0Nnww&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1512453979798-5ea266f8880c?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8RHViYWklMjBVbml0ZWQlMjBBcmFiJTIwRW1pcmF0ZXN8ZW58MXwwfHx8MTc5ODI4Mjg0Nnww&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1512453979798-5ea266f8880c?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8RHViYWklMjBVbml0ZWQlMjBBcmFiJTIwRW1pcmF0ZXN8ZW58MXwwfHx8MTc5ODI4Mjg0Nnww&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 2400,
+   "height": 1600,
+   "author": "David Rodrigo",
+   "page": "https://unsplash.com/photos/burj-khalifa-and-highway-in-dubai-Fr6zexbmjmc?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null,
+   "focus": 25
   }
  },
  {
@@ -1020,7 +1487,8 @@
    "author": "Andrew Colin",
    "page": "https://commons.wikimedia.org/wiki/File:Skyline_of_Edinburgh.jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY 2.0"
+   "licence": "CC BY 2.0",
+   "focus": 30
   }
  },
  {
@@ -1116,7 +1584,40 @@
    "author": "Giorgio Galeotti",
    "page": "https://commons.wikimedia.org/wiki/File:Firenze_-_Piazzale_Michelangelo,_Firenze,_Italy_-_April_6,_2015_02.jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY 4.0"
+   "licence": "CC BY 4.0",
+   "focus": 58
+  }
+ },
+ {
+  "name": "Fuerteventura",
+  "latitude": 28.4,
+  "longitude": -14,
+  "radius_km": 45,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1545289709-5d80297d4369?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTB8fEZ1ZXJ0ZXZlbnR1cmElMjBTcGFpbnxlbnwxfDB8fHwxNzk4MjgxODQ1fDA&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1545289709-5d80297d4369?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTB8fEZ1ZXJ0ZXZlbnR1cmElMjBTcGFpbnxlbnwxfDB8fHwxNzk4MjgxODQ1fDA&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1545289709-5d80297d4369?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTB8fEZ1ZXJ0ZXZlbnR1cmElMjBTcGFpbnxlbnwxfDB8fHwxNzk4MjgxODQ1fDA&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1545289709-5d80297d4369?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTB8fEZ1ZXJ0ZXZlbnR1cmElMjBTcGFpbnxlbnwxfDB8fHwxNzk4MjgxODQ1fDA&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 6016,
+   "height": 4016,
+   "author": "Michal Mrozek",
+   "page": "https://unsplash.com/photos/seashore-lpMyWU-Po9s?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null
   }
  },
  {
@@ -1184,6 +1685,72 @@
   }
  },
  {
+  "name": "Granada",
+  "latitude": 37.175,
+  "longitude": -3.6,
+  "radius_km": 12,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1564740603199-5f56138c6679?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8R3JhbmFkYSUyMFNwYWlufGVufDF8MHx8fDE3OTgyODI4NTF8MA&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1564740603199-5f56138c6679?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8R3JhbmFkYSUyMFNwYWlufGVufDF8MHx8fDE3OTgyODI4NTF8MA&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1564740603199-5f56138c6679?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8R3JhbmFkYSUyMFNwYWlufGVufDF8MHx8fDE3OTgyODI4NTF8MA&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1564740603199-5f56138c6679?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8R3JhbmFkYSUyMFNwYWlufGVufDF8MHx8fDE3OTgyODI4NTF8MA&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 3433,
+   "height": 2289,
+   "author": "Dimitry B",
+   "page": "https://unsplash.com/photos/aerial-photography-of-brown-castle-uDl5opHop7E?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null,
+   "focus": 45
+  }
+ },
+ {
+  "name": "Göreme",
+  "latitude": 38.643,
+  "longitude": 34.829,
+  "radius_km": 15,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1604156789095-3348604c0f43?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8RyVDMyVCNnJlbWUlMjBDYXBwYWRvY2lhJTIwVHVya2V5fGVufDF8MHx8fDE3OTgyODI4NTZ8MA&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1604156789095-3348604c0f43?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8RyVDMyVCNnJlbWUlMjBDYXBwYWRvY2lhJTIwVHVya2V5fGVufDF8MHx8fDE3OTgyODI4NTZ8MA&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1604156789095-3348604c0f43?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8RyVDMyVCNnJlbWUlMjBDYXBwYWRvY2lhJTIwVHVya2V5fGVufDF8MHx8fDE3OTgyODI4NTZ8MA&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1604156789095-3348604c0f43?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8RyVDMyVCNnJlbWUlMjBDYXBwYWRvY2lhJTIwVHVya2V5fGVufDF8MHx8fDE3OTgyODI4NTZ8MA&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 7952,
+   "height": 5304,
+   "author": "Timur Garifov",
+   "page": "https://unsplash.com/photos/hot-air-balloons-on-the-sky-during-daytime-p2RbLnqWPVY?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null,
+   "focus": 45
+  }
+ },
+ {
   "name": "Hallstatt",
   "latitude": 47.562,
   "longitude": 13.649,
@@ -1244,7 +1811,8 @@
    "author": "Dietmar Rabich",
    "page": "https://commons.wikimedia.org/wiki/File:Hamburg,_Landungsbr%C3%BCcken_--_2016_--_3131-7.jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY-SA 4.0"
+   "licence": "CC BY-SA 4.0",
+   "focus": 35
   }
  },
  {
@@ -1276,6 +1844,105 @@
   }
  },
  {
+  "name": "Havana",
+  "latitude": 23.137,
+  "longitude": -82.359,
+  "radius_km": 12,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1570299437488-d430e1e677c7?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8SGF2YW5hJTIwQ3ViYXxlbnwxfDB8fHwxNzk4MjgyODY0fDA&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1570299437488-d430e1e677c7?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8SGF2YW5hJTIwQ3ViYXxlbnwxfDB8fHwxNzk4MjgyODY0fDA&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1570299437488-d430e1e677c7?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8SGF2YW5hJTIwQ3ViYXxlbnwxfDB8fHwxNzk4MjgyODY0fDA&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1570299437488-d430e1e677c7?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8SGF2YW5hJTIwQ3ViYXxlbnwxfDB8fHwxNzk4MjgyODY0fDA&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 3420,
+   "height": 2736,
+   "author": "Spencer Everett",
+   "page": "https://unsplash.com/photos/two-cars-parked-outside-building-4MTSE39Oqro?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null,
+   "focus": 45
+  }
+ },
+ {
+  "name": "Helsinki",
+  "latitude": 60.171,
+  "longitude": 24.938,
+  "radius_km": 12,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1538332576228-eb5b4c4de6f5?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8SGVsc2lua2klMjBGaW5sYW5kfGVufDF8MHx8fDE3OTgyODE4NTN8MA&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1538332576228-eb5b4c4de6f5?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8SGVsc2lua2klMjBGaW5sYW5kfGVufDF8MHx8fDE3OTgyODE4NTN8MA&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1538332576228-eb5b4c4de6f5?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8SGVsc2lua2klMjBGaW5sYW5kfGVufDF8MHx8fDE3OTgyODE4NTN8MA&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1538332576228-eb5b4c4de6f5?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8SGVsc2lua2klMjBGaW5sYW5kfGVufDF8MHx8fDE3OTgyODE4NTN8MA&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 5524,
+   "height": 3683,
+   "author": "Tapio Haaja",
+   "page": "https://unsplash.com/photos/helsinki-cathedral-above-waterfront-in-helsinki-bpDJvls-h-0?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null,
+   "focus": 22
+  }
+ },
+ {
+  "name": "Heraklion",
+  "latitude": 35.34,
+  "longitude": 25.134,
+  "radius_km": 12,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1762139303833-1737759dff97?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8NXx8SGVyYWtsaW9uJTIwR3JlZWNlfGVufDF8MHx8fDE3OTgyODE4NDV8MA&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1762139303833-1737759dff97?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8NXx8SGVyYWtsaW9uJTIwR3JlZWNlfGVufDF8MHx8fDE3OTgyODE4NDV8MA&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1762139303833-1737759dff97?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8NXx8SGVyYWtsaW9uJTIwR3JlZWNlfGVufDF8MHx8fDE3OTgyODE4NDV8MA&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1762139303833-1737759dff97?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8NXx8SGVyYWtsaW9uJTIwR3JlZWNlfGVufDF8MHx8fDE3OTgyODE4NDV8MA&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 6000,
+   "height": 3375,
+   "author": "Jeffrey Zhang",
+   "page": "https://unsplash.com/photos/coastal-fortress-and-calm-sea-at-sunset-CbrCoXaRE5Y?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null,
+   "focus": 58
+  }
+ },
+ {
   "name": "Ho Chi Minh City",
   "latitude": 10.776,
   "longitude": 106.702,
@@ -1300,7 +1967,104 @@
    "author": "Steffen Schmitz",
    "page": "https://commons.wikimedia.org/wiki/File:Ho_Chi_Minh_City,_City_Hall,_2020-01_CN-03.jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY-SA 4.0"
+   "licence": "CC BY-SA 4.0",
+   "focus": 30
+  }
+ },
+ {
+  "name": "Hong Kong",
+  "latitude": 22.3,
+  "longitude": 114.2,
+  "radius_km": 12,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1562157996-463d2c820464?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MjN8fEhvbmclMjBLb25nfGVufDF8MHx8fDE3OTgyODI4NDl8MA&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1562157996-463d2c820464?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MjN8fEhvbmclMjBLb25nfGVufDF8MHx8fDE3OTgyODI4NDl8MA&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1562157996-463d2c820464?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MjN8fEhvbmclMjBLb25nfGVufDF8MHx8fDE3OTgyODI4NDl8MA&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1562157996-463d2c820464?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MjN8fEhvbmclMjBLb25nfGVufDF8MHx8fDE3OTgyODI4NDl8MA&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 6000,
+   "height": 3375,
+   "author": "Chapman Chow",
+   "page": "https://unsplash.com/photos/city-near-body-of-water-during-daytime-Mk3xat_IX-g?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null
+  }
+ },
+ {
+  "name": "Hurghada",
+  "latitude": 27.258,
+  "longitude": 33.812,
+  "radius_km": 20,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1618582240632-1937f4c91d7d?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mnx8SHVyZ2hhZGElMjBFZ3lwdHxlbnwxfDB8fHwxNzk4MjgyODYzfDA&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1618582240632-1937f4c91d7d?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mnx8SHVyZ2hhZGElMjBFZ3lwdHxlbnwxfDB8fHwxNzk4MjgyODYzfDA&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1618582240632-1937f4c91d7d?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mnx8SHVyZ2hhZGElMjBFZ3lwdHxlbnwxfDB8fHwxNzk4MjgyODYzfDA&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1618582240632-1937f4c91d7d?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mnx8SHVyZ2hhZGElMjBFZ3lwdHxlbnwxfDB8fHwxNzk4MjgyODYzfDA&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 3072,
+   "height": 2304,
+   "author": "Vegan Oazïs",
+   "page": "https://unsplash.com/photos/green-grass-field-with-trees-and-brown-concrete-building-arn3YKR91uo?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null
+  }
+ },
+ {
+  "name": "Ibiza",
+  "latitude": 38.909,
+  "longitude": 1.433,
+  "radius_km": 25,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1656426890856-7b9282c28c26?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTF8fEliaXphJTIwU3BhaW58ZW58MXwwfHx8MTc5ODI4MTg0MXww&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1656426890856-7b9282c28c26?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTF8fEliaXphJTIwU3BhaW58ZW58MXwwfHx8MTc5ODI4MTg0MXww&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1656426890856-7b9282c28c26?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTF8fEliaXphJTIwU3BhaW58ZW58MXwwfHx8MTc5ODI4MTg0MXww&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1656426890856-7b9282c28c26?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTF8fEliaXphJTIwU3BhaW58ZW58MXwwfHx8MTc5ODI4MTg0MXww&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 5184,
+   "height": 3888,
+   "author": "Bjorn Agerbeek",
+   "page": "https://unsplash.com/photos/a-rocky-island-in-the-ocean-7RTfWKy1iko?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null
   }
  },
  {
@@ -1416,7 +2180,8 @@
    "author": "Gerd Eichmann",
    "page": "https://commons.wikimedia.org/wiki/File:Kathmandu-Durbar_Square-06-Mahavishnu-Kuh-Vishnu-Pratapamalla-Jagannath-2007-gje.jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY-SA 4.0"
+   "licence": "CC BY-SA 4.0",
+   "focus": 35
   }
  },
  {
@@ -1480,7 +2245,41 @@
    "author": "Ggia",
    "page": "https://commons.wikimedia.org/wiki/File:20090719_Crkva_Gospa_od_Zdravlja_Kotor_Bay_Montenegro.jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY-SA 3.0"
+   "licence": "CC BY-SA 3.0",
+   "focus": 25
+  }
+ },
+ {
+  "name": "Krabi",
+  "latitude": 8.059,
+  "longitude": 98.919,
+  "radius_km": 25,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1542370512244-4a99a9ab9e28?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTR8fEtyYWJpJTIwVGhhaWxhbmR8ZW58MXwwfHx8MTc5ODI4Mjg2MXww&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1542370512244-4a99a9ab9e28?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTR8fEtyYWJpJTIwVGhhaWxhbmR8ZW58MXwwfHx8MTc5ODI4Mjg2MXww&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1542370512244-4a99a9ab9e28?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTR8fEtyYWJpJTIwVGhhaWxhbmR8ZW58MXwwfHx8MTc5ODI4Mjg2MXww&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1542370512244-4a99a9ab9e28?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTR8fEtyYWJpJTIwVGhhaWxhbmR8ZW58MXwwfHx8MTc5ODI4Mjg2MXww&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 3988,
+   "height": 2100,
+   "author": "Andrzej Suwara",
+   "page": "https://unsplash.com/photos/boats-in-islet-XMdhnFTaZ8c?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null,
+   "focus": 42
   }
  },
  {
@@ -1512,7 +2311,41 @@
    "author": "Andrzej Otrębski",
    "page": "https://commons.wikimedia.org/wiki/File:Krakow_Rynek_Glowny_panorama_2.jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY-SA 4.0"
+   "licence": "CC BY-SA 4.0",
+   "focus": 25
+  }
+ },
+ {
+  "name": "Kuala Lumpur",
+  "latitude": 3.148,
+  "longitude": 101.695,
+  "radius_km": 12,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1630993325136-a0e9ae6c6d41?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MzB8fEt1YWxhJTIwTHVtcHVyJTIwTWFsYXlzaWF8ZW58MXwwfHx8MTc5ODI4Mjg2MHww&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1630993325136-a0e9ae6c6d41?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MzB8fEt1YWxhJTIwTHVtcHVyJTIwTWFsYXlzaWF8ZW58MXwwfHx8MTc5ODI4Mjg2MHww&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1630993325136-a0e9ae6c6d41?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MzB8fEt1YWxhJTIwTHVtcHVyJTIwTWFsYXlzaWF8ZW58MXwwfHx8MTc5ODI4Mjg2MHww&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1630993325136-a0e9ae6c6d41?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MzB8fEt1YWxhJTIwTHVtcHVyJTIwTWFsYXlzaWF8ZW58MXwwfHx8MTc5ODI4Mjg2MHww&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 4032,
+   "height": 3024,
+   "author": "Huỳnh Chương",
+   "page": "https://unsplash.com/photos/aerial-view-of-city-buildings-during-daytime-xdFOrbFpjO0?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null,
+   "focus": 44
   }
  },
  {
@@ -1576,6 +2409,38 @@
   }
  },
  {
+  "name": "Lagos",
+  "latitude": 37.103,
+  "longitude": -8.673,
+  "radius_km": 12,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1703194887679-406a9b5e7cf6?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mnx8TGFnb3MlMjBQb3J0dWdhbHxlbnwxfDB8fHwxNzk4MjgyODUzfDA&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1703194887679-406a9b5e7cf6?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mnx8TGFnb3MlMjBQb3J0dWdhbHxlbnwxfDB8fHwxNzk4MjgyODUzfDA&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1703194887679-406a9b5e7cf6?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mnx8TGFnb3MlMjBQb3J0dWdhbHxlbnwxfDB8fHwxNzk4MjgyODUzfDA&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1703194887679-406a9b5e7cf6?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mnx8TGFnb3MlMjBQb3J0dWdhbHxlbnwxfDB8fHwxNzk4MjgyODUzfDA&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 3926,
+   "height": 2944,
+   "author": "Sokmean Nou",
+   "page": "https://unsplash.com/photos/a-scenic-view-of-a-body-of-water-near-a-rocky-cliff-WJQ39Q1rpgA?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null
+  }
+ },
+ {
   "name": "Lake Bled",
   "latitude": 46.364,
   "longitude": 14.095,
@@ -1604,7 +2469,8 @@
    "author": "Canadianhockey91",
    "page": "https://commons.wikimedia.org/wiki/File:Lake_Bled_from_the_Mountain.jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY-SA 3.0"
+   "licence": "CC BY-SA 3.0",
+   "focus": 62
   }
  },
  {
@@ -1636,6 +2502,103 @@
   }
  },
  {
+  "name": "Lanzarote",
+  "latitude": 29.035,
+  "longitude": -13.635,
+  "radius_km": 35,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1650625719304-9faf9d0eedca?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTN8fExhbnphcm90ZSUyMFNwYWlufGVufDF8MHx8fDE3OTgyODE4NDR8MA&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1650625719304-9faf9d0eedca?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTN8fExhbnphcm90ZSUyMFNwYWlufGVufDF8MHx8fDE3OTgyODE4NDR8MA&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1650625719304-9faf9d0eedca?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTN8fExhbnphcm90ZSUyMFNwYWlufGVufDF8MHx8fDE3OTgyODE4NDR8MA&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1650625719304-9faf9d0eedca?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTN8fExhbnphcm90ZSUyMFNwYWlufGVufDF8MHx8fDE3OTgyODE4NDR8MA&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 5184,
+   "height": 3456,
+   "author": "Andrea Huls Pareja",
+   "page": "https://unsplash.com/photos/a-rocky-beach-with-blue-water-9_7hzkq-tFc?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null,
+   "focus": 65
+  }
+ },
+ {
+  "name": "Larnaca",
+  "latitude": 34.917,
+  "longitude": 33.633,
+  "radius_km": 12,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1602521368982-f32ea9b65675?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8NXx8TGFybmFjYSUyMEN5cHJ1c3xlbnwxfDB8fHwxNzk4MjgyODU2fDA&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1602521368982-f32ea9b65675?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8NXx8TGFybmFjYSUyMEN5cHJ1c3xlbnwxfDB8fHwxNzk4MjgyODU2fDA&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1602521368982-f32ea9b65675?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8NXx8TGFybmFjYSUyMEN5cHJ1c3xlbnwxfDB8fHwxNzk4MjgyODU2fDA&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1602521368982-f32ea9b65675?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8NXx8TGFybmFjYSUyMEN5cHJ1c3xlbnwxfDB8fHwxNzk4MjgyODU2fDA&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 3830,
+   "height": 2544,
+   "author": "Hert Niks",
+   "page": "https://unsplash.com/photos/brown-concrete-bridge-under-blue-sky-during-daytime-7lL6PMVPeU4?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null
+  }
+ },
+ {
+  "name": "Las Palmas",
+  "latitude": 28.126,
+  "longitude": -15.435,
+  "radius_km": 20,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1682333307867-a92ab13310d8?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTV8fExhcyUyMFBhbG1hcyUyMFNwYWlufGVufDF8MHx8fDE3OTgyODI4NTJ8MA&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1682333307867-a92ab13310d8?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTV8fExhcyUyMFBhbG1hcyUyMFNwYWlufGVufDF8MHx8fDE3OTgyODI4NTJ8MA&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1682333307867-a92ab13310d8?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTV8fExhcyUyMFBhbG1hcyUyMFNwYWlufGVufDF8MHx8fDE3OTgyODI4NTJ8MA&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1682333307867-a92ab13310d8?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTV8fExhcyUyMFBhbG1hcyUyMFNwYWlufGVufDF8MHx8fDE3OTgyODI4NTJ8MA&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 6000,
+   "height": 4000,
+   "author": "Yury Chernov",
+   "page": "https://unsplash.com/photos/a-group-of-people-standing-on-top-of-a-sandy-beach-S-i-8-8fY48?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null
+  }
+ },
+ {
   "name": "Lima",
   "latitude": -12.06,
   "longitude": -77.037,
@@ -1660,7 +2623,8 @@
    "author": "David Felipe Ruiz Hoyos",
    "page": "https://commons.wikimedia.org/wiki/File:Bas%C3%ADlica_Catedral_Metropolitana_de_Lima_(cropped).jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY-SA 4.0"
+   "licence": "CC BY-SA 4.0",
+   "focus": 25
   }
  },
  {
@@ -1788,6 +2752,39 @@
   }
  },
  {
+  "name": "Los Cristianos",
+  "latitude": 28.05,
+  "longitude": -16.72,
+  "radius_km": 25,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1706872051197-2f589f680d07?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mnx8TG9zJTIwQ3Jpc3RpYW5vcyUyMFRlbmVyaWZlJTIwU3BhaW58ZW58MXwwfHx8MTc5ODI4MTg0M3ww&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1706872051197-2f589f680d07?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mnx8TG9zJTIwQ3Jpc3RpYW5vcyUyMFRlbmVyaWZlJTIwU3BhaW58ZW58MXwwfHx8MTc5ODI4MTg0M3ww&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1706872051197-2f589f680d07?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mnx8TG9zJTIwQ3Jpc3RpYW5vcyUyMFRlbmVyaWZlJTIwU3BhaW58ZW58MXwwfHx8MTc5ODI4MTg0M3ww&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1706872051197-2f589f680d07?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mnx8TG9zJTIwQ3Jpc3RpYW5vcyUyMFRlbmVyaWZlJTIwU3BhaW58ZW58MXwwfHx8MTc5ODI4MTg0M3ww&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 6000,
+   "height": 3376,
+   "author": "Bart van der Lugt",
+   "page": "https://unsplash.com/photos/a-view-of-a-city-with-mountains-in-the-background-FV01MjzMRCA?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null,
+   "focus": 38
+  }
+ },
+ {
   "name": "Lyon",
   "latitude": 45.767,
   "longitude": 4.835,
@@ -1816,7 +2813,8 @@
    "author": "Aldg692VX",
    "page": "https://commons.wikimedia.org/wiki/File:Lyon-part-dieu-2023.jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY-SA 4.0"
+   "licence": "CC BY-SA 4.0",
+   "focus": 38
   }
  },
  {
@@ -1884,6 +2882,39 @@
   }
  },
  {
+  "name": "Marrakesh",
+  "latitude": 31.63,
+  "longitude": -8.009,
+  "radius_km": 12,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1597212618440-806262de4f6b?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8TWFycmFrZXNoJTIwTW9yb2Njb3xlbnwxfDB8fHwxNzk4MjgyODU4fDA&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1597212618440-806262de4f6b?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8TWFycmFrZXNoJTIwTW9yb2Njb3xlbnwxfDB8fHwxNzk4MjgyODU4fDA&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1597212618440-806262de4f6b?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8TWFycmFrZXNoJTIwTW9yb2Njb3xlbnwxfDB8fHwxNzk4MjgyODU4fDA&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1597212618440-806262de4f6b?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8TWFycmFrZXNoJTIwTW9yb2Njb3xlbnwxfDB8fHwxNzk4MjgyODU4fDA&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 4512,
+   "height": 3000,
+   "author": "Paul Macallan",
+   "page": "https://unsplash.com/photos/koutoubia-mosque-minaret-in-marrakesh-CFKksjYRSQ8?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null,
+   "focus": 33
+  }
+ },
+ {
   "name": "Marseille",
   "latitude": 43.296,
   "longitude": 5.37,
@@ -1912,7 +2943,40 @@
    "author": "Benh LIEU SONG",
    "page": "https://commons.wikimedia.org/wiki/File:Notre_Dame_de_la_Garde.jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY-SA 3.0"
+   "licence": "CC BY-SA 3.0",
+   "focus": 25
+  }
+ },
+ {
+  "name": "Miami",
+  "latitude": 25.774,
+  "longitude": -80.194,
+  "radius_km": 12,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1759352642358-d4b1d10ed3dc?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8TWlhbWklMjBVbml0ZWQlMjBTdGF0ZXN8ZW58MXwwfHx8MTc5ODI4Mjg2Mnww&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1759352642358-d4b1d10ed3dc?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8TWlhbWklMjBVbml0ZWQlMjBTdGF0ZXN8ZW58MXwwfHx8MTc5ODI4Mjg2Mnww&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1759352642358-d4b1d10ed3dc?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8TWlhbWklMjBVbml0ZWQlMjBTdGF0ZXN8ZW58MXwwfHx8MTc5ODI4Mjg2Mnww&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1759352642358-d4b1d10ed3dc?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8TWlhbWklMjBVbml0ZWQlMjBTdGF0ZXN8ZW58MXwwfHx8MTc5ODI4Mjg2Mnww&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 7008,
+   "height": 4672,
+   "author": "Luise and Nic",
+   "page": "https://unsplash.com/photos/tropical-street-scene-with-palm-trees-and-buildings-4wNO0xVb6BA?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null
   }
  },
  {
@@ -1944,7 +3008,8 @@
    "author": "Jiuguang Wang",
    "page": "https://commons.wikimedia.org/wiki/File:Milan_Cathedral_from_Piazza_del_Duomo.jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY-SA 3.0"
+   "licence": "CC BY-SA 3.0",
+   "focus": 28
   }
  },
  {
@@ -2004,7 +3069,8 @@
    "author": "BenAveling",
    "page": "https://commons.wikimedia.org/wiki/File:Mt_Etna_and_Catania1.jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY-SA 4.0"
+   "licence": "CC BY-SA 4.0",
+   "focus": 42
   }
  },
  {
@@ -2036,7 +3102,8 @@
    "author": "Martin Falbisoner",
    "page": "https://commons.wikimedia.org/wiki/File:Frauenkirche_and_Neues_Rathaus_Munich_March_2013.JPG",
    "source": "Wikimedia Commons",
-   "licence": "CC BY-SA 3.0"
+   "licence": "CC BY-SA 3.0",
+   "focus": 25
   }
  },
  {
@@ -2068,7 +3135,40 @@
    "author": "Tristan",
    "page": "https://commons.wikimedia.org/wiki/File:Al_Alam_Palace.jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY 2.0"
+   "licence": "CC BY 2.0",
+   "focus": 42
+  }
+ },
+ {
+  "name": "Mykonos",
+  "latitude": 37.459,
+  "longitude": 25.364,
+  "radius_km": 15,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1600541205150-fd0ddc331edf?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTN8fE15a29ub3MlMjBHcmVlY2V8ZW58MXwwfHx8MTc5ODI4MTg0N3ww&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1600541205150-fd0ddc331edf?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTN8fE15a29ub3MlMjBHcmVlY2V8ZW58MXwwfHx8MTc5ODI4MTg0N3ww&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1600541205150-fd0ddc331edf?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTN8fE15a29ub3MlMjBHcmVlY2V8ZW58MXwwfHx8MTc5ODI4MTg0N3ww&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1600541205150-fd0ddc331edf?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTN8fE15a29ub3MlMjBHcmVlY2V8ZW58MXwwfHx8MTc5ODI4MTg0N3ww&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 4000,
+   "height": 3000,
+   "author": "Dimitris Kiriakakis",
+   "page": "https://unsplash.com/photos/white-and-blue-boat-on-sea-during-daytime-2rTcxH33Zd8?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null
   }
  },
  {
@@ -2168,6 +3268,39 @@
   }
  },
  {
+  "name": "Nesebar",
+  "latitude": 42.65,
+  "longitude": 27.733,
+  "radius_km": 12,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1683653418429-17c5a039fc25?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Nnx8TmVzZWJhciUyMEJ1bGdhcmlhfGVufDF8MHx8fDE3OTgyODI4NDV8MA&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1683653418429-17c5a039fc25?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Nnx8TmVzZWJhciUyMEJ1bGdhcmlhfGVufDF8MHx8fDE3OTgyODI4NDV8MA&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1683653418429-17c5a039fc25?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Nnx8TmVzZWJhciUyMEJ1bGdhcmlhfGVufDF8MHx8fDE3OTgyODI4NDV8MA&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1683653418429-17c5a039fc25?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Nnx8TmVzZWJhciUyMEJ1bGdhcmlhfGVufDF8MHx8fDE3OTgyODI4NDV8MA&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 4608,
+   "height": 3072,
+   "author": "Lidia Stawinska",
+   "page": "https://unsplash.com/photos/a-large-brick-building-with-a-clock-tower-on-top-of-it-dVf6-k6MJPA?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null,
+   "focus": 20
+  }
+ },
+ {
   "name": "New York City",
   "latitude": 40.713,
   "longitude": -74.006,
@@ -2196,7 +3329,40 @@
    "author": "Dllu",
    "page": "https://commons.wikimedia.org/wiki/File:View_of_Empire_State_Building_from_Rockefeller_Center_New_York_City_dllu_(cropped).jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY-SA 4.0"
+   "licence": "CC BY-SA 4.0",
+   "focus": 31
+  }
+ },
+ {
+  "name": "Nice",
+  "latitude": 43.703,
+  "longitude": 7.266,
+  "radius_km": 12,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1643914729809-4aa59fdc4c17?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8TmljZSUyMEZyYW5jZXxlbnwxfDB8fHwxNzk4MjgyODU5fDA&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1643914729809-4aa59fdc4c17?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8TmljZSUyMEZyYW5jZXxlbnwxfDB8fHwxNzk4MjgyODU5fDA&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1643914729809-4aa59fdc4c17?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8TmljZSUyMEZyYW5jZXxlbnwxfDB8fHwxNzk4MjgyODU5fDA&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1643914729809-4aa59fdc4c17?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8TmljZSUyMEZyYW5jZXxlbnwxfDB8fHwxNzk4MjgyODU5fDA&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 4032,
+   "height": 3024,
+   "author": "Constantin",
+   "page": "https://unsplash.com/photos/an-aerial-view-of-a-city-next-to-the-ocean-QRXxMSin654?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null
   }
  },
  {
@@ -2224,7 +3390,8 @@
    "author": "663highland",
    "page": "https://commons.wikimedia.org/wiki/File:Osaka_Castle_03bs3200.jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY 2.5"
+   "licence": "CC BY 2.5",
+   "focus": 42
   }
  },
  {
@@ -2260,6 +3427,39 @@
   }
  },
  {
+  "name": "Palermo",
+  "latitude": 38.111,
+  "longitude": 13.352,
+  "radius_km": 12,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1597654091452-3ac8d2185d59?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTZ8fFBhbGVybW8lMjBJdGFseXxlbnwxfDB8fHwxNzk4MjgxODM5fDA&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1597654091452-3ac8d2185d59?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTZ8fFBhbGVybW8lMjBJdGFseXxlbnwxfDB8fHwxNzk4MjgxODM5fDA&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1597654091452-3ac8d2185d59?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTZ8fFBhbGVybW8lMjBJdGFseXxlbnwxfDB8fHwxNzk4MjgxODM5fDA&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1597654091452-3ac8d2185d59?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTZ8fFBhbGVybW8lMjBJdGFseXxlbnwxfDB8fHwxNzk4MjgxODM5fDA&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 3456,
+   "height": 2304,
+   "author": "Dominique Josse",
+   "page": "https://unsplash.com/photos/people-walking-near-brown-concrete-building-during-daytime-s3N-eya24a4?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null,
+   "focus": 36
+  }
+ },
+ {
   "name": "Palma de Mallorca",
   "latitude": 39.567,
   "longitude": 2.65,
@@ -2288,7 +3488,41 @@
    "author": "Thomas Wolf, www.foto-tw.de",
    "page": "https://commons.wikimedia.org/wiki/File:Kathedrale_von_Palma.jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY-SA 3.0 de"
+   "licence": "CC BY-SA 3.0 de",
+   "focus": 42
+  }
+ },
+ {
+  "name": "Paphos",
+  "latitude": 34.767,
+  "longitude": 32.417,
+  "radius_km": 12,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1793262516352-cbe880e00e8c?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mjh8fFBhcGhvcyUyMEN5cHJ1c3xlbnwxfDB8fHwxNzk4MjgyODU1fDA&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1793262516352-cbe880e00e8c?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mjh8fFBhcGhvcyUyMEN5cHJ1c3xlbnwxfDB8fHwxNzk4MjgyODU1fDA&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1793262516352-cbe880e00e8c?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mjh8fFBhcGhvcyUyMEN5cHJ1c3xlbnwxfDB8fHwxNzk4MjgyODU1fDA&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1793262516352-cbe880e00e8c?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mjh8fFBhcGhvcyUyMEN5cHJ1c3xlbnwxfDB8fHwxNzk4MjgyODU1fDA&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 4974,
+   "height": 3730,
+   "author": "Savvas Argyrou",
+   "page": "https://unsplash.com/photos/paphos-lighthouse-on-cyprus-coast-SF_Kl7KxErE?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null,
+   "focus": 35
   }
  },
  {
@@ -2320,7 +3554,8 @@
    "author": "Yann Caradec",
    "page": "https://commons.wikimedia.org/wiki/File:La_Tour_Eiffel_vue_de_la_Tour_Saint-Jacques,_Paris_ao%C3%BBt_2014_(2).jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY-SA 2.0"
+   "licence": "CC BY-SA 2.0",
+   "focus": 27
   }
  },
  {
@@ -2352,7 +3587,8 @@
    "author": "Azurfrog",
    "page": "https://commons.wikimedia.org/wiki/File:Al_Deir_Petra.JPG",
    "source": "Wikimedia Commons",
-   "licence": "CC BY-SA 3.0"
+   "licence": "CC BY-SA 3.0",
+   "focus": 40
   }
  },
  {
@@ -2384,7 +3620,8 @@
    "author": "Bennypc",
    "page": "https://commons.wikimedia.org/wiki/File:Phuket_Aerial.jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY-SA 4.0"
+   "licence": "CC BY-SA 4.0",
+   "focus": 65
   }
  },
  {
@@ -2480,7 +3717,8 @@
    "author": "Diego Delso",
    "page": "https://commons.wikimedia.org/wiki/File:Puente_Don_Luis_I,_Oporto,_Portugal,_2012-05-09,_DD_13.JPG",
    "source": "Wikimedia Commons",
-   "licence": "CC BY-SA 3.0"
+   "licence": "CC BY-SA 3.0",
+   "focus": 40
   }
  },
  {
@@ -2540,7 +3778,73 @@
    "author": "Moyan Brenn",
    "page": "https://commons.wikimedia.org/wiki/File:Prague_(6365119737).jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY 2.0"
+   "licence": "CC BY 2.0",
+   "focus": 30
+  }
+ },
+ {
+  "name": "Pula",
+  "latitude": 44.87,
+  "longitude": 13.846,
+  "radius_km": 12,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1617644558945-ea1c43e5d0a8?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8NHx8UHVsYSUyMENyb2F0aWF8ZW58MXwwfHx8MTc5ODI4MTg0N3ww&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1617644558945-ea1c43e5d0a8?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8NHx8UHVsYSUyMENyb2F0aWF8ZW58MXwwfHx8MTc5ODI4MTg0N3ww&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1617644558945-ea1c43e5d0a8?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8NHx8UHVsYSUyMENyb2F0aWF8ZW58MXwwfHx8MTc5ODI4MTg0N3ww&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1617644558945-ea1c43e5d0a8?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8NHx8UHVsYSUyMENyb2F0aWF8ZW58MXwwfHx8MTc5ODI4MTg0N3ww&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 3992,
+   "height": 2992,
+   "author": "Derek Sutton",
+   "page": "https://unsplash.com/photos/aerial-view-of-city-buildings-during-daytime-ot2YQRek_-0?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null,
+   "focus": 65
+  }
+ },
+ {
+  "name": "Punta Cana",
+  "latitude": 18.533,
+  "longitude": -68.367,
+  "radius_km": 30,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1628281216378-03d32000ff3c?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MjF8fFB1bnRhJTIwQ2FuYSUyMERvbWluaWNhbiUyMFJlcHVibGljfGVufDF8MHx8fDE3OTgyODI4NjJ8MA&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1628281216378-03d32000ff3c?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MjF8fFB1bnRhJTIwQ2FuYSUyMERvbWluaWNhbiUyMFJlcHVibGljfGVufDF8MHx8fDE3OTgyODI4NjJ8MA&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1628281216378-03d32000ff3c?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MjF8fFB1bnRhJTIwQ2FuYSUyMERvbWluaWNhbiUyMFJlcHVibGljfGVufDF8MHx8fDE3OTgyODI4NjJ8MA&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1628281216378-03d32000ff3c?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MjF8fFB1bnRhJTIwQ2FuYSUyMERvbWluaWNhbiUyMFJlcHVibGljfGVufDF8MHx8fDE3OTgyODI4NjJ8MA&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 4000,
+   "height": 3000,
+   "author": "Marko Rajevic",
+   "page": "https://unsplash.com/photos/green-palm-tree-on-white-sand-beach-during-daytime-srVhdpPHBJE?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null
   }
  },
  {
@@ -2576,6 +3880,39 @@
   }
  },
  {
+  "name": "Rhodes",
+  "latitude": 36.433,
+  "longitude": 28.217,
+  "radius_km": 45,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1671527881385-ce3882add4b1?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8M3x8UmhvZGVzJTIwR3JlZWNlfGVufDF8MHx8fDE3OTgyODI4NTN8MA&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1671527881385-ce3882add4b1?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8M3x8UmhvZGVzJTIwR3JlZWNlfGVufDF8MHx8fDE3OTgyODI4NTN8MA&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1671527881385-ce3882add4b1?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8M3x8UmhvZGVzJTIwR3JlZWNlfGVufDF8MHx8fDE3OTgyODI4NTN8MA&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1671527881385-ce3882add4b1?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8M3x8UmhvZGVzJTIwR3JlZWNlfGVufDF8MHx8fDE3OTgyODI4NTN8MA&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 5472,
+   "height": 3648,
+   "author": "Ka Hem",
+   "page": "https://unsplash.com/photos/an-aerial-view-of-a-castle-overlooking-a-body-of-water-ig7xqf3rD0c?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null,
+   "focus": 55
+  }
+ },
+ {
   "name": "Riga",
   "latitude": 56.949,
   "longitude": 24.106,
@@ -2604,7 +3941,8 @@
    "author": "Jorge Franganillo",
    "page": "https://commons.wikimedia.org/wiki/File:Riga_(33844464828).jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY 2.0"
+   "licence": "CC BY 2.0",
+   "focus": 34
   }
  },
  {
@@ -2632,7 +3970,8 @@
    "author": "Rafael Rabello de Barros",
    "page": "https://commons.wikimedia.org/wiki/File:Cidade_Maravilhosa.jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY-SA 3.0"
+   "licence": "CC BY-SA 3.0",
+   "focus": 42
   }
  },
  {
@@ -2696,7 +4035,8 @@
    "author": "Jorge Franganillo",
    "page": "https://commons.wikimedia.org/wiki/File:Salzburg_(48489551981).jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY 2.0"
+   "licence": "CC BY 2.0",
+   "focus": 30
   }
  },
  {
@@ -2728,7 +4068,40 @@
    "author": "Frank Schulenburg",
    "page": "https://commons.wikimedia.org/wiki/File:Golden_Gate_Bridge_as_seen_from_Battery_East.jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY-SA 4.0"
+   "licence": "CC BY-SA 4.0",
+   "focus": 28
+  }
+ },
+ {
+  "name": "Santorini",
+  "latitude": 36.415,
+  "longitude": 25.433,
+  "radius_km": 15,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1632046813055-eaef29c779f8?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MjF8fFNhbnRvcmluaSUyMEdyZWVjZXxlbnwxfDB8fHwxNzk4MjgxODQ2fDA&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1632046813055-eaef29c779f8?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MjF8fFNhbnRvcmluaSUyMEdyZWVjZXxlbnwxfDB8fHwxNzk4MjgxODQ2fDA&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1632046813055-eaef29c779f8?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MjF8fFNhbnRvcmluaSUyMEdyZWVjZXxlbnwxfDB8fHwxNzk4MjgxODQ2fDA&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1632046813055-eaef29c779f8?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MjF8fFNhbnRvcmluaSUyMEdyZWVjZXxlbnwxfDB8fHwxNzk4MjgxODQ2fDA&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 5975,
+   "height": 3983,
+   "author": "Massimiliano Morosinotto",
+   "page": "https://unsplash.com/photos/a-sunset-view-of-a-village-on-a-cliff-YlsAD_HA5rw?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null
   }
  },
  {
@@ -2820,7 +4193,8 @@
    "author": "Eunmi Park",
    "page": "https://commons.wikimedia.org/wiki/File:%EC%A4%91%ED%99%94%EC%A0%84%EC%9D%98_%EB%82%AE.jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY-SA 4.0"
+   "licence": "CC BY-SA 4.0",
+   "focus": 42
   }
  },
  {
@@ -2852,7 +4226,134 @@
    "author": "Ingo Mehling",
    "page": "https://commons.wikimedia.org/wiki/File:Sevilla_Cathedral_-_Southeast.jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY-SA 4.0"
+   "licence": "CC BY-SA 4.0",
+   "focus": 25
+  }
+ },
+ {
+  "name": "Sharm El Sheikh",
+  "latitude": 27.915,
+  "longitude": 34.328,
+  "radius_km": 12,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/51/Naama_Bay_R01.jpg/960px-Naama_Bay_R01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+     "width": 960
+    },
+    {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/51/Naama_Bay_R01.jpg/1280px-Naama_Bay_R01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+     "width": 1280
+    },
+    {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/51/Naama_Bay_R01.jpg/1920px-Naama_Bay_R01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+     "width": 1920
+    }
+   ],
+   "width": 3216,
+   "height": 2136,
+   "author": "Marc Ryckaert",
+   "page": "https://commons.wikimedia.org/wiki/File:Naama_Bay_R01.jpg",
+   "source": "Wikimedia Commons",
+   "licence": "CC BY 3.0"
+  }
+ },
+ {
+  "name": "Singapore",
+  "latitude": 1.283,
+  "longitude": 103.833,
+  "radius_km": 12,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1686455746285-4a921419bc6c?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTR8fFNpbmdhcG9yZXxlbnwxfDB8fHwxNzk4MjgyODQ4fDA&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1686455746285-4a921419bc6c?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTR8fFNpbmdhcG9yZXxlbnwxfDB8fHwxNzk4MjgyODQ4fDA&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1686455746285-4a921419bc6c?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTR8fFNpbmdhcG9yZXxlbnwxfDB8fHwxNzk4MjgyODQ4fDA&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1686455746285-4a921419bc6c?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTR8fFNpbmdhcG9yZXxlbnwxfDB8fHwxNzk4MjgyODQ4fDA&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 4032,
+   "height": 3024,
+   "author": "VacationTravelInsider .com",
+   "page": "https://unsplash.com/photos/an-aerial-view-of-a-city-with-tall-buildings-8GX0Bjci1kc?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null,
+   "focus": 26
+  }
+ },
+ {
+  "name": "Sliema",
+  "latitude": 35.912,
+  "longitude": 14.504,
+  "radius_km": 12,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1669718022108-505b40ed2e65?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8U2xpZW1hJTIwTWFsdGF8ZW58MXwwfHx8MTc5ODI4MTg0OHww&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1669718022108-505b40ed2e65?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8U2xpZW1hJTIwTWFsdGF8ZW58MXwwfHx8MTc5ODI4MTg0OHww&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1669718022108-505b40ed2e65?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8U2xpZW1hJTIwTWFsdGF8ZW58MXwwfHx8MTc5ODI4MTg0OHww&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1669718022108-505b40ed2e65?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8U2xpZW1hJTIwTWFsdGF8ZW58MXwwfHx8MTc5ODI4MTg0OHww&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 3992,
+   "height": 2992,
+   "author": "Nejc Soklič",
+   "page": "https://unsplash.com/photos/a-city-on-the-water-pyTY-UdZIrQ?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null
+  }
+ },
+ {
+  "name": "Sofia",
+  "latitude": 42.7,
+  "longitude": 23.33,
+  "radius_km": 12,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1738071406138-1e0221a761b1?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8N3x8U29maWElMjBCdWxnYXJpYXxlbnwxfDB8fHwxNzk4MjgxODUzfDA&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1738071406138-1e0221a761b1?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8N3x8U29maWElMjBCdWxnYXJpYXxlbnwxfDB8fHwxNzk4MjgxODUzfDA&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1738071406138-1e0221a761b1?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8N3x8U29maWElMjBCdWxnYXJpYXxlbnwxfDB8fHwxNzk4MjgxODUzfDA&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1738071406138-1e0221a761b1?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8N3x8U29maWElMjBCdWxnYXJpYXxlbnwxfDB8fHwxNzk4MjgxODUzfDA&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 4780,
+   "height": 3079,
+   "author": "JOGphotos",
+   "page": "https://unsplash.com/photos/a-large-building-with-a-green-roof-and-gold-domes-g3FPY82T6S0?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null,
+   "focus": 25
   }
  },
  {
@@ -2913,6 +4414,38 @@
    "page": "https://commons.wikimedia.org/wiki/File:Munkbroleden_with_Kornhamstorg_at_Gamla_Stan,_Stockholm,_Sweden_01.jpg",
    "source": "Wikimedia Commons",
    "licence": "CC BY 4.0"
+  }
+ },
+ {
+  "name": "Sunny Beach",
+  "latitude": 42.693,
+  "longitude": 27.708,
+  "radius_km": 12,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1757863842644-87f09cd67010?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8U3VubnklMjBCZWFjaCUyMEJ1bGdhcmlhfGVufDF8MHx8fDE3OTgyODI4NDZ8MA&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1757863842644-87f09cd67010?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8U3VubnklMjBCZWFjaCUyMEJ1bGdhcmlhfGVufDF8MHx8fDE3OTgyODI4NDZ8MA&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1757863842644-87f09cd67010?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8U3VubnklMjBCZWFjaCUyMEJ1bGdhcmlhfGVufDF8MHx8fDE3OTgyODI4NDZ8MA&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1757863842644-87f09cd67010?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8U3VubnklMjBCZWFjaCUyMEJ1bGdhcmlhfGVufDF8MHx8fDE3OTgyODI4NDZ8MA&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 4000,
+   "height": 2250,
+   "author": "Ondrej Bocek",
+   "page": "https://unsplash.com/photos/coastal-city-with-a-long-sandy-beach-and-turquoise-ocean-ygBbaQTXzXQ?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null
   }
  },
  {
@@ -3008,7 +4541,8 @@
    "author": "Jorge Franganillo",
    "page": "https://commons.wikimedia.org/wiki/File:Raekoja_plats_at_night.jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY 2.0"
+   "licence": "CC BY 2.0",
+   "focus": 22
   }
  },
  {
@@ -3136,7 +4670,8 @@
    "author": "Berthold Werner",
    "page": "https://commons.wikimedia.org/wiki/File:Tessaloniki_BW_2017-10-05_18-22-47.jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY-SA 3.0"
+   "licence": "CC BY-SA 3.0",
+   "focus": 33
   }
  },
  {
@@ -3168,7 +4703,8 @@
    "author": "Photo: Chris Walts",
    "page": "https://commons.wikimedia.org/wiki/File:Skanderbeg_square_tirana_2016.jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY-SA 2.0"
+   "licence": "CC BY-SA 2.0",
+   "focus": 33
   }
  },
  {
@@ -3196,7 +4732,41 @@
    "author": "Morio",
    "page": "https://commons.wikimedia.org/wiki/File:Skyscrapers_of_Shinjuku_2009_January.jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY-SA 3.0"
+   "licence": "CC BY-SA 3.0",
+   "focus": 40
+  }
+ },
+ {
+  "name": "Trapani",
+  "latitude": 38.017,
+  "longitude": 12.515,
+  "radius_km": 12,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1683295550311-4a5bfaeb43c0?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mnx8VHJhcGFuaSUyMEl0YWx5fGVufDF8MHx8fDE3OTgyODE4NDF8MA&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1683295550311-4a5bfaeb43c0?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mnx8VHJhcGFuaSUyMEl0YWx5fGVufDF8MHx8fDE3OTgyODE4NDF8MA&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1683295550311-4a5bfaeb43c0?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mnx8VHJhcGFuaSUyMEl0YWx5fGVufDF8MHx8fDE3OTgyODE4NDF8MA&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1683295550311-4a5bfaeb43c0?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mnx8VHJhcGFuaSUyMEl0YWx5fGVufDF8MHx8fDE3OTgyODE4NDF8MA&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 4125,
+   "height": 2753,
+   "author": "Tomasz Anusiewicz",
+   "page": "https://unsplash.com/photos/a-group-of-people-standing-on-a-beach-next-to-a-body-of-water-RFEHMY8DEFs?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null,
+   "focus": 15
   }
  },
  {
@@ -3260,6 +4830,71 @@
   }
  },
  {
+  "name": "Ubud",
+  "latitude": -8.51,
+  "longitude": 115.26,
+  "radius_km": 12,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1643346173514-74a489cedccf?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Nnx8VWJ1ZCUyMEJhbGklMjBJbmRvbmVzaWF8ZW58MXwwfHx8MTc5ODI4Mjg2MHww&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1643346173514-74a489cedccf?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Nnx8VWJ1ZCUyMEJhbGklMjBJbmRvbmVzaWF8ZW58MXwwfHx8MTc5ODI4Mjg2MHww&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1643346173514-74a489cedccf?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Nnx8VWJ1ZCUyMEJhbGklMjBJbmRvbmVzaWF8ZW58MXwwfHx8MTc5ODI4Mjg2MHww&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1643346173514-74a489cedccf?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Nnx8VWJ1ZCUyMEJhbGklMjBJbmRvbmVzaWF8ZW58MXwwfHx8MTc5ODI4Mjg2MHww&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 5835,
+   "height": 3890,
+   "author": "Mitch Hodiono",
+   "page": "https://unsplash.com/photos/a-large-building-surrounded-by-trees-and-plants-VgsbvYcyCUE?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null,
+   "focus": 42
+  }
+ },
+ {
+  "name": "Valencia",
+  "latitude": 39.47,
+  "longitude": -0.376,
+  "radius_km": 12,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1761145190274-4558a9a2f74e?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8N3x8VmFsZW5jaWElMjBTcGFpbnxlbnwxfDB8fHwxNzk4MjgyODUxfDA&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1761145190274-4558a9a2f74e?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8N3x8VmFsZW5jaWElMjBTcGFpbnxlbnwxfDB8fHwxNzk4MjgyODUxfDA&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1761145190274-4558a9a2f74e?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8N3x8VmFsZW5jaWElMjBTcGFpbnxlbnwxfDB8fHwxNzk4MjgyODUxfDA&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1761145190274-4558a9a2f74e?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8N3x8VmFsZW5jaWElMjBTcGFpbnxlbnwxfDB8fHwxNzk4MjgyODUxfDA&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 6000,
+   "height": 3368,
+   "author": "Ivan Henwood",
+   "page": "https://unsplash.com/photos/modern-architecture-reflected-in-a-bright-blue-pool-cY6iWACCzJQ?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null
+  }
+ },
+ {
   "name": "Valletta",
   "latitude": 35.898,
   "longitude": 14.512,
@@ -3299,28 +4934,29 @@
   "photo": {
    "sizes": [
     {
-     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/Venezia_aerial_view.jpg/960px-Venezia_aerial_view.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-     "width": 960
+     "url": "https://images.unsplash.com/photo-1595196862630-d5825e9ee2da?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTV8fFZlbmljZSUyMEl0YWx5fGVufDF8MHx8fDE3OTgyODI4NjN8MA&w=640&q=75&auto=format&fit=max",
+     "width": 640
     },
     {
-     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/Venezia_aerial_view.jpg/1280px-Venezia_aerial_view.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-     "width": 1280
+     "url": "https://images.unsplash.com/photo-1595196862630-d5825e9ee2da?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTV8fFZlbmljZSUyMEl0YWx5fGVufDF8MHx8fDE3OTgyODI4NjN8MA&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
     },
     {
-     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/Venezia_aerial_view.jpg/1920px-Venezia_aerial_view.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+     "url": "https://images.unsplash.com/photo-1595196862630-d5825e9ee2da?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTV8fFZlbmljZSUyMEl0YWx5fGVufDF8MHx8fDE3OTgyODI4NjN8MA&w=1920&q=75&auto=format&fit=max",
      "width": 1920
     },
     {
-     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/Venezia_aerial_view.jpg/3840px-Venezia_aerial_view.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-     "width": 3840
+     "url": "https://images.unsplash.com/photo-1595196862630-d5825e9ee2da?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTV8fFZlbmljZSUyMEl0YWx5fGVufDF8MHx8fDE3OTgyODI4NjN8MA&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
     }
    ],
-   "width": 5666,
-   "height": 3170,
-   "author": "kallerna",
-   "page": "https://commons.wikimedia.org/wiki/File:Venezia_aerial_view.jpg",
-   "source": "Wikimedia Commons",
-   "licence": "CC BY-SA 4.0"
+   "width": 6000,
+   "height": 4000,
+   "author": "Israel Ferrera",
+   "page": "https://unsplash.com/photos/body-of-water-near-buildings-during-daytime-ewxZ27OmFrs?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null,
+   "focus": 56
   }
  },
  {
@@ -3384,6 +5020,72 @@
   }
  },
  {
+  "name": "Vilnius",
+  "latitude": 54.687,
+  "longitude": 25.28,
+  "radius_km": 12,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1620480012482-71e8db98bfea?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8NHx8Vmlsbml1cyUyMExpdGh1YW5pYXxlbnwxfDB8fHwxNzk4MjgxODUyfDA&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1620480012482-71e8db98bfea?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8NHx8Vmlsbml1cyUyMExpdGh1YW5pYXxlbnwxfDB8fHwxNzk4MjgxODUyfDA&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1620480012482-71e8db98bfea?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8NHx8Vmlsbml1cyUyMExpdGh1YW5pYXxlbnwxfDB8fHwxNzk4MjgxODUyfDA&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1620480012482-71e8db98bfea?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8NHx8Vmlsbml1cyUyMExpdGh1YW5pYXxlbnwxfDB8fHwxNzk4MjgxODUyfDA&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 4637,
+   "height": 3091,
+   "author": "Gantas Vaičiulėnas",
+   "page": "https://unsplash.com/photos/white-concrete-building-near-green-trees-during-daytime-hflI7EJtKmc?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null,
+   "focus": 45
+  }
+ },
+ {
+  "name": "Warsaw",
+  "latitude": 52.23,
+  "longitude": 21.011,
+  "radius_km": 12,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1577133192629-5140c5371590?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Nnx8V2Fyc2F3JTIwUG9sYW5kfGVufDF8MHx8fDE3OTgyODE4NTJ8MA&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1577133192629-5140c5371590?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Nnx8V2Fyc2F3JTIwUG9sYW5kfGVufDF8MHx8fDE3OTgyODE4NTJ8MA&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1577133192629-5140c5371590?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Nnx8V2Fyc2F3JTIwUG9sYW5kfGVufDF8MHx8fDE3OTgyODE4NTJ8MA&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1577133192629-5140c5371590?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Nnx8V2Fyc2F3JTIwUG9sYW5kfGVufDF8MHx8fDE3OTgyODE4NTJ8MA&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 5184,
+   "height": 3456,
+   "author": "Lāsma Artmane",
+   "page": "https://unsplash.com/photos/city-during-day-p6gxHYb43v0?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null,
+   "focus": 35
+  }
+ },
+ {
   "name": "Wrocław",
   "latitude": 51.11,
   "longitude": 17.032,
@@ -3412,7 +5114,8 @@
    "author": "Jar.ciurus",
    "page": "https://commons.wikimedia.org/wiki/File:Wroclaw-_Most_Grunwaldzki.jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY-SA 3.0 pl"
+   "licence": "CC BY-SA 3.0 pl",
+   "focus": 38
   }
  },
  {
@@ -3444,7 +5147,8 @@
    "author": "Սէրուժ Ուրիշեան",
    "page": "https://commons.wikimedia.org/wiki/File:Mount_Ararat_and_the_Yerevan_skyline_(June_2018).jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY 4.0"
+   "licence": "CC BY 4.0",
+   "focus": 28
   }
  },
  {
@@ -3508,7 +5212,8 @@
    "author": "Nick Savchenko",
    "page": "https://commons.wikimedia.org/wiki/File:Zagreb_(29255640143).jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY-SA 2.0"
+   "licence": "CC BY-SA 2.0",
+   "focus": 25
   }
  },
  {
@@ -3536,7 +5241,105 @@
    "author": "Jerzy Opioła",
    "page": "https://commons.wikimedia.org/wiki/File:Zakopane_T58.jpg",
    "source": "Wikimedia Commons",
-   "licence": "CC BY-SA 4.0"
+   "licence": "CC BY-SA 4.0",
+   "focus": 33
+  }
+ },
+ {
+  "name": "Zakynthos",
+  "latitude": 37.8,
+  "longitude": 20.75,
+  "radius_km": 25,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1688406810599-979dd379ae98?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8N3x8WmFreW50aG9zJTIwR3JlZWNlfGVufDF8MHx8fDE3OTgyODI4NTR8MA&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1688406810599-979dd379ae98?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8N3x8WmFreW50aG9zJTIwR3JlZWNlfGVufDF8MHx8fDE3OTgyODI4NTR8MA&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1688406810599-979dd379ae98?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8N3x8WmFreW50aG9zJTIwR3JlZWNlfGVufDF8MHx8fDE3OTgyODI4NTR8MA&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1688406810599-979dd379ae98?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8N3x8WmFreW50aG9zJTIwR3JlZWNlfGVufDF8MHx8fDE3OTgyODI4NTR8MA&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 6786,
+   "height": 5088,
+   "author": "Szőllősy Benjamin",
+   "page": "https://unsplash.com/photos/an-aerial-view-of-a-beach-and-a-cliff-o3gvhhg89vo?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null
+  }
+ },
+ {
+  "name": "Zanzibar City",
+  "latitude": -6.165,
+  "longitude": 39.199,
+  "radius_km": 50,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1575999502951-4ab25b5ca889?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8WmFuemliYXIlMjBUYW56YW5pYXxlbnwxfDB8fHwxNzk4MjgxODUwfDA&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1575999502951-4ab25b5ca889?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8WmFuemliYXIlMjBUYW56YW5pYXxlbnwxfDB8fHwxNzk4MjgxODUwfDA&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1575999502951-4ab25b5ca889?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8WmFuemliYXIlMjBUYW56YW5pYXxlbnwxfDB8fHwxNzk4MjgxODUwfDA&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1575999502951-4ab25b5ca889?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MXx8WmFuemliYXIlMjBUYW56YW5pYXxlbnwxfDB8fHwxNzk4MjgxODUwfDA&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 3992,
+   "height": 2992,
+   "author": "Mulberry Digital",
+   "page": "https://unsplash.com/photos/white-sand-beach-in-zanzibar-e6dRLBx6Kg8?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null
+  }
+ },
+ {
+  "name": "Zermatt",
+  "latitude": 46.017,
+  "longitude": 7.75,
+  "radius_km": 10,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1533156202583-53a31d245207?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTZ8fFplcm1hdHQlMjBTd2l0emVybGFuZHxlbnwxfDB8fHwxNzk4MjgxODUxfDA&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1533156202583-53a31d245207?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTZ8fFplcm1hdHQlMjBTd2l0emVybGFuZHxlbnwxfDB8fHwxNzk4MjgxODUxfDA&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1533156202583-53a31d245207?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTZ8fFplcm1hdHQlMjBTd2l0emVybGFuZHxlbnwxfDB8fHwxNzk4MjgxODUxfDA&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1533156202583-53a31d245207?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8MTZ8fFplcm1hdHQlMjBTd2l0emVybGFuZHxlbnwxfDB8fHwxNzk4MjgxODUxfDA&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 4896,
+   "height": 3264,
+   "author": "Joao Branco",
+   "page": "https://unsplash.com/photos/scenery-of-trees-and-mountain-zaPJUFvLEhI?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null,
+   "focus": 15
   }
  },
  {
@@ -3597,6 +5400,39 @@
    "page": "https://commons.wikimedia.org/wiki/File:View_on_%C3%85lesund.jpg",
    "source": "Wikimedia Commons",
    "licence": "CC BY-SA 4.0"
+  }
+ },
+ {
+  "name": "İzmir",
+  "latitude": 38.424,
+  "longitude": 27.132,
+  "radius_km": 12,
+  "photo": {
+   "sizes": [
+    {
+     "url": "https://images.unsplash.com/photo-1701428588034-5893b2512a68?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mnx8JUM0JUIwem1pciUyMFR1cmtleXxlbnwxfDB8fHwxNzk4MjgyODU3fDA&w=640&q=75&auto=format&fit=max",
+     "width": 640
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1701428588034-5893b2512a68?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mnx8JUM0JUIwem1pciUyMFR1cmtleXxlbnwxfDB8fHwxNzk4MjgyODU3fDA&w=1080&q=75&auto=format&fit=max",
+     "width": 1080
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1701428588034-5893b2512a68?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mnx8JUM0JUIwem1pciUyMFR1cmtleXxlbnwxfDB8fHwxNzk4MjgyODU3fDA&w=1920&q=75&auto=format&fit=max",
+     "width": 1920
+    },
+    {
+     "url": "https://images.unsplash.com/photo-1701428588034-5893b2512a68?ixid=M3wxMTc1ODU3fDB8MXxzZWFyY2h8Mnx8JUM0JUIwem1pciUyMFR1cmtleXxlbnwxfDB8fHwxNzk4MjgyODU3fDA&w=2880&q=75&auto=format&fit=max",
+     "width": 2880
+    }
+   ],
+   "width": 6000,
+   "height": 4000,
+   "author": "Mehmet Korkmaz",
+   "page": "https://unsplash.com/photos/a-large-clock-tower-towering-over-a-city-4T9AXWrh8q8?utm_source=trip_planner&utm_medium=referral",
+   "source": "Unsplash",
+   "licence": null,
+   "focus": 20
   }
  }
 ]
