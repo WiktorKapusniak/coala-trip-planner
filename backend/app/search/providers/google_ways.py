@@ -78,7 +78,11 @@ class GoogleWays:
             keep = KEEP if saved.ways else KEEP_NOTHING
             if datetime.now(UTC) - saved.checked_at < keep:
                 return [Way.model_validate(way) for way in saved.ways]
-        ways = best_ways(await self._ask(points, kind), kind)
+        directions = await self._ask(points, kind)
+        try:
+            ways = best_ways(directions, kind)
+        except (KeyError, TypeError, ValueError, AttributeError) as error:
+            raise ProviderError("Mapy Google odpowiadają w nieznany sposób") from error
         values = {"ways": [way.model_dump() for way in ways], "checked_at": datetime.now(UTC)}
         async with self._sessions() as session:
             row = insert(KnownWays).values(key=key, **values)

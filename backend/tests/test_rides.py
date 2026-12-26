@@ -119,6 +119,13 @@ async def test_two_towns_cost_one_question(sessions):
     assert len(nothing.asked) == 1
 
 
+async def test_strange_answer_does_not_stop_the_search(sessions):
+    strange = [{"travel_mode": "Transit", "trips": [{"travel_mode": "Transit"}]}]
+    ways = GoogleWays(Google(strange), "key", sessions)
+    offers, silent = await RideSearch(Places(), NoFlights(), ways).search(QUERY)
+    assert offers and silent == ["Nie udało się sprawdzić pociągów: Oslo – Kopenhaga"]
+
+
 async def test_last_questions_of_the_month_are_left_for_flights(sessions):
     google = Google(WAYS["oslo_bergen"], left=50)
     with pytest.raises(ProviderError, match="limit"):
