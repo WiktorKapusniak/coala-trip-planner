@@ -22,6 +22,11 @@ services:
         sync: false
       - key: OPENAI_API_KEY
         sync: false
+      # Optional: Google Flights and trains, and better photos.
+      - key: SERPAPI_API_KEY
+        sync: false
+      - key: UNSPLASH_ACCESS_KEY
+        sync: false
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_PUBLISHABLE_KEY
