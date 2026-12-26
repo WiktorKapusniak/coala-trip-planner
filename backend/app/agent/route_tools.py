@@ -1,0 +1,308 @@
+"""Ideas for a trip through several places: the model proposes, the code prices and compares."""
+
+import asyncio
+from datetime import UTC, date, datetime
+from decimal import Decimal
+from typing import Annotated, Any
+
+from langchain.tools import tool
+from langgraph.types import Command
+from pydantic import BaseModel, Field
+
+from app.agent.context import Runtime, answer
+from app.agent.explorer import RATING, typical
+from app.agent.period import When
+from app.agent.route import nights_of, pick_rides, shorter_order, total_nights
+from app.agent.route_finder import dates_from, find_rides, route_flights
+from app.agent.state import BriefChanges, Stop, TripBrief, brief_of
+from app.search.engine import SearchEngine
+from app.search.providers.base import ProviderError
+from app.search.schemas import FlightOffer, RideMode, RideOffer, StayOffer
+
+# One slow idea must not hold back the others.
+PATIENCE = 45
+# Going the other way round has to save something to be worth a change.
+WORTH_TURNING = Decimal("0.95")
+
+
+class IdeaStop(BaseModel):
+    city: str = Field(max_length=60, description="In English, such as Bergen")
+    country: str = Field(max_length=60, description="In English")
+    nights: int = Field(ge=1, le=30)
+    see: str = Field(
+        max_length=160,
+        description="In the user's language: the two or three things really worth seeing there, by "
+        "name, also those a short trip away",
+    )
+    by: RideMode | None = Field(
+        None,
+        description="How to get there from the stop before, only when the user wants it or the "
+        "ride itself is worth it, such as the train from Oslo to Bergen",
+    )
+
+
+class RouteIdea(BaseModel):
+    name: str = Field(max_length=60, description="In the user's language: Stolice i fiordy")
+    why: str = Field(
+        max_length=200,
+        description="One sentence for the user: what is special in this route. Nothing about price",
+    )
+    stops: list[IdeaStop] = Field(min_length=2, max_length=8)
+
+
+class RouteStop(BaseModel):
+    city: str  # Polish, such as "Bergen, Norwegia"
+    nights: int
+    see: str
+    by: RideMode | None = None
+
+
+class RouteRide(BaseModel):
+    mode: RideMode
+    minutes: int
+    seller: str
+    # None when nobody knows the price. The total does not include it then.
+    price: Decimal | None
+
+
+class RouteCard(BaseModel):
+    """One route with a rough cost for the whole group."""
+
+    number: str
+    name: str
+    why: str
+    stops: list[RouteStop]
+    rides: list[RouteRide]
+    departure: date
+    back: date
+    from_airport: str | None = None
+    lands_at: str | None = None
+    leaves_from: str | None = None
+    flight_price: Decimal | None = None
+    stay_price: Decimal
+    total_price: Decimal
+    over_budget: bool
+    checked_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+
+@tool
+async def propose_routes(
+    routes: Annotated[list[RouteIdea], Field(min_length=1, max_length=3)],
+    runtime: Runtime,
+    when: When | None = None,
+) -> Command:
+    """Price up to three routes through several places and show them as cards. Takes 20-40 s.
+
+    The code finds the flight to the first stop and home from the last one, the rides between them
+    and typical stays, and turns a route round when that is cheaper.
+
+    Args:
+        routes: Routes that really differ: other places, another pace or another way to travel. \
+Their nights have to fit the trip note.
+        when: Only if the note has no time at all: a likely one.
+    """
+    brief = brief_of(runtime.state)
+    if brief.transport == "plane" and not brief.origins:
+        return answer(runtime, "Not checked. Ask which city they can start from.")
+
+    def report(text: str) -> None:
+        runtime.stream_writer({"status": text})
+
+    report("Sprawdzam trasy: loty, przejazdy i noclegi")
+    engine = runtime.context.engine
+    answers = await asyncio.gather(
+        *(asyncio.wait_for(_price(engine, brief, idea, when), PATIENCE) for idea in routes),
+        return_exceptions=True,
+    )
+    known = dict(runtime.state.get("routes") or {})
+    cards, lines = [], []
+    for idea, found in zip(routes, answers, strict=True):
+        if isinstance(found, ProviderError | ValueError | TimeoutError):
+            reason = str(found) or "the sources did not answer in time"
+            lines.append(f"NOT SHOWN {idea.name}: {reason}")
+            continue
+        if isinstance(found, BaseException):
+            raise found
+        card, notes = found
+        card.number = f"R{len(known) + 1}"
+        known[card.number] = card.model_dump(mode="json")
+        cards.append(known[card.number])
+        lines += [_line(card, brief), *notes]
+    if not cards:
+        return answer(runtime, "\n".join(["Nothing on the screen.", *lines, "Correct it."]))
+    people = (brief.adults or 2) + len(brief.children_ages)
+    if brief.adults is None:
+        lines.append("Two people are assumed. Ask how many will go.")
+    lines.append(
+        "The routes are on the screen. The prices are rough. Say in two or three sentences how the "
+        "routes differ and which one you would take, and ask which one they choose."
+    )
+    shown = {"routes": {"people": people, "cards": cards}}
+    return answer(runtime, "\n".join(lines), artifact=shown, routes=known)
+
+
+async def _price(
+    engine: SearchEngine, brief: TripBrief, idea: RouteIdea, when: When | None
+) -> tuple[RouteCard, list[str]]:
+    """The card and what the model should know about it. Raises ValueError when it cannot be."""
+    names = await asyncio.gather(*(engine.polish_name(s.city, s.country) for s in idea.stops))
+    if gone := [name for name in names if brief.has_rejected(name)]:
+        raise ValueError(f"the user has already rejected {', '.join(gone)}")
+    stops = [
+        RouteStop(city=name, **stop.model_dump(exclude={"city", "country"}))
+        for name, stop in zip(names, idea.stops, strict=True)
+    ]
+    await _check_order(engine, idea, names)
+    trip = _trip(brief, stops, when)
+    flights: list[FlightOffer] = []
+    if trip.transport == "plane":
+        flights, trip, turned = await _cheaper_way(engine, trip)
+        if not flights:
+            raise ValueError("no flights to the first stop or home from the last one then")
+        if turned:
+            stops = stops[::-1]
+    else:
+        turned = False
+    legs = await find_rides(engine, trip, quick=True)
+    if not all(legs):
+        raise ValueError("no way to travel between two of the stops")
+    rides = pick_rides("sensible", legs, trip)
+    flight = flights[0] if flights else None
+    landing = flight.dates[0] if flight else trip.departure_date
+    nights = nights_of(trip.route, trip.departure_date, landing, rides)
+    if nights is None:
+        raise ValueError("a night on the way leaves no night at one of the stops: give it more")
+    stays = await asyncio.gather(
+        *(_stay(engine, trip, s.city, *dates) for s, dates in zip(stops, nights, strict=True))
+    )
+    if missing := [s.city for s, stay in zip(stops, stays, strict=True) if stay is None]:
+        raise ValueError(f"no well rated stays with a price in {', '.join(missing)}")
+    stay_price = sum((stay.total_price for stay in stays), Decimal())
+    total = stay_price + sum((r.total_price for r in rides), Decimal())
+    total += flight.total_price if flight else 0
+    budget = trip.total_budget()
+    card = RouteCard(
+        number="",
+        name=idea.name,
+        why=idea.why,
+        stops=stops,
+        rides=[_ride(r) for r in rides],
+        departure=trip.departure_date,
+        back=trip.return_date,
+        from_airport=flight.outbound[0].from_airport if flight else None,
+        lands_at=flight.outbound[-1].to_airport if flight else None,
+        leaves_from=flight.inbound[0].from_airport if flight else None,
+        flight_price=flight.total_price if flight else None,
+        stay_price=stay_price,
+        total_price=total,
+        over_budget=budget is not None and total > budget,
+    )
+    notes = [f"{idea.name}: turned round, because the flights are cheaper"] if turned else []
+    return card, notes
+
+
+def _trip(brief: TripBrief, stops: list[RouteStop], when: When | None) -> TripBrief:
+    """The note as if they had already chosen this route. Its nights have to fit the time."""
+    route = [Stop(city=s.city, nights=s.nights, by=s.by) for s in stops]
+    known = brief.nights
+    if brief.departure_date and brief.return_date:
+        known = (brief.return_date - brief.departure_date).days
+    if known and total_nights(route) != known:
+        raise ValueError(f"its nights add up to {total_nights(route)}, and the trip has {known}")
+    guess = None if brief.period or brief.departure_date else when
+    trip = brief.updated(BriefChanges(route=route, when=guess, nights=total_nights(route)))
+    if not (trip.departure_date and trip.return_date):
+        raise ValueError("the note has no time, so give when")
+    trip = trip.model_copy(update={"adults": trip.adults or 2})
+    trip.check()
+    return trip
+
+
+async def _check_order(engine: SearchEngine, idea: RouteIdea, names: list[str]) -> None:
+    points = await asyncio.gather(*(engine.where(name) for name in names))
+    if names[0] == names[-1] or None in points:
+        return
+    if better := shorter_order(points):
+        order, saved = better
+        better_names = " - ".join(idea.stops[i].city for i in order)
+        raise ValueError(f"it goes back and forth. {better_names} is {saved} km shorter")
+
+
+async def _cheaper_way(
+    engine: SearchEngine, trip: TripBrief
+) -> tuple[list[FlightOffer], TripBrief, bool]:
+    """Flights for the route or for the same one back to front, and which of them it is."""
+    fixed = any(stop.by for stop in trip.route) or trip.route[0].city == trip.route[-1].city
+    ways = [trip]
+    if not fixed:
+        back = trip.route[::-1]
+        ways.append(trip.model_copy(update={"route": back, "destination": back[0].city}))
+    answers = await asyncio.gather(*(route_flights(engine, way, compare=False) for way in ways))
+    options = [
+        (flights, way.model_copy(update=dates_from(start, way.route)), way is not trip)
+        for way, (flights, start, _) in zip(ways, answers, strict=True)
+    ]
+    first, *others = options
+    for other in others:
+        if other[0] and (
+            not first[0] or other[0][0].total_price < first[0][0].total_price * WORTH_TURNING
+        ):
+            return other
+    return first
+
+
+async def _stay(
+    engine: SearchEngine, trip: TripBrief, city: str, check_in: date, check_out: date
+) -> StayOffer | None:
+    query = trip.model_copy(update={"destination": city}).stay_query(check_in, check_out, RATING)
+    return typical((await engine.stays(query)).offers)
+
+
+def _ride(ride: RideOffer) -> RouteRide:
+    return RouteRide(
+        mode=ride.mode,
+        minutes=ride.minutes,
+        seller=ride.seller,
+        price=ride.total_price if ride.price_known else None,
+    )
+
+
+def _line(card: RouteCard, brief: TripBrief) -> str:
+    """The route as the card shows it, for the model."""
+    way = card.stops[0].city + f" {card.stops[0].nights} nights"
+    for ride, stop in zip(card.rides, card.stops[1:], strict=True):
+        price = f"{ride.price:.0f} PLN" if ride.price is not None else "PRICE UNKNOWN"
+        time = f"{ride.minutes // 60}h{ride.minutes % 60:02}"
+        way += f" -> {ride.mode} {time}, {price} -> {stop.city} {stop.nights} nights"
+    parts = [f"{card.number} {card.name}", f"{card.departure} to {card.back}", way]
+    if card.flight_price is not None:
+        parts.append(
+            f"flights {card.flight_price:.0f} PLN: {card.from_airport} to {card.lands_at}, home "
+            f"from {card.leaves_from}"
+        )
+    parts += [f"stays {card.stay_price:.0f} PLN", f"together {card.total_price:.0f} PLN"]
+    if any(ride.price is None for ride in card.rides):
+        parts.append("the rides without a price are NOT in the sum")
+    if budget := brief.total_budget():
+        parts.append(f"{'OVER' if card.over_budget else 'within'} the budget of {budget} PLN")
+    return " | ".join(parts)
+
+
+def with_route(brief: TripBrief, card: RouteCard) -> TripBrief:
+    """The note after the user has chosen a route."""
+    route = [Stop(city=s.city, nights=s.nights, by=s.by) for s in card.stops]
+    changes = BriefChanges(route=route)
+    if brief.period is None:
+        # The card showed these dates, so choosing it means agreeing to them.
+        changes.departure_date, changes.return_date = card.departure, card.back
+    else:
+        changes.nights = total_nights(route)
+    return brief.updated(changes)
+
+
+def saved_route(state: dict[str, Any], number: str) -> RouteCard | None:
+    saved = (state.get("routes") or {}).get(number)
+    return RouteCard.model_validate(saved) if saved else None
+
+
+ROUTE_TOOLS = [propose_routes]

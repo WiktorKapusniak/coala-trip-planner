@@ -98,6 +98,14 @@ class Pair:
         return self.stay.check_in, self.stays[-1].check_out
 
     @property
+    def note_dates(self) -> Dates:
+        """The days for the trip note. The nights of a route are counted from leaving home."""
+        first, last = self.dates
+        return (
+            self.flight.outbound[0].departure.date() if self.more and self.flight else first
+        ), last
+
+    @property
     def total(self) -> Decimal:
         tour = self.tour.total_on(self.stay.check_out) if self.tour else Decimal()
         flight = self.flight.total_price if self.flight else Decimal()
@@ -664,6 +672,11 @@ def flight_gains(pair: Pair, other: Pair) -> list[str]:
     if returns_elsewhere(theirs) and not returns_elsewhere(mine):
         found.append("powrót na to samo lotnisko")
     return found
+
+
+def same_unpriced(pair: Pair, other: Pair) -> bool:
+    """Whether the totals leave out the same rides, so that the difference means something."""
+    return {r.id for r in pair.unpriced} == {r.id for r in other.unpriced}
 
 
 def ride_gains(pair: Pair, other: Pair) -> list[str]:

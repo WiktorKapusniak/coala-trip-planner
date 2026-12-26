@@ -159,8 +159,7 @@ def route_pairs(
             if nights is None:
                 continue
             options = [
-                beds.get((stop.city, *dates), [])
-                for stop, dates in zip(route, nights, strict=True)
+                beds.get((stop.city, *dates), []) for stop, dates in zip(route, nights, strict=True)
             ]
             if not all(options):
                 continue

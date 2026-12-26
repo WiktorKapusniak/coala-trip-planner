@@ -60,6 +60,7 @@ class NewMessage(BaseModel):
     destination: str | None = Field(None, max_length=100)
     tour: str | None = Field(None, pattern=r"^T\d+$")
     drop_tour: str | None = Field(None, pattern=r"^T\d+$")
+    route: str | None = Field(None, pattern=r"^R\d+$")
 
 
 class AiStatus(BaseModel):
@@ -87,6 +88,8 @@ class TripSummary(BaseModel):
     title: str | None
     updated_at: datetime
     destination: str | None = None
+    # Every stop, when the trip has more than one.
+    route: list[str] = []
     departure_date: date | None = None
     return_date: date | None = None
     people: int | None = None
@@ -134,6 +137,7 @@ async def list_conversations(session: Session, user_key: UserKey, chat: Chat) ->
                 title=conversation.title,
                 updated_at=conversation.updated_at,
                 destination=brief.destination,
+                route=[stop.city for stop in brief.route],
                 departure_date=brief.departure_date,
                 return_date=brief.return_date,
                 people=brief.adults and brief.adults + len(brief.children_ages),
@@ -191,6 +195,7 @@ async def send_message(
         message.destination,
         message.tour,
         message.drop_tour,
+        message.route,
     ):
         yield event
 

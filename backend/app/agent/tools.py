@@ -1,6 +1,7 @@
 """The trip note, the search and the cards. Each tool checks what the model sent first."""
 
 import uuid
+from datetime import date
 from decimal import Decimal
 from typing import Any, Literal
 
@@ -11,6 +12,7 @@ from pydantic import BaseModel, Field, ValidationError
 from app.agent.compare import cautions, gains
 from app.agent.context import Runtime, answer
 from app.agent.finder import (
+    LISTS,
     OFFER_KEYS,
     Found,
     Pair,
@@ -27,6 +29,7 @@ from app.agent.finder import (
     pair_up,
     repeats,
     returns_elsewhere,
+    same_unpriced,
     shortlist,
     splits,
     standard,
@@ -44,6 +47,9 @@ from app.agent.idea_tools import (
 from app.agent.period import long_weekends
 from app.agent.plan_tools import PLAN_TOOLS, was_said
 from app.agent.profile import note_rejected, remember
+from app.agent.route import nights_of, ride_days, route_pairs, usable_rides
+from app.agent.route_finder import find_route_offers
+from app.agent.route_tools import ROUTE_TOOLS
 from app.agent.state import BriefChanges, TripBrief, brief_of, searched_part
 from app.agent.tour_card import forget_tours
 from app.agent.tour_tools import TOUR_TOOLS
@@ -51,7 +57,7 @@ from app.models import Proposal
 from app.search.engine import SearchEngine
 from app.search.providers.base import PlaceError, ProviderError
 from app.search.repository import AnyOffer, load_offers, load_searches, save_search
-from app.search.schemas import FlightOffer, Segment, StayOffer, TourOffer, Wait
+from app.search.schemas import FlightOffer, RideOffer, Segment, StayOffer, TourOffer, Wait
 
 # Fewer well rated hotels than this are not worth showing before looking further.
 ENOUGH_HOTELS = 3
@@ -59,9 +65,17 @@ ENOUGH_HOTELS = 3
 
 class Choice(BaseModel):
     flight: str | None = Field(None, description="Flight number from the list, such as F2")
-    stay: str = Field(description="Stay number from the list, such as S5")
+    stay: str | None = Field(None, description="Stay number from the list, such as S5")
     second_stay: str | None = Field(
         None, description="Only when the note has a tour: the stay after it, such as S9"
+    )
+    stays: list[str] | None = Field(
+        None, description="Only on a route, instead of stay: one for every stop, in order"
+    )
+    rides: list[str] | None = Field(
+        None,
+        description="Only on a route: one ride for every move, in order, such as X2. Leave out to "
+        "keep the ones the search suggested",
     )
     why: str = Field(
         max_length=200,
@@ -105,6 +119,13 @@ async def update_trip_brief(changes: BriefChanges, runtime: Runtime) -> Command:
                 "Their prices are for the old note. Call recheck_destinations before you look for "
                 "new places: some of them may be cheaper now."
             )
+    if update.get("routes") == {} and runtime.state.get("routes"):
+        places.append("The routes on the screen have old prices. Call propose_routes again.")
+    if after.route and after.route != before.route:
+        if [s.nights for s in after.route] != [s.nights for s in changes.route or after.route]:
+            places.append("The nights of the stops were fitted to the length of the trip.")
+        if before.tour:
+            places.append("A tour with nights on the way does not fit a route, so it is gone.")
     note = after.model_dump_json(exclude_defaults=True)
     missing = after.missing()
     if missing:
@@ -124,6 +145,8 @@ def out_of_date(state: dict[str, Any], before: TripBrief, after: TripBrief) -> d
     if searched_part(before) != searched_part(after):
         # Old offers answer an old question, so their numbers stop working.
         update |= {"found": {}, "chosen": False}
+        if before.route == after.route:  # Choosing one of them does not make the others old.
+            update["routes"] = {}
     return update | forget_tours(before, after)
 
 
@@ -166,8 +189,11 @@ async def search_offers(runtime: Runtime) -> Command:
         runtime.stream_writer({"status": text})
 
     try:
-        tour = await _tour_of(runtime, brief)
-        found = await find_offers(runtime.context.engine, brief, report, tour)
+        if brief.route:
+            found = await find_route_offers(runtime.context.engine, brief, report)
+        else:
+            tour = await _tour_of(runtime, brief)
+            found = await find_offers(runtime.context.engine, brief, report, tour)
     except (ProviderError, ValidationError) as error:
         return answer(runtime, f"Search failed: {error}")
     async with runtime.context.sessions() as session:
@@ -186,7 +212,9 @@ async def search_offers(runtime: Runtime) -> Command:
         "warnings": found.warnings,
         "other_dates": [_nearby_line(f, found.flights) for f in found.nearby],
     }
-    return answer(runtime, describe(found, _by_id(offers), brief), found=saved)
+    if found.dates:
+        saved["dates"] = [day.isoformat() for day in found.dates]
+    return answer(runtime, _describe(found, _by_id(offers), brief), found=saved)
 
 
 @tool
@@ -200,7 +228,7 @@ async def show_more(what: Literal["stays", "flights"], runtime: Runtime) -> Comm
     found = runtime.state.get("found") or {}
     if not found.get("offers"):
         return answer(runtime, "No current offers. Call search_offers first.")
-    brief = brief_of(runtime.state)
+    brief = _on_days(brief_of(runtime.state), found)
     if what == "flights" and brief.transport == "own":
         return answer(runtime, "They do not fly on this trip.")
     tour = await _tour_of(runtime, brief)
@@ -210,9 +238,11 @@ async def show_more(what: Literal["stays", "flights"], runtime: Runtime) -> Comm
         return answer(runtime, "Nothing is on the cards yet. Call propose_trip.")
     async with runtime.context.sessions() as session:
         pool = await load_searches(session, map(uuid.UUID, found.get("searches", [])))
+    if brief.route:
+        pool = _others(what, pool, cards)
     pairs = _not_shown(what, _pairs_of(pool, brief, tour), cards)
     found = dict(found)
-    if what == "stays" and not found.get("wider") and not _enough(pairs, brief):
+    if what == "stays" and not (brief.route or found.get("wider")) and not _enough(pairs, brief):
         runtime.stream_writer({"status": "Szukam noclegów dalej od centrum"})
         nights = [(s.check_in, s.check_out) for s in min(cards, key=lambda p: p.total).stays]
         try:
@@ -234,11 +264,12 @@ async def show_more(what: Literal["stays", "flights"], runtime: Runtime) -> Comm
         )
         return answer(runtime, text, found=found)
     fresh = shortlist(pairs, brief)
+    fresh.rides = [o for o in pool if isinstance(o, RideOffer)]
     offers = _numbered(fresh, found["offers"])
     found |= {"offers": found["offers"] | offers, "latest": list(offers)}
     lines = [
         f"New {what}, none of them was on a card. Call propose_trip with these numbers.",
-        describe(fresh, _by_id(offers), brief),
+        _describe(fresh, _by_id(offers), brief),
         *_compared_with_cards(fresh, cards, brief),
     ]
     return answer(runtime, "\n".join(lines), found=found)
@@ -247,7 +278,7 @@ async def show_more(what: Literal["stays", "flights"], runtime: Runtime) -> Comm
 def _numbered(found: Found, known: dict[str, str]) -> dict[str, str]:
     """Numbers for the offers the model reads. One that has a number keeps it."""
     old, numbers = _by_id(known), {}
-    for letter, offers in (("F", found.flights), ("S", found.stays)):
+    for letter, offers in (("F", found.flights), ("S", found.stays), ("X", found.rides)):
         count = sum(number.startswith(letter) for number in known)
         for offer in offers:
             number = old.get(str(offer.id))
@@ -270,8 +301,32 @@ async def _offers_of(runtime: Runtime, found: dict[str, Any]) -> dict[uuid.UUID,
         return await load_offers(session, map(uuid.UUID, ids))
 
 
+def _on_days(brief: TripBrief, found: dict[str, Any]) -> TripBrief:
+    """The note with the days the route was searched for. The note itself may say only "in May"."""
+    if not (brief.route and found.get("dates")):
+        return brief
+    start, end = map(date.fromisoformat, found["dates"])
+    return brief.model_copy(update={"departure_date": start, "return_date": end, "flex_days": 0})
+
+
+def _others(what: str, pool: list[AnyOffer], cards: list[Pair]) -> list[AnyOffer]:
+    """Without the offers from the cards. A stop with nothing else keeps what it had."""
+    if what == "flights":
+        seen = {p.flight.flight_key for p in cards if p.flight}
+        return [o for o in pool if not (isinstance(o, FlightOffer) and o.flight_key in seen)]
+    shown = {(s.city, s.name) for p in cards for s in p.stays}
+    stays = [o for o in pool if isinstance(o, StayOffer)]
+    fresh = [s for s in stays if (s.city, s.name) not in shown]
+    known = {(s.city, s.check_in, s.check_out) for s in fresh}
+    kept = [s for s in stays if (s.city, s.check_in, s.check_out) not in known]
+    return [o for o in pool if not isinstance(o, StayOffer)] + fresh + kept
+
+
 def _pairs_of(offers: list[AnyOffer], brief: TripBrief, tour: TourOffer | None) -> list[Pair]:
     flights = [o for o in offers if isinstance(o, FlightOffer)]
+    if brief.route:
+        stays = [o for o in offers if isinstance(o, StayOffer)]
+        return route_pairs(flights, stays, [o for o in offers if isinstance(o, RideOffer)], brief)
     return pair_up(flights, [o for o in offers if isinstance(o, StayOffer)], brief, tour)
 
 
@@ -330,7 +385,7 @@ Nothing about the price or budget.
     numbers: dict[str, str] = found.get("offers", {})
     if not numbers:
         return answer(runtime, "No current offers. Call search_offers first.")
-    brief = brief_of(runtime.state)
+    brief = _on_days(brief_of(runtime.state), found)
     tour = await _tour_of(runtime, brief)
     async with runtime.context.sessions() as session:
         by_id = await load_offers(session, [uuid.UUID(i) for i in numbers.values()])
@@ -338,14 +393,17 @@ Nothing about the price or budget.
         # After show_more only the new offers count, unless the user goes back to an old one.
         latest = found.get("latest") or list(numbers)
         wanted = {
-            n for c in (sensible, comfortable) if c for n in (c.flight, c.stay, c.second_stay)
+            n
+            for c in (sensible, comfortable)
+            if c
+            for n in (c.flight, c.stay, c.second_stay, *(c.stays or []), *(c.rides or []))
         }
         compared = latest if wanted <= {*latest, None} else list(numbers)
         allowed = [offers[number] for number in compared if number not in (exclude or [])]
         pairs = _pairs_of(allowed, brief, tour)
         if not pairs:
             return answer(runtime, "Nothing is left after these exclusions. Search again.")
-        cheapest = min(pairs, key=lambda p: p.total)
+        cheapest = min(pairs, key=lambda p: p.likely_total)
         variants = [_variant("cheapest", cheapest, cheapest_why)]
         taken = [cheapest]
         budget_notes = [_budget_note("cheapest", cheapest, brief)]
@@ -353,8 +411,11 @@ Nothing about the price or budget.
             if choice is None:
                 continue
             try:
-                pair = _pair(choice, offers, brief, tour)
                 best = best_left(kind, pairs, taken, brief)
+                if brief.route:
+                    pair = _route_pair(kind, choice, offers, brief, best)
+                else:
+                    pair = _pair(choice, offers, brief, tour)
                 _check_standard(kind, pair, best, offers, brief)
             except ValueError as error:
                 return answer(runtime, f"Not shown. {kind}: {error}")
@@ -375,7 +436,7 @@ Nothing about the price or budget.
         proposal = Proposal(
             id=uuid.uuid4(),
             conversation_id=runtime.context.conversation_id,
-            brief=brief.model_dump(mode="json"),
+            brief=brief_of(runtime.state).model_dump(mode="json"),
             variants=variants,
             airbnb_url=found.get("airbnb_url"),
             warnings=[*found.get("warnings", []), *_about_earlier(found, cheapest)],
@@ -407,6 +468,7 @@ def _about_earlier(found: dict[str, Any], cheapest: Pair) -> list[str]:
 TOOLS = [
     update_trip_brief,
     *IDEA_TOOLS,
+    *ROUTE_TOOLS,
     search_offers,
     propose_trip,
     show_more,
@@ -453,6 +515,55 @@ def _pair(
             f"{choice.flight} fits only: {', '.join(fits) or 'no stay'}"
         )
     return Pair(flight, stay)
+
+
+def _route_pair(
+    kind: str,
+    choice: Choice,
+    offers: dict[str, AnyOffer],
+    brief: TripBrief,
+    best: Pair | None,
+) -> Pair:
+    """The parts the model named, and for the others those of the best pair of this kind."""
+    if best is None:
+        raise ValueError("nothing is left for this variant. Send null")
+    flight = best.flight
+    if choice.flight and flight:
+        flight = offers.get(choice.flight)
+        if not isinstance(flight, FlightOffer):
+            raise ValueError(f"there is no flight {choice.flight} in the latest results")
+        if flight.tiring:
+            raise ValueError(f"{choice.flight} is TIRING, so it can only be the cheapest variant")
+    rides = list(best.rides)
+    if choice.rides:
+        rides = [offers.get(number) for number in choice.rides]
+        wanted = list(zip(brief.route, brief.route[1:], strict=False))
+        if [(r.start, r.end) if isinstance(r, RideOffer) else None for r in rides] != [
+            (a.city, b.city) for a, b in wanted
+        ]:
+            moves = ", ".join(f"{a.city} to {b.city}" for a, b in wanted)
+            raise ValueError(f"give one ride for each move, in order: {moves}")
+    landing = flight.dates[0] if flight else brief.departure_date
+    nights = nights_of(brief.route, brief.departure_date, landing, rides)
+    if nights is None:
+        raise ValueError("a night on the way leaves no night at one of the stops")
+    needed = [(stop.city, *dates) for stop, dates in zip(brief.route, nights, strict=True)]
+    stays = [offers.get(number) for number in choice.stays or []] or list(best.stays)
+    if [(s.city, s.check_in, s.check_out) if isinstance(s, StayOffer) else None for s in stays] != (
+        needed
+    ):
+        lines = [
+            f"{city} {first} to {last}: "
+            + ", ".join(
+                n
+                for n, o in offers.items()
+                if isinstance(o, StayOffer)
+                and (o.city, o.check_in, o.check_out) == (city, first, last)
+            )
+            for city, first, last in needed
+        ]
+        raise ValueError(f"give one stay for each stop. {'; '.join(lines)}")
+    return Pair(flight, stays[0], more=tuple(stays[1:]), rides=tuple(rides))
 
 
 def _pair_with_tour(
@@ -508,7 +619,9 @@ async def _read_places(engine: SearchEngine, before: TripBrief, after: TripBrief
     """Catches an island or a wrong country before the search, while it is easy to ask."""
     lines = []
     known = {before.destination, *before.origins}
-    for name in filter(None, [after.destination, *after.origins]):
+    known |= {stop.city for stop in before.route}
+    stops = [stop.city for stop in after.route]
+    for name in filter(None, dict.fromkeys([after.destination, *stops, *after.origins])):
         try:
             if name not in known:
                 read_as = await engine.check_place(name)
@@ -524,14 +637,18 @@ async def _read_places(engine: SearchEngine, before: TripBrief, after: TripBrief
 def _card_line(kind: str, pair: Pair) -> str:
     """The model once praised a direct flight of an offer that was not on the card."""
     parts = [_flight_line(pair.flight)] if pair.flight else []
-    line = f"{kind}: {' + '.join([*parts, *map(_stay_line, pair.stays)])}"
+    parts += [_stay_line(pair.stay)]
+    for ride, stay in zip(pair.rides, pair.more, strict=True):
+        parts += [_ride_line(ride), f"{stay.city}: {_stay_line(stay)}"]
+    parts += [_stay_line(pair.after)] if pair.after else []
+    line = f"{kind}: {' + '.join(parts)}"
     if warned := cautions(pair):
         line += f" | the card warns: {'; '.join(warned)}"
     return line
 
 
 def _variant(kind: str, pair: Pair, why: str) -> dict[str, Any]:
-    dates = [day.isoformat() for day in pair.dates]
+    dates = [day.isoformat() for day in pair.note_dates]
     return {"kind": kind, **pair.ids, "why": why, "dates": dates}
 
 
@@ -540,16 +657,57 @@ def _budget_note(kind: str, pair: Pair, brief: TripBrief) -> str | None:
     if budget is None:
         return None
     left = budget - pair.total
-    return f"{kind}: {'within' if left >= 0 else 'OVER'} budget by {abs(left)} PLN."
+    note = f"{kind}: {'within' if left >= 0 else 'OVER'} budget by {abs(left)} PLN"
+    if pair.unpriced:
+        rides = ", ".join(f"{r.mode} {r.start} to {r.end}" for r in pair.unpriced)
+        note += f", but WITHOUT the price of: {rides}. Say that this comes on top"
+    return f"{note}."
 
 
 def _extra_note(kind: str, pair: Pair, cheapest: Pair) -> str:
     better = ", ".join(gains(pair, cheapest)) or "nothing the code can name"
+    if not same_unpriced(pair, cheapest):
+        return f"{kind} gives more than cheapest: {better}. The prices cannot be compared."
     return f"{kind} costs {pair.total - cheapest.total} PLN more than cheapest and gives: {better}."
 
 
 def _same_offers(one: dict[str, Any], other: dict[str, Any]) -> bool:
-    return all(one[key] == other[key] for key in OFFER_KEYS)
+    return all(one.get(key) == other.get(key) for key in (*OFFER_KEYS, *LISTS))
+
+
+def _describe(found: Found, numbers: dict[str, str], brief: TripBrief) -> str:
+    return (describe_route if brief.route else describe)(found, numbers, brief)
+
+
+def describe_route(found: Found, numbers: dict[str, str], brief: TripBrief) -> str:
+    """The parts of a route in the order of travelling, for the model."""
+    trip = brief.model_copy(
+        update=dict(zip(("departure_date", "return_date"), found.dates or (), strict=False))
+    )
+    lines = ["A variant is one flight, one stay at every stop and one ride for every move."]
+    if found.dates and brief.flex_days:
+        lines.append(f"The cheapest days for the flights: {found.dates[0]} to {found.dates[1]}.")
+    lines += ["== Flights there and home =="]
+    lines += [f"{numbers[str(f.id)]} | {_flight_line(f)}" for f in found.flights]
+    days = [*ride_days(trip.route, trip.departure_date), None]
+    for index, stop in enumerate(trip.route):
+        lines.append(f"== Stays in {stop.city} ==")
+        here = [s for s in found.stays if s.city == stop.city]
+        lines += [
+            f"{numbers[str(s.id)]} | {s.check_in} to {s.check_out} | {_stay_line(s)}" for s in here
+        ]
+        if (day := days[index]) is None:
+            break
+        after = trip.route[index + 1]
+        rides = [r for r in found.rides if (r.start, r.end, r.day) == (stop.city, after.city, day)]
+        lines.append(f"== {stop.city} to {after.city} on {day} ==")
+        agreed = {r.id for r in usable_rides(rides, after, trip)}
+        lines += [f"{numbers[str(r.id)]} | {_ride_line(r)}" for r in rides if r.id in agreed] or [
+            "No ride found"
+        ]
+    lines += _suggested_lines(found, numbers, brief)
+    lines += [f"Warning: {w}" for w in found.warnings]
+    return "\n".join(lines)
 
 
 def describe(found: Found, numbers: dict[str, str], brief: TripBrief) -> str:
@@ -575,9 +733,16 @@ def describe(found: Found, numbers: dict[str, str], brief: TripBrief) -> str:
         ]
     lines += _notable_lines(found, numbers)
     lines += _dates_compared(found)
-    lines.append("== Suggested pairs ==")
+    lines += _suggested_lines(found, numbers, brief)
+    lines += [f"Warning: {w}" for w in found.warnings]
+    lines += _nearby_lines(found)
+    return "\n".join(lines)
+
+
+def _suggested_lines(found: Found, numbers: dict[str, str], brief: TripBrief) -> list[str]:
+    lines = ["== Suggested pairs =="]
     for kind, pair in found.suggestions.items():
-        ids = [str(o.id) for o in (pair.flight, *pair.stays) if o]
+        ids = [str(o.id) for o in (pair.flight, *pair.stays, *pair.rides) if o]
         line = f"{kind}: {' + '.join(numbers[i] for i in ids)} = {pair.total} PLN"
         if note := _budget_note(kind, pair, brief):
             line += f" ({note})"
@@ -588,9 +753,7 @@ def describe(found: Found, numbers: dict[str, str], brief: TripBrief) -> str:
                 better = ", ".join(flight_gains(pair, other))
                 line += f" The same stay again, so say in why what is better: {better}."
         lines.append(line)
-    lines += [f"Warning: {w}" for w in found.warnings]
-    lines += _nearby_lines(found)
-    return "\n".join(lines)
+    return lines
 
 
 def _notable_lines(found: Found, numbers: dict[str, str]) -> list[str]:
@@ -665,6 +828,24 @@ def _flight_line(offer: FlightOffer) -> str:
     if returns_elsewhere(offer):
         line += f" | HOME TO ANOTHER AIRPORT: {offer.inbound[-1].to_airport}"
     return line
+
+
+def _ride_line(ride: RideOffer) -> str:
+    hours = f"{ride.minutes // 60}h{ride.minutes % 60:02} door to door"
+    when = ""
+    if ride.departure and ride.arrival:
+        when = f"{ride.departure:%m-%d %H:%M} to {ride.arrival:%m-%d %H:%M}"
+    parts = [
+        f"{ride.total_price} PLN"
+        if ride.price_known
+        else "PRICE UNKNOWN, on the page of the seller",
+        f"{ride.mode} {ride.start} to {ride.end}",
+        hours,
+        when,
+        "NIGHT ON BOARD" if ride.nights else "",
+        _plain(ride.seller),
+    ]
+    return " | ".join(filter(None, parts))
 
 
 def _wait(wait: Wait) -> str:

@@ -14,8 +14,10 @@ from app.agent.finder import (
     is_close,
     is_shared,
     returns_elsewhere,
+    ride_gains,
 )
-from app.search.schemas import StayOffer
+from app.agent.route import EARLY, LATE, LONG_DAY
+from app.search.schemas import RideOffer, StayOffer
 
 # A smaller difference between guest ratings means nothing.
 RATING_STEP = 0.3
@@ -29,6 +31,8 @@ IN_TOWN = 3000  # more than this is another part of the city or another town
 def gains(pair: Pair, cheapest: Pair) -> list[str]:
     """What is better than in the cheapest variant, in Polish, for the card."""
     found = flight_gains(pair, cheapest)
+    if pair.more:
+        return found + ride_gains(pair, cheapest) + _route_gains(pair, cheapest)
     if not pair.after or not cheapest.after:
         return found + _stay_gains(pair.stay, cheapest.stay)
     # With a tour in the middle a card has two stays, and each may be better in its own way.
@@ -39,6 +43,29 @@ def gains(pair: Pair, cheapest: Pair) -> list[str]:
         if better := _stay_gains(mine, other):
             found.append(f"{when}: {', '.join(better)}")
     return found
+
+
+def _route_gains(pair: Pair, cheapest: Pair) -> list[str]:
+    """Four hotels compared one by one would fill the card, so only what is true for the route."""
+    found = []
+    shared, mine_shared = (sum(map(is_shared, p.stays)) for p in (cheapest, pair))
+    if shared > mine_shared == 0:
+        found.append("noclegi bez dzielenia ich z obcymi")
+    mine, other = _average_rating(pair), _average_rating(cheapest)
+    if mine and other and mine - other >= RATING_STEP:
+        found.append(f"średnia ocena noclegów {_number(mine)} zamiast {_number(other)}")
+    for text, test in (
+        ("śniadania w cenie", lambda s: s.with_breakfast),
+        ("bezpłatne anulowanie", lambda s: s.free_cancellation),
+    ):
+        if all(map(test, pair.stays)) and not all(map(test, cheapest.stays)):
+            found.append(f"{text} we wszystkich noclegach")
+    return found
+
+
+def _average_rating(pair: Pair) -> float | None:
+    rated = [s.rating for s in pair.stays if s.rating]
+    return round(sum(rated) / len(rated), 1) if len(rated) == len(pair.stays) else None
 
 
 def cautions(pair: Pair) -> list[str]:
@@ -58,7 +85,28 @@ def cautions(pair: Pair) -> list[str]:
                 found.append(f"lądowanie w domu o {home:%H:%M}")
         if returns_elsewhere(flight):
             found.append(f"powrót na inne lotnisko: {flight.inbound[-1].to_airport}")
+    if pair.more:
+        found += [text for ride in pair.rides for text in _ride_cautions(ride)]
+        stays = ((_town(s.city or s.name), _stay_cautions(s)) for s in pair.stays)
+        return found + [f"{town}: {', '.join(told)}" for town, told in stays if told]
     return found + list(dict.fromkeys(c for stay in pair.stays for c in _stay_cautions(stay)))
+
+
+def _ride_cautions(ride: RideOffer) -> list[str]:
+    found, way = [], f"{_town(ride.start)} – {_town(ride.end)}"
+    if ride.nights:
+        found.append(f"{way}: noc w drodze")
+    elif ride.minutes > LONG_DAY:
+        found.append(f"{way}: {ride.minutes // 60} h w drodze")
+    if ride.departure and ride.departure.time() < EARLY:
+        found.append(f"{way}: wyjazd już o {ride.departure:%H:%M}")
+    if ride.arrival and not time(5) <= ride.arrival.time() <= LATE:
+        found.append(f"{way}: przyjazd o {ride.arrival:%H:%M}")
+    return found
+
+
+def _town(city: str) -> str:
+    return city.split(",")[0]
 
 
 def _stay_cautions(stay: StayOffer) -> list[str]:

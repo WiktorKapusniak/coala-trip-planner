@@ -65,9 +65,7 @@ class RideSearch:
         priced = [*flights, *tickets, *ferries]
         offers = [o for mode in {o.mode for o in priced} for o in _best(priced, mode)]
         known = {o.mode for o in offers}
-        offers += [
-            _without_price(way, query, start, end) for way in ways if way.mode not in known
-        ]
+        offers += [_without_price(way, query, start, end) for way in ways if way.mode not in known]
         # Without the comparison nobody says if there is a road, so then this is only a guess.
         if not ways and (km := distance(start, end)):
             way = Way(mode="car", minutes=round(km * ROAD / ROAD_KMH * 60 / 10) * 10)

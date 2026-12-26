@@ -189,10 +189,11 @@ class TripBrief(BaseModel):
     def _new_dates(self, changes: "BriefChanges") -> dict[str, Any]:
         """The model writes what the user said, and the days are counted here."""
         start, end = changes.departure_date, changes.return_date
-        if changes.route and not (start and end) and not changes.nights:
+        exact = self.period is None and self.departure_date and self.return_date
+        if changes.route and not (end or changes.nights or (exact and not start)):
             # The stops say how long the trip is, unless the user has said it in another way.
             total = sum(stop.nights for stop in changes.route)
-            if total != (self._length() or self.nights):
+            if total != self.nights:
                 changes = changes.model_copy(update={"nights": total})
         if not (start or end or changes.when or changes.nights):
             return {}
@@ -306,7 +307,8 @@ class BriefChanges(BaseModel):
         max_length=8,
         description="Two or more stops when they travel through several places, or fly home from "
         "another city than they landed in. They land in the first one and fly home from the last "
-        "one. Always the whole list, [] when they want only one place after all",
+        "one. Always the whole list, [] when they want only one place after all. The nights add up "
+        "to the length of the trip, so to make it longer send nights or return_date as well",
     )
     ride_modes: list[RideMode] | None = Field(
         None,

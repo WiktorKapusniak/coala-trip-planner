@@ -19,11 +19,12 @@ from app.agent.compare import cautions, gains
 from app.agent.context import AgentContext
 from app.agent.explorer import Idea
 from app.agent.failures import explain
-from app.agent.finder import Pair, offer_ids
+from app.agent.finder import Pair, offer_ids, same_unpriced
 from app.agent.idea_tools import latest_idea, with_destination
 from app.agent.plan_tools import Kind, chosen_cost, cost_of_trip, is_outdated, save_choice
 from app.agent.profile import load_profile
-from app.agent.state import Age, BriefChanges, Near, Rating, TripBrief, brief_of
+from app.agent.route_tools import RouteCard, saved_route, with_route
+from app.agent.state import Age, BriefChanges, Near, Rating, Stop, TripBrief, brief_of
 from app.agent.tools import out_of_date
 from app.agent.tour_card import TourCard, cost_of, forget_tours, outings_of
 from app.agent.tour_tools import add_to_trip, remove_from_trip
@@ -33,7 +34,7 @@ from app.search.engine import SearchEngine
 from app.search.providers.base import ProviderError
 from app.search.providers.openfootball import Fixtures
 from app.search.repository import AnyOffer, load_offers
-from app.search.schemas import FlightOffer, PlaceName, StayOffer
+from app.search.schemas import FlightOffer, PlaceName, RideMode, RideOffer, StayOffer
 
 log = logging.getLogger(__name__)
 
@@ -45,6 +46,7 @@ NOTHING_TO_RETRY = "Ta rozmowa nie ma przerwanej odpowiedzi. Napisz, co dalej."
 STAGES = {
     "check_destinations": "ideas",
     "show_destinations": "ideas",
+    "propose_routes": "routes",
     "search_offers": "proposal",
     "propose_trip": "proposal",
     "search_tours": "tours",
@@ -63,10 +65,14 @@ class Variant(BaseModel):
     # Only when a tour of a few days cuts the stay in two.
     after: StayOffer | None = None
     tour: TourCard | None = None
+    # Only on a route: the stays at the next stops and the way to each of them.
+    more: list[StayOffer] = []
+    rides: list[RideOffer] = []
     total_price: Decimal
     currency: str
     over_budget: Decimal | None = None
-    # What the variant costs more than the cheapest one, and what is better in it.
+    # What the variant costs more than the cheapest one, and what is better in it. Nothing when the
+    # two leave out different rides, because then the sums say little.
     extra_price: Decimal | None = None
     gains: list[str] = []
     # What the user should know before choosing: an early flight, few reviews.
@@ -78,6 +84,7 @@ class ProposalView(BaseModel):
     id: uuid.UUID
     # Older cards stay on the screen after the user moves on to another city.
     destination: str | None
+    route: list[Stop] = []
     variants: list[Variant]
     airbnb_url: str | None
     warnings: list[str]
@@ -90,6 +97,8 @@ class PlanItemView(BaseModel):
     note: str | None
     place: str | None
     map_url: str | None
+    # How they move to the next stop of a route, when the item is about that.
+    ride: RideMode | None = None
 
 
 class PlanDayView(BaseModel):
@@ -97,6 +106,8 @@ class PlanDayView(BaseModel):
     title: str
     # Its photo stands above the day. Missing in older plans and on days of a longer tour.
     sight: str | None = None
+    # Only on a route: where they sleep that day.
+    town: str | None = None
     items: list[PlanItemView]
 
 
@@ -114,14 +125,20 @@ class IdeasView(BaseModel):
     cards: list[IdeaCard]
 
 
+class RoutesView(BaseModel):
+    people: int
+    cards: list[RouteCard]
+
+
 class ToursView(BaseModel):
     cards: list[TourCard]
 
 
 class Entry(BaseModel):
-    role: Literal["user", "assistant", "ideas", "proposal", "tours", "plan"]
+    role: Literal["user", "assistant", "ideas", "routes", "proposal", "tours", "plan"]
     text: str = ""
     ideas: IdeasView | None = None
+    routes: RoutesView | None = None
     proposal: ProposalView | None = None
     tours: ToursView | None = None
     plan: PlanView | None = None
@@ -165,6 +182,7 @@ class NoteEdit(BaseModel):
 
     origins: Annotated[list[PlaceName], Field(min_length=1, max_length=3)] | None = None
     destination: PlaceName | None = None
+    route: Annotated[list[Stop], Field(max_length=8)] | None = None
     departure_date: date | None = None
     return_date: date | None = None
     adults: int | None = None
@@ -275,6 +293,7 @@ class ChatService:
         destination: str | None = None,
         tour: str | None = None,
         drop_tour: str | None = None,
+        route: str | None = None,
     ) -> AsyncIterator[Event]:
         """Answers a message. The other arguments come from the buttons on the cards."""
 
@@ -293,6 +312,16 @@ class ChatService:
             if destination and (idea := latest_idea(state, destination)):
                 before, brief = brief, with_destination(brief, idea)
                 message = _user_message(text, brief, _next_step(brief))
+                return {
+                    "messages": [message],
+                    "brief": brief.model_dump(mode="json"),
+                    "found": {},
+                    **forget_tours(before, brief),
+                    "chosen": False,
+                }
+            if route and (card := saved_route(state, route)):
+                before, brief = brief, with_route(brief, card)
+                message = _user_message(text, brief, _next_step(brief, "route"))
                 return {
                     "messages": [message],
                     "brief": brief.model_dump(mode="json"),
@@ -340,7 +369,7 @@ class ChatService:
         try:
             after = edit.apply(before)
             after.check()
-            for name in {after.destination, *after.origins} - {before.destination, *before.origins}:
+            for name in _places(after) - _places(before):
                 await self._engine.check_place(name)
         except ProviderError as error:
             raise NoteNotChanged(str(error)) from error
@@ -467,6 +496,8 @@ class ChatService:
                 entries.append(Entry(role="proposal", proposal=proposal))
             elif ideas := _artifact(message).get("ideas"):
                 entries.append(Entry(role="ideas", ideas=ideas))
+            elif routes := _artifact(message).get("routes"):
+                entries.append(Entry(role="routes", routes=routes))
             elif tours := _artifact(message).get("tours"):
                 entries.append(Entry(role="tours", tours=tours))
             elif plan := _artifact(message).get("plan"):
@@ -514,14 +545,18 @@ class ChatService:
         return {row.id: _proposal_view(row, offers) for row in rows}
 
 
+def _places(brief: TripBrief) -> set[str | None]:
+    return {brief.destination, *brief.origins, *(stop.city for stop in brief.route)}
+
+
 def _config(conversation_id: uuid.UUID) -> dict[str, Any]:
     return {"configurable": {"thread_id": str(conversation_id)}}
 
 
-def _next_step(brief: TripBrief) -> str:
+def _next_step(brief: TripBrief, what: str = "destination") -> str:
     if missing := brief.missing():
-        return f"The destination is in the note now. Ask about: {', '.join(missing)}."
-    return "The destination is in the note now and nothing is missing. Call search_offers."
+        return f"The {what} is in the note now. Ask about: {', '.join(missing)}."
+    return f"The {what} is in the note now and nothing is missing. Call search_offers."
 
 
 def _user_message(
@@ -562,7 +597,7 @@ def _proposal_view(row: Proposal, offers: dict[uuid.UUID, AnyOffer]) -> Proposal
     for saved in row.variants:
         pair = pairs[saved["kind"]]
         flight = pair.flight
-        checked += [o.checked_at for o in (flight, *pair.stays, pair.tour) if o]
+        checked += [o.checked_at for o in (flight, *pair.stays, *pair.rides, pair.tour) if o]
         variants.append(
             Variant(
                 kind=saved["kind"],
@@ -571,10 +606,14 @@ def _proposal_view(row: Proposal, offers: dict[uuid.UUID, AnyOffer]) -> Proposal
                 stay=pair.stay,
                 after=pair.after,
                 tour=_long_tour(pair, brief),
+                more=list(pair.more),
+                rides=list(pair.rides),
                 total_price=pair.total,
                 currency=pair.stay.currency,
                 over_budget=_over(brief, pair.total),
-                extra_price=pair.total - cheapest.total if pair is not cheapest else None,
+                extra_price=pair.total - cheapest.total
+                if pair is not cheapest and same_unpriced(pair, cheapest)
+                else None,
                 gains=gains(pair, cheapest) if pair is not cheapest else [],
                 cautions=cautions(pair),
                 airline_links=airline_links(flight, brief.adults or 1, brief.children_ages)
@@ -585,6 +624,7 @@ def _proposal_view(row: Proposal, offers: dict[uuid.UUID, AnyOffer]) -> Proposal
     return ProposalView(
         id=row.id,
         destination=brief.destination,
+        route=brief.route,
         variants=variants,
         airbnb_url=row.airbnb_url,
         warnings=row.warnings,
