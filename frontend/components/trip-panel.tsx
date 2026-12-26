@@ -62,7 +62,12 @@ export function TripPanel({ chat, view, cards, index, onPick, onTalk, className 
     />
   );
   // Cards for another place are only for reading, and so is what is written over them.
-  const old = view && entry?.proposal && !isForNote(entry.proposal, view.brief);
+  // After a change of the note the last ones stay with it, so that it can be changed once more.
+  const old =
+    view &&
+    entry?.proposal &&
+    !isForNote(entry.proposal, view.brief) &&
+    !isOutdated(chat, entry);
   const heading = {
     ...headingOf(stage, entry, place, view?.brief),
     note: view && !old && <TripNote brief={view.brief} chat={chat} />,
