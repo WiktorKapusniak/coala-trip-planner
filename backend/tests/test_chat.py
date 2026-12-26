@@ -10,8 +10,8 @@ import httpx
 import pytest
 from langchain_core.exceptions import ModelAPIError, ModelRateLimitError
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, ToolMessage
-from langchain_core.outputs import ChatGeneration, ChatResult
+from langchain_core.messages import AIMessage, AIMessageChunk, ToolMessage
+from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
 from langgraph.checkpoint.memory import InMemorySaver
 from sqlalchemy import delete, select
 
@@ -61,6 +61,23 @@ class Script(BaseChatModel):
         usage = {"input_tokens": 1_000_000, "output_tokens": 0, "total_tokens": 1000}
         message = line.model_copy(update={"usage_metadata": usage})
         return ChatResult(generations=[ChatGeneration(message=message)])
+
+
+class Stream(Script):
+    """Sends a line in pieces, as the real models do."""
+
+    def _stream(self, messages, *args, **kwargs):
+        line = self._generate(messages).generations[0].message
+        # Real models send the usage as a piece too, and the answer is refused without it.
+        used = AIMessageChunk("", usage_metadata=line.usage_metadata)
+        yield ChatGenerationChunk(message=used)
+        for letter in line.text:
+            yield ChatGenerationChunk(message=AIMessageChunk(letter))
+        for number, made in enumerate(line.tool_calls):
+            name = {"name": made["name"], "args": "", "id": made["id"], "index": number}
+            rest = {"name": None, "args": json.dumps(made["args"]), "id": None, "index": number}
+            for piece in (name, rest):
+                yield ChatGenerationChunk(message=AIMessageChunk("", tool_call_chunks=[piece]))
 
 
 def call(name: str, **arguments) -> AIMessage:
@@ -298,13 +315,20 @@ def day(number: int, *items: dict) -> dict:
 WALK = {"what": "Spacer", "hour": "17:00", "place": "Barceloneta", "again": True}
 
 
+async def test_screen_knows_which_cards_are_being_made(talk):
+    lines = [call("update_trip_brief", changes=NOTE), call("search_offers"), AIMessage("Już")]
+    events = await talk(Stream(lines=lines), monthly_limit_usd=100).say("hej")
+    assert [e["text"] for e in events if e["type"] == "stage"] == ["proposal"]
+    assert "".join(e["text"] for e in events if e["type"] == "delta") == "Już"
+
+
 async def test_choice_and_plan_are_saved_and_checked(talk):
     week = [day(n, WALK) for n in range(8, 15)]
     unnamed = {"what": "Mecz Barcelony", "hour": "18:00", "place": "Camp Nou"}
     match = unnamed | {"match": "M1"}
     too_late = [*week, day(15, {"what": "Kolacja", "hour": "21:00", "place": "Port"})]
     airport = {"what": "Bądź na lotnisku", "hour": "07:00", "place": "Aeropuerto de Barcelona"}
-    good = [week[0], day(9, match), *week[2:], day(15, airport)]
+    good = [week[0], day(9, match) | {"sight": "Camp Nou"}, *week[2:], day(15, airport)]
     no_number = [week[0], day(9, unnamed), *good[2:]]
     model = Script(
         lines=[
@@ -352,6 +376,7 @@ async def test_choice_and_plan_are_saved_and_checked(talk):
     [plan] = [e["plan"] for e in view["entries"] if e["role"] == "plan"]
     assert [i["hour"] for i in plan["days"][0]["items"]] == ["10:00", "17:00"]
     assert [i["what"] for i in plan["days"][-1]["items"]] == ["Odlot do domu, lotnisko BCN"]
+    assert [d["sight"] for d in plan["days"][:2]] == [None, "Camp Nou"]
     [event] = plan["days"][1]["items"]
     assert event["hour"] is None
     assert event["what"] == "FC Barcelona – Osasuna"

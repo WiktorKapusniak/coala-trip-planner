@@ -97,6 +97,8 @@ export type Variant = {
 
 export type Proposal = {
   id: string;
+  /** The city these offers are for. The trip may be about another one now. */
+  destination: string | null;
   variants: Variant[];
   airbnb_url: string | null;
   warnings: string[];
@@ -111,7 +113,27 @@ export type PlanItem = {
   map_url: string | null;
 };
 
-export type Plan = { days: { day: string; title: string; items: PlanItem[] }[] };
+export type PlanDay = {
+  day: string;
+  title: string;
+  /** What to show in the photo, in English. Missing in older plans. */
+  sight?: string | null;
+  items: PlanItem[];
+};
+
+export type Plan = { days: PlanDay[] };
+
+/** A photo of a place. The file stays on the site it comes from. */
+export type Photo = {
+  /** The smallest first. */
+  sizes: { url: string; width: number }[];
+  width: number;
+  height: number;
+  author: string;
+  page: string;
+  source: string;
+  licence: string | null;
+};
 
 /** A destination with rough prices for everybody, before the exact search. */
 export type Idea = {
@@ -124,6 +146,8 @@ export type Idea = {
   flight_price: string | null;
   stay_price: string;
   total_price: string;
+  /** For the same place before the last change of the note. */
+  old_price?: string | null;
   over_budget: boolean;
   checked_at: string;
 };
@@ -182,8 +206,12 @@ export type ChatView = {
   can_retry: boolean;
 };
 
+/** The cards that have their own place next to the conversation. */
+export type Stage = "ideas" | "proposal" | "tours" | "plan";
+
 export type ChatEvent = {
-  type: "view" | "delta" | "status" | "error";
+  /** The text of "stage" says which cards are being made. */
+  type: "view" | "delta" | "status" | "stage" | "error";
   text: string;
   view: ChatView | null;
   can_retry: boolean;
@@ -208,5 +236,6 @@ export type TripSummary = {
   destination: string | null;
   departure_date: string | null;
   return_date: string | null;
+  people: number | null;
   chosen: boolean;
 };

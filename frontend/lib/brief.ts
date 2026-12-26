@@ -1,0 +1,47 @@
+import { cityOf, day, days, money, nights, plural } from "./format";
+import type { Brief } from "./types";
+
+/** One thing the trip note holds. Without a value it is still to be settled. */
+export type Fact = { name: string; value: string | null };
+
+export function facts(brief: Brief): Fact[] {
+  const { origins, destination } = brief;
+  const list: Fact[] = [
+    { name: "Dokąd", value: destination && cityOf(destination) },
+    { name: "Kiedy", value: when(brief) },
+    { name: "Ile osób", value: people(brief) },
+    { name: "Budżet", value: budgetOf(brief) },
+  ];
+  // By car or by train the start does not matter.
+  if (brief.transport === "plane")
+    list.unshift({ name: "Skąd", value: origins.length ? `Z: ${origins.join(", ")}` : null });
+  return list;
+}
+
+export function when(brief: Brief): string | null {
+  const { period, departure_date: start, return_date: end, flex_days: flex } = brief;
+  if (period && (flex || !start)) {
+    const length = brief.nights ? `, ${plural(brief.nights, "noc", "noce", "nocy")}` : "";
+    return days(period.first, period.last) + length;
+  }
+  if (!start) return null;
+  if (!end) return `od ${day(start)}`;
+  return days(start, end) + (flex ? ` ±${flex}` : "");
+}
+
+export function people({ adults, children_ages: children }: Brief): string | null {
+  const count = (adults ?? 0) + children.length;
+  return count ? plural(count, "osoba", "osoby", "osób") : null;
+}
+
+const budgetOf = ({ budget, budget_per_person: each }: Brief) =>
+  budget ? `do ${money(budget)}${each ? " na osobę" : ""}` : null;
+
+/** Under the name of the place: "8–15 maja, 7 nocy, 2 osoby, do 3000 zł". */
+export function summary(brief: Brief): string {
+  const { departure_date: start, return_date: end } = brief;
+  const exact = start && end && !(brief.period && brief.flex_days);
+  return [when(brief), exact && nights(start, end), people(brief), budgetOf(brief)]
+    .filter(Boolean)
+    .join(", ");
+}

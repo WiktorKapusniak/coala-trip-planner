@@ -5,12 +5,18 @@ Next.js with TypeScript and Tailwind. How to run the whole app is in the [main R
 | Path | Role |
 | --- | --- |
 | `app/page.tsx` | The only page: the chat, or the login screen |
-| `components/` | What you see: messages, the trip note, offer cards |
-| `components/scene.tsx` | Picks a drawing from `public/scenes/` by the name of the place |
-| `app/globals.css` | Colours, glass and the light behind it |
+| `components/chat.tsx` | The conversation on the left, the trip on the right; a phone shows one of them |
+| `components/trip-panel.tsx` | The trip: its photo, the steps of planning and the cards of one step |
+| `app/globals.css` | Colours, sizes of text, glass and the shade under text on a photo |
+| `lib/cards.ts` | The steps of planning and which cards belong to them |
+| `lib/use-photo.ts` | The photo of a place, asked for once |
+| `lib/start-photos.ts` | Twelve photos of the start screen, files in `public/start/` |
 | `lib/use-chat.ts` | What the screen knows and how it changes while an answer arrives |
 | `lib/api.ts` | Talks to the server |
 | `lib/auth.ts`, `lib/use-login.ts` | Google login through Supabase and who is logged in |
+
+Rules of the look: photos are always sharp and never blurred, glass is only for small controls on a
+photo, one yellow button on a screen, the selected thing has a black frame.
 
 ```bash
 npm run lint

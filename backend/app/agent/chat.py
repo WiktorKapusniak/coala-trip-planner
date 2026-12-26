@@ -41,6 +41,16 @@ BUSY = "Jeszcze odpowiadam na poprzednią wiadomość. Poczekaj chwilę."
 RETRY_FIRST = "Ostatnia odpowiedź jest przerwana. Najpierw naciśnij „Spróbuj ponownie”."
 WRONG_NOTE = "Tak się nie da. Sprawdź daty i liczbę osób."
 NOTHING_TO_RETRY = "Ta rozmowa nie ma przerwanej odpowiedzi. Napisz, co dalej."
+# What the screen gets ready for while a tool works. The other tools change nothing on it.
+STAGES = {
+    "check_destinations": "ideas",
+    "show_destinations": "ideas",
+    "search_offers": "proposal",
+    "propose_trip": "proposal",
+    "search_tours": "tours",
+    "show_tours": "tours",
+    "save_day_plan": "plan",
+}
 # docker-compose.yml gives the server a little more time than this before stopping it by force.
 FINISH_SECONDS = 90
 
@@ -64,6 +74,8 @@ class Variant(BaseModel):
 
 class ProposalView(BaseModel):
     id: uuid.UUID
+    # Older cards stay on the screen after the user moves on to another city.
+    destination: str | None
     variants: list[Variant]
     airbnb_url: str | None
     warnings: list[str]
@@ -81,6 +93,8 @@ class PlanItemView(BaseModel):
 class PlanDayView(BaseModel):
     day: date
     title: str
+    # Its photo stands above the day. Missing in older plans and on days of a longer tour.
+    sight: str | None = None
     items: list[PlanItemView]
 
 
@@ -187,10 +201,11 @@ class NoteEdit(BaseModel):
 class Event(BaseModel):
     """`view` replaces everything on the screen, `delta` adds letters to the current answer.
 
-    `status` says what is going on and drops the letters of an unfinished answer.
+    `status` says what is going on and drops the letters of an unfinished answer. `stage` says
+    which cards are being made, so their place on the screen can show it.
     """
 
-    type: Literal["view", "delta", "status", "error"]
+    type: Literal["view", "delta", "status", "stage", "error"]
     text: str = ""
     view: ChatView | None = None
     can_retry: bool = False
@@ -390,9 +405,13 @@ class ChatService:
                     events.put_nowait(Event(type="view", view=view))
                 elif mode == "custom":
                     events.put_nowait(Event(type="status", text=data["status"]))
-                elif isinstance(data[0], AIMessageChunk) and data[0].text:
-                    if text := letters.add(data[0].id, data[0].text):
+                elif isinstance(data[0], AIMessageChunk):
+                    if data[0].text and (text := letters.add(data[0].id, data[0].text)):
                         events.put_nowait(Event(type="delta", text=text))
+                    # Only the first piece of a call has its name.
+                    for call in data[0].tool_call_chunks:
+                        if stage := STAGES.get(call["name"] or ""):
+                            events.put_nowait(Event(type="stage", text=stage))
             await self._drop_old_steps(conversation_id)
         except NothingToRetry:
             events.put_nowait(Event(type="error", text=NOTHING_TO_RETRY))
@@ -561,6 +580,7 @@ def _proposal_view(row: Proposal, offers: dict[uuid.UUID, AnyOffer]) -> Proposal
         )
     return ProposalView(
         id=row.id,
+        destination=brief.destination,
         variants=variants,
         airbnb_url=row.airbnb_url,
         warnings=row.warnings,

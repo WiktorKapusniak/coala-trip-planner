@@ -1,5 +1,5 @@
 import { authHeaders } from "./auth";
-import type { AiStatus, ChatEvent, ChatView, Me, Pressed, TripSummary } from "./types";
+import type { AiStatus, ChatEvent, ChatView, Me, Photo, Pressed, TripSummary } from "./types";
 
 export class ApiError extends Error {
   constructor(path: string, readonly status: number) {
@@ -21,6 +21,10 @@ async function json<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const readMe = () => json<Me>("/api/me");
 export const listTrips = () => json<TripSummary[]>("/api/conversations");
+
+/** Null when nobody has a good photo of the place. */
+export const readPhoto = (place: string, near?: string) =>
+  json<Photo | null>(`/api/photos?${new URLSearchParams(near ? { place, near } : { place })}`);
 
 export const readAiStatus = () => json<AiStatus>("/api/ai");
 export const readChat = (id: string) => json<ChatView>(`/api/conversations/${id}`);

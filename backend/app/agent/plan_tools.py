@@ -57,6 +57,12 @@ class PlanItem(BaseModel):
 class PlanDay(BaseModel):
     day: date
     title: str = Field(max_length=80, description="The day in a few words")
+    sight: str | None = Field(
+        None,
+        max_length=60,
+        description="The best known sight of the day, for its photo: the English name as in "
+        "Wikipedia, such as Mount Etna. A different one each day. Leave out if there is none",
+    )
     items: Annotated[list[PlanItem], Field(max_length=8)] = Field(
         description="Without the flights: code adds the landing and the flight home itself"
     )
@@ -393,7 +399,8 @@ def build_plan(
                     "map_url": _map_url(item.place, city),
                 }
             )
-        result.append({"day": day.day.isoformat(), "title": day.title, "items": items})
+        about = {"day": day.day.isoformat(), "title": day.title, "sight": day.sight}
+        result.append(about | {"items": items})
     result = sorted([*result, *away.values()], key=lambda d: d["day"])
     if flight:
         landing, home = flight.outbound[-1], flight.inbound[0]

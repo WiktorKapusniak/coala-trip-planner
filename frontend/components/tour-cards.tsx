@@ -1,11 +1,10 @@
 import { checkedAt, duration, money, plural, safeUrl } from "@/lib/format";
 import type { Pressed, Tour } from "@/lib/types";
 import { Button } from "./button";
-import { Scene } from "./scene";
+import { Icon } from "./icon";
 import { SellerPhoto } from "./seller-photo";
 
 type Props = {
-  place: string | null;
   cards: Tour[];
   /** Offers that are already in the trip. */
   added: (string | undefined)[];
@@ -14,23 +13,22 @@ type Props = {
   onPress?: (message: string, pressed: Pressed) => void;
 };
 
-/** Tours and activities at the destination. On a phone the cards lie in one row to swipe. */
-export function TourCards({ place, cards, added, busy, onPress }: Props) {
+/** Tours and activities at the destination. */
+export function TourCards({ cards, added, busy, onPress }: Props) {
   return (
     <section aria-label="Wycieczki na miejscu" className="flex flex-col gap-4">
-      <ul className="glass-panel swipe grid w-fit max-w-full scroll-px-2.5 auto-cols-[min(88%,21rem)] grid-flow-col grid-rows-[repeat(3,auto)] gap-x-2.5 rounded-[2.25rem] p-2.5 lg:auto-cols-[minmax(0,22rem)]">
+      <ul className="grid gap-4 @2xl:grid-cols-2 @4xl:grid-cols-[repeat(3,minmax(0,30rem))]">
         {cards.map((card) => (
           <TourCard
             key={card.number}
             card={card}
-            place={place}
             added={added.includes(card.offer_id)}
             busy={busy}
             onPress={onPress}
           />
         ))}
       </ul>
-      <p className="max-w-prose text-[0.9375rem] text-pretty text-muted">
+      <p className="max-w-[60em] px-1 text-note text-pretty text-muted">
         Ceny to najtańsze opcje, sprawdzone {checkedAt(cards[0].checked_at)}. Zależą od dnia i
         wielkości grupy. Wolne miejsca i godzinę potwierdzisz u sprzedawcy.
       </p>
@@ -38,47 +36,38 @@ export function TourCards({ place, cards, added, busy, onPress }: Props) {
   );
 }
 
-type CardProps = Pick<Props, "place" | "busy" | "onPress"> & { card: Tour; added: boolean };
+type CardProps = Pick<Props, "busy" | "onPress"> & { card: Tour; added: boolean };
 
-function TourCard({ card, place, added, busy, onPress }: CardProps) {
+function TourCard({ card, added, busy, onPress }: CardProps) {
   const each = card.price_per_person !== card.total_price;
   return (
     <li
-      className={`row-span-full grid grid-rows-subgrid rounded-[1.75rem] bg-white/70 px-4 pt-4 pb-4 ring-ink ${
-        added ? "ring-2" : ""
-      }`}
+      className={`row-span-3 grid grid-rows-subgrid gap-0 rounded-card bg-fill p-2.5 ring-ink ${added ? "ring-2" : ""}`}
     >
-      <header className="pb-4">
-        <SellerPhoto
-          url={card.image_url}
-          className="mb-3 h-40 w-full rounded-[1.125rem] bg-mist"
-        >
-          <div className="relative mb-3 h-40 overflow-hidden rounded-[1.125rem] bg-mist">
-            <Scene place={place} className="absolute inset-0" />
-          </div>
+      <header>
+        <SellerPhoto url={card.image_url} className="aspect-3/2 w-full rounded-2xl bg-ink/8">
+          {null}
         </SellerPhoto>
-        <h2 className="text-[1.375rem] leading-[1.15] font-semibold tracking-[-0.02em] text-pretty">
-          {card.name}
-        </h2>
-        <p className="mt-1 text-[0.9375rem] text-muted">{facts(card)}</p>
-        <p className="mt-2.5 text-[0.9375rem] text-pretty">{card.why}</p>
+        <h2 className="mt-3.5 px-2.5 text-card font-semibold text-pretty">{card.name}</h2>
+        <p className="mt-1 px-2.5 text-small text-pretty text-soft">{facts(card)}</p>
+        <p className="mt-2 px-2.5 text-small text-pretty">{card.why}</p>
       </header>
 
-      <div className="border-t border-line py-4 text-[0.9375rem]">
+      <div className="flex flex-col gap-1.5 px-2.5 py-3 text-small">
         {card.extra && (
-          <p className="text-pretty">
-            <span className="font-medium">Nie w cenie:</span> {card.extra}
+          <p className="flex gap-2 text-pretty">
+            <Icon name="close" size={18} weight={2.2} className="mt-px" /> Nie w cenie: {card.extra}
           </p>
         )}
         {card.warnings.map((warning) => (
-          <p key={warning} className="mt-1.5 w-fit rounded-lg bg-sun-soft px-2 py-0.5 text-pretty">
-            {warning}
+          <p key={warning} className="flex gap-2 font-semibold text-pretty">
+            <Icon name="warning" size={18} weight={2.2} className="mt-px" /> {warning}
           </p>
         ))}
         {card.excluded.length > 0 && (
-          <details className="mt-1.5 text-muted">
-            <summary className="w-fit cursor-pointer py-1 underline decoration-1 underline-offset-4">
-              Słowami organizatora
+          <details className="text-soft">
+            <summary className="flex min-h-11 w-fit items-center gap-1.5 font-medium text-ink">
+              Słowami organizatora <Icon name="down" size={16} />
             </summary>
             <ul className="list-disc pl-5 break-words">
               {card.excluded.map((text, index) => (
@@ -89,12 +78,12 @@ function TourCard({ card, place, added, busy, onPress }: CardProps) {
         )}
       </div>
 
-      <div className="flex flex-col">
-        <p className="text-[1.6875rem] leading-tight font-semibold tracking-[-0.03em] tabular-nums">
+      <div className="flex flex-col border-t border-line px-2.5 pt-3">
+        <p className="text-head font-semibold tabular-nums">
           od {money(card.total_price, card.currency)}
         </p>
         {each && (
-          <p className="text-[0.9375rem] text-muted tabular-nums">
+          <p className="text-small text-soft tabular-nums">
             {money(card.price_per_person, card.currency)} za osobę
           </p>
         )}
@@ -102,18 +91,19 @@ function TourCard({ card, place, added, busy, onPress }: CardProps) {
           href={safeUrl(card.url)}
           target="_blank"
           rel="noreferrer"
-          className="-mx-2 flex min-h-11 items-center gap-1.5 rounded-xl px-2 py-1.5 hover:bg-ink/5"
+          className="flex min-h-11 items-center gap-1.5 text-small font-medium underline decoration-ink/30 underline-offset-4 hover:decoration-ink"
         >
-          <span className="font-medium underline decoration-1 underline-offset-4">
-            Zobacz wycieczkę
-          </span>
-          <span className="text-[0.9375rem] text-muted">{card.seller}</span>
+          Zobacz na {card.seller} <Icon name="out" size={15} />
         </a>
-        <div className="mt-auto flex flex-col pt-3">
-          {added && <p className="py-3 text-center font-semibold">W Twojej podróży</p>}
+        <div className="mt-auto flex flex-col gap-1 py-2">
+          {added && (
+            <p className="flex min-h-8 items-center justify-center gap-2 font-semibold">
+              <Icon name="check" weight={2.6} /> W Twojej podróży
+            </p>
+          )}
           {onPress && (
             <Button
-              plain={added}
+              plain
               disabled={busy}
               onClick={() =>
                 added

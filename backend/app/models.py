@@ -120,3 +120,13 @@ class ModelCall(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), index=True
     )
+
+
+class PlacePhoto(Base):
+    """The photo of a city or a sight, the same for everybody. Empty when nobody has a good one."""
+
+    __tablename__ = "place_photos"
+
+    key: Mapped[str] = mapped_column(String(250), primary_key=True)
+    photo: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
