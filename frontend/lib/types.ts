@@ -92,6 +92,8 @@ export type Variant = {
   /** What it costs more than the cheapest variant, and what is better in it. */
   extra_price: string | null;
   gains: string[];
+  /** What to know before choosing: an early flight, few reviews. */
+  cautions: string[];
   airline_links: { airline: string; route: string; url: string }[];
 };
 
@@ -204,7 +206,26 @@ export type ChatView = {
   /** Day tours the user added to the trip. */
   outings: { cards: Tour[]; total_price: string };
   can_retry: boolean;
+  /** Ready answers to the last question. */
+  answers: string[];
+  /** The note is complete, but there are no prices for it: it is new or was just changed. */
+  search_needed: boolean;
 };
+
+/** What the user changes in the note without writing. A field left out keeps its value. */
+export type NoteEdit = Partial<
+  Pick<
+    Brief,
+    | "origins"
+    | "destination"
+    | "departure_date"
+    | "return_date"
+    | "adults"
+    | "children_ages"
+    | "budget"
+    | "budget_per_person"
+  >
+> & { forget?: "budget"[] };
 
 /** The cards that have their own place next to the conversation. */
 export type Stage = "ideas" | "proposal" | "tours" | "plan";
@@ -225,6 +246,23 @@ export type AiStatus = {
   stand_in: boolean;
   spent_usd: string;
   limit_usd: number;
+};
+
+/** What a new trip starts from. */
+export type Usual = {
+  origins: string[];
+  adults: number | null;
+  children_ages: number[];
+  cabin_bags: number;
+  checked_bags: number;
+};
+
+export type Profile = {
+  usual: Usual;
+  /** Read from the last trip and not confirmed yet. */
+  guessed: boolean;
+  /** Places the agent does not propose again. */
+  rejected: { place: string; why: string | null }[];
 };
 
 export type Me = { email: string | null };

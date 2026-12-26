@@ -4,6 +4,8 @@ import { Photo, PhotoCredit } from "./photo";
 type Props = {
   title: string;
   text: string;
+  /** The buttons of the note. Only wide screens have the room, a phone keeps them in its menu. */
+  note?: React.ReactNode;
   /** undefined while it is not known yet, null when there is none. */
   photo: PhotoData | null | undefined;
   tabs: React.ReactNode;
@@ -11,7 +13,7 @@ type Props = {
 };
 
 /** The place on a photo. On a phone it reaches the edges and lies under the floating buttons. */
-export function TripHeader({ title, text, photo, tabs, low = false }: Props) {
+export function TripHeader({ title, text, note, photo, tabs, low = false }: Props) {
   return (
     <header
       className={`relative isolate flex h-[calc(12.5rem+env(safe-area-inset-top))] shrink-0 flex-col justify-end overflow-hidden text-white lg:h-auto lg:rounded-photo ${
@@ -27,7 +29,12 @@ export function TripHeader({ title, text, photo, tabs, low = false }: Props) {
       >
         <div className="min-w-0">
           <h1 className="text-title font-semibold break-words">{title}</h1>
-          <p className="mt-0.5 text-small font-medium lg:mt-1.5 lg:text-body">{text}</p>
+          <p
+            className={`mt-0.5 text-small font-medium lg:mt-1.5 lg:text-body ${note ? "lg:sr-only" : ""}`}
+          >
+            {text}
+          </p>
+          {note && <div className="mt-3 max-lg:hidden">{note}</div>}
         </div>
         <PhotoCredit
           photos={[photo]}
@@ -39,7 +46,7 @@ export function TripHeader({ title, text, photo, tabs, low = false }: Props) {
 }
 
 /** A step that shows text or a list first, so its title stands on plain white. */
-export function PlainHeader({ title, text, tabs }: Pick<Props, "title" | "text" | "tabs">) {
+export function PlainHeader({ title, text, note, tabs }: Omit<Props, "photo" | "low">) {
   return (
     <header className="px-5 pt-[calc(7.25rem+env(safe-area-inset-top))] lg:px-3 lg:pt-3">
       <div className="hidden justify-end lg:flex">{tabs}</div>
@@ -47,6 +54,7 @@ export function PlainHeader({ title, text, tabs }: Pick<Props, "title" | "text" 
       <p className="mt-1 text-small text-soft lg:mt-1.5 lg:text-body lg:font-medium lg:text-ink">
         {text}
       </p>
+      {note && <div className="mt-3 max-lg:hidden">{note}</div>}
     </header>
   );
 }

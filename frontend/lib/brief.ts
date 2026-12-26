@@ -1,20 +1,26 @@
 import { cityOf, day, days, money, nights, plural } from "./format";
 import type { Brief } from "./types";
 
+export type FactKey = "origins" | "destination" | "dates" | "people" | "budget";
+
 /** One thing the trip note holds. Without a value it is still to be settled. */
-export type Fact = { name: string; value: string | null };
+export type Fact = { key: FactKey; name: string; value: string | null };
 
 export function facts(brief: Brief): Fact[] {
   const { origins, destination } = brief;
   const list: Fact[] = [
-    { name: "Dokąd", value: destination && cityOf(destination) },
-    { name: "Kiedy", value: when(brief) },
-    { name: "Ile osób", value: people(brief) },
-    { name: "Budżet", value: budgetOf(brief) },
+    { key: "destination", name: "Dokąd", value: destination && cityOf(destination) },
+    { key: "dates", name: "Kiedy", value: when(brief) },
+    { key: "people", name: "Ile osób", value: people(brief) },
+    { key: "budget", name: "Budżet", value: budgetOf(brief) },
   ];
   // By car or by train the start does not matter.
   if (brief.transport === "plane")
-    list.unshift({ name: "Skąd", value: origins.length ? `Z: ${origins.join(", ")}` : null });
+    list.unshift({
+      key: "origins",
+      name: "Skąd",
+      value: origins.length ? `Z: ${origins.join(", ")}` : null,
+    });
   return list;
 }
 

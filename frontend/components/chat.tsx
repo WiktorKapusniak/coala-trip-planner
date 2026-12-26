@@ -67,7 +67,7 @@ export function Chat({ email }: { email: string | null }) {
 
   const standIn = ai?.stand_in ?? false;
   const empty = !entries.length && !pending && !loading;
-  const header = { view, cards: { making, stage }, onPick: pick };
+  const header = { chat, view, cards: { making, stage }, onPick: pick };
 
   return (
     <>
@@ -146,7 +146,6 @@ export function Chat({ email }: { email: string | null }) {
           </section>
           <TripPanel
             {...header}
-            chat={chat}
             index={index}
             onTalk={() => setSide({ turn, trip: false })}
             className={trip ? "" : "max-lg:hidden"}

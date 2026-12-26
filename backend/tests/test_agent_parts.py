@@ -533,16 +533,13 @@ def test_card_warns_about_what_hurts_later():
     fine = Pair(flight(500), stay(1500, 8.6))
     assert cautions(fine) == []
     early = flight(400, hour=5)
-    early.inbound[-1].to_airport = "WMI"
-    few = stay(900, 9.5).model_copy(update={"reviews": 37, "centre_m": 3400})
+    few = stay(900, 9.5).model_copy(update={"reviews": 37})
     assert cautions(Pair(early, few)) == [
         "wylot już o 05:00",
         "powrót o 05:00, na lotnisku trzeba być 2 h wcześniej",
-        "powrót na inne lotnisko: WMI",
         "mało opinii: 37",
-        "3,4 km od centrum w linii prostej",
     ]
-    unknown = few.model_copy(update={"rating": None, "name": "Hostel Sol", "centre_m": None})
+    unknown = few.model_copy(update={"rating": None, "name": "Hostel Sol"})
     assert cautions(Pair(None, unknown)) == [
         "hostel albo wspólne mieszkanie",
         "nocleg bez ocen gości",

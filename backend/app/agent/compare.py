@@ -10,10 +10,8 @@ from app.agent.finder import (
     MIN_REVIEWS,
     Pair,
     flight_gains,
-    hardships,
     is_close,
     is_shared,
-    returns_elsewhere,
     ride_gains,
 )
 from app.agent.route import EARLY, LATE, LONG_DAY
@@ -70,10 +68,10 @@ def _average_rating(pair: Pair) -> float | None:
 
 def cautions(pair: Pair) -> list[str]:
     """What the user should know before choosing, in Polish, for the card. The model was asked to
-    say it and praised a flight at 5:45 without a word about the hour."""
+    say it and praised a flight at 5:45 without a word about the hour. The card itself shows long
+    waits, another airport and the distance to the centre."""
     found = []
     if flight := pair.flight:
-        found += [f"lot: {hardships(flight)}"] if flight.tiring else []
         if (start := flight.outbound[0].departure).time() < EARLIEST:
             found.append(f"wylot już o {start:%H:%M}")
         if not time(6) <= (landing := flight.outbound[-1].arrival).time() <= LATEST:
@@ -83,8 +81,6 @@ def cautions(pair: Pair) -> list[str]:
                 found.append(f"powrót o {back:%H:%M}, na lotnisku trzeba być 2 h wcześniej")
             if not time(6) <= (home := flight.inbound[-1].arrival).time() <= LATEST:
                 found.append(f"lądowanie w domu o {home:%H:%M}")
-        if returns_elsewhere(flight):
-            found.append(f"powrót na inne lotnisko: {flight.inbound[-1].to_airport}")
     if pair.more:
         found += [text for ride in pair.rides for text in _ride_cautions(ride)]
         stays = ((_town(s.city or s.name), _stay_cautions(s)) for s in pair.stays)
@@ -119,8 +115,6 @@ def _stay_cautions(stay: StayOffer) -> list[str]:
         found.append(f"niska ocena gości: {_number(stay.rating)}")
     elif (stay.reviews or 0) < MIN_REVIEWS:
         found.append(f"mało opinii: {stay.reviews or 0}")
-    if stay.centre_m is not None and stay.centre_m > IN_TOWN:
-        found.append(f"{_metres(stay.centre_m)} od centrum w linii prostej")
     return found
 
 
