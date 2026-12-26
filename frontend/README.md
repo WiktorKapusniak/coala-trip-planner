@@ -20,5 +20,5 @@ photo, one yellow button on a screen, the selected thing has a black frame.
 
 ```bash
 npm run lint
-npx tsc --noEmit
+npm run typecheck
 ```
