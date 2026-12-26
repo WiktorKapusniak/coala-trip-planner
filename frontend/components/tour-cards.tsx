@@ -16,8 +16,8 @@ type Props = {
 /** Tours and activities at the destination. */
 export function TourCards({ cards, added, busy, onPress }: Props) {
   return (
-    <section aria-label="Wycieczki na miejscu" className="flex flex-col gap-4">
-      <ul className="grid gap-4 @2xl:grid-cols-2 @4xl:grid-cols-[repeat(3,minmax(0,30rem))]">
+    <section aria-label="Wycieczki na miejscu" className="flex flex-col gap-4 lg:gap-3">
+      <ul className="grid gap-4 lg:gap-3 @2xl:grid-cols-2 @4xl:grid-cols-[repeat(3,minmax(0,37rem))]">
         {cards.map((card) => (
           <TourCard
             key={card.number}
@@ -45,15 +45,15 @@ function TourCard({ card, added, busy, onPress }: CardProps) {
       className={`row-span-3 grid grid-rows-subgrid gap-0 rounded-card bg-fill p-2.5 ring-ink ${added ? "ring-2" : ""}`}
     >
       <header>
-        <SellerPhoto url={card.image_url} className="aspect-3/2 w-full rounded-2xl bg-ink/8">
+        <SellerPhoto url={card.image_url} className="aspect-3/2 w-full rounded-2xl lg:aspect-5/2 bg-ink/8">
           {null}
         </SellerPhoto>
-        <h2 className="mt-3.5 px-2.5 text-card font-semibold text-pretty">{card.name}</h2>
+        <h2 className="mt-3 px-2.5 text-card font-semibold text-pretty">{card.name}</h2>
         <p className="mt-1 px-2.5 text-small text-pretty text-soft">{facts(card)}</p>
         <p className="mt-2 px-2.5 text-small text-pretty">{card.why}</p>
       </header>
 
-      <div className="flex flex-col gap-1.5 px-2.5 py-3 text-small">
+      <div className="flex flex-col gap-1.5 px-2.5 py-2.5 text-small">
         {card.extra && (
           <p className="flex gap-2 text-pretty">
             <Icon name="close" size={18} weight={2.2} className="mt-px" /> Nie w cenie: {card.extra}
@@ -78,23 +78,27 @@ function TourCard({ card, added, busy, onPress }: CardProps) {
         )}
       </div>
 
-      <div className="flex flex-col border-t border-line px-2.5 pt-3">
-        <p className="text-head font-semibold tabular-nums">
-          od {money(card.total_price, card.currency)}
-        </p>
-        {each && (
-          <p className="text-small text-soft tabular-nums">
-            {money(card.price_per_person, card.currency)} za osobę
-          </p>
-        )}
-        <a
-          href={safeUrl(card.url)}
-          target="_blank"
-          rel="noreferrer"
-          className="flex min-h-11 items-center gap-1.5 text-small font-medium underline decoration-ink/30 underline-offset-4 hover:decoration-ink"
-        >
-          Zobacz na {card.seller} <Icon name="out" size={15} />
-        </a>
+      <div className="flex flex-col border-t border-line px-2.5 pt-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-x-3">
+          <div>
+            <p className="text-head font-semibold tabular-nums">
+              od {money(card.total_price, card.currency)}
+            </p>
+            {each && (
+              <p className="text-small text-soft tabular-nums">
+                {money(card.price_per_person, card.currency)} za osobę
+              </p>
+            )}
+          </div>
+          <a
+            href={safeUrl(card.url)}
+            target="_blank"
+            rel="noreferrer"
+            className="flex min-h-11 items-center gap-1.5 text-small font-medium underline decoration-ink/30 underline-offset-4 hover:decoration-ink"
+          >
+            Zobacz na {card.seller} <Icon name="out" size={15} />
+          </a>
+        </div>
         <div className="mt-auto flex flex-col gap-1 py-2">
           {added && (
             <p className="flex min-h-8 items-center justify-center gap-2 font-semibold">

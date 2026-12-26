@@ -15,7 +15,7 @@ export function NextSteps({ chat, className = "" }: Props) {
             type="button"
             disabled={chat.busy}
             onClick={() => chat.send(text)}
-            className="press min-h-11 rounded-full bg-white px-4 text-left text-small font-medium shadow-[0_0_0_0.5px_rgb(0_0_0/0.22)] hover:bg-ink/4 disabled:text-muted"
+            className="press min-h-11 lg:min-h-9 rounded-full bg-white px-4 text-left text-small font-medium shadow-[0_0_0_0.5px_rgb(0_0_0/0.22)] hover:bg-ink/4 disabled:text-muted"
           >
             {label}
           </button>

@@ -62,6 +62,28 @@
   }
 }
 
+/* A window on a computer is wide but low, and a mouse needs less room than a finger. Everything is
+   in rem, so one number makes the whole page denser. The smallest text stays at 12 px. */
+@media (min-width: 64rem) and (pointer: fine) {
+  :root {
+    font-size: 87.5%;
+
+    --text-xs: 0.825rem;
+    --text-note: 0.858rem;
+    --text-note--line-height: 1.2rem;
+    --text-card: 1.25rem;
+    --text-card--line-height: 1.5625rem;
+    --text-head: 1.5rem;
+    --text-head--line-height: 1.8125rem;
+    --text-price: 1.875rem;
+    --text-price--line-height: 2.125rem;
+    --text-title: clamp(1.875rem, 2.5vw, 2.75rem);
+  }
+}
+
+/* A laptop with a scaled screen: the header takes one row, so the cards keep their buttons in view. */
+@custom-variant short (@media (min-width: 64rem) and (max-height: 42.5rem));
+
 body {
   background: white;
   color: var(--color-ink);
@@ -104,7 +126,7 @@ body {
 }
 
 @utility glass-dark {
-  background: rgb(40 40 44 / 0.42);
+  background: rgb(40 40 44 / 0.62);
   backdrop-filter: blur(20px) saturate(180%);
   box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.4);
   color: white;
@@ -114,15 +136,16 @@ body {
   }
 }
 
-/* Under white text on a photo: 4.5:1 even on snow. It starts above the text, on 5rem of padding,
-   so the rest of the photo stays as it is. */
+/* Under white text on a photo: 4.5:1 even on snow. It starts above the text, on --rise of padding,
+   so the rest of the photo stays as it is. A low header sets a shorter one. */
 @utility shade {
-  padding-top: 5rem;
+  --shade: var(--rise, 5rem);
+  padding-top: var(--shade);
   background: linear-gradient(
     transparent,
-    rgb(0 0 0 / 0.12) 1.5rem,
-    rgb(0 0 0 / 0.4) 3.5rem,
-    rgb(0 0 0 / 0.56) 5rem,
+    rgb(0 0 0 / 0.12) calc(var(--shade) * 0.3),
+    rgb(0 0 0 / 0.4) calc(var(--shade) * 0.7),
+    rgb(0 0 0 / 0.56) var(--shade),
     rgb(0 0 0 / 0.68)
   );
 }

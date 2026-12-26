@@ -37,11 +37,11 @@ export function TripList({ email, current, onOpen, onNew, onBack }: Props) {
 
   const group = (title: string, list: TripSummary[]) =>
     list.length > 0 && (
-      <section aria-label={title} className="mt-7 sm:mt-11">
+      <section aria-label={title} className="mt-7 sm:mt-9">
         <h2 className="mb-3 px-2 text-card font-semibold sm:mb-4.5 sm:px-0 sm:text-head">
           {title}
         </h2>
-        <ul className="grid gap-2 sm:grid-cols-[repeat(auto-fill,minmax(16.5rem,1fr))] sm:gap-x-5 sm:gap-y-8">
+        <ul className="grid gap-2 sm:grid-cols-[repeat(auto-fill,minmax(16.5rem,1fr))] sm:gap-x-5 sm:gap-y-7">
           {list.map((trip) => (
             <SavedTrip
               key={trip.id}
@@ -86,7 +86,7 @@ export function TripList({ email, current, onOpen, onNew, onBack }: Props) {
         </nav>
       </header>
       <main className="mx-auto max-w-[79rem] px-3 pt-5 sm:px-7 sm:pt-6">
-        <h1 className="mb-4 px-2 text-price font-semibold sm:mb-6 sm:px-0 sm:text-[clamp(2.5rem,5vw,4rem)] sm:leading-[1.04] sm:tracking-[-0.045em]">
+        <h1 className="mb-4 px-2 text-price font-semibold sm:mb-5 sm:px-0 sm:text-[clamp(2.25rem,3vw,3.25rem)] sm:leading-[1.04] sm:tracking-[-0.045em]">
           Moje podróże
         </h1>
         {failed && (
@@ -130,7 +130,7 @@ function NextTrip({ trip, today, onOpen, onPhoto }: TripProps & { today: string 
   return (
     <section
       aria-label="Najbliższa podróż"
-      className="relative isolate flex min-h-85 items-end overflow-hidden rounded-[2rem] text-white sm:min-h-105 sm:rounded-[2.25rem]"
+      className="relative isolate flex min-h-85 items-end overflow-hidden rounded-[2rem] text-white sm:min-h-105 sm:rounded-[2.25rem] lg:min-h-[clamp(16rem,38vh,28rem)]"
     >
       <div className="absolute inset-0 -z-10">
         <Photo photo={photo} first sizes="(min-width: 79rem) 76rem, 100vw" onShow={onPhoto} />
@@ -161,7 +161,7 @@ function SavedTrip({ trip, current, onOpen, onPhoto }: TripProps & { current: bo
         aria-current={current || undefined}
         className="press flex w-full items-center gap-3.5 rounded-card p-2 text-left hover:bg-fill max-sm:min-h-23 sm:-m-2 sm:block sm:w-[calc(100%+1rem)]"
       >
-        <span className="relative block size-19 shrink-0 overflow-hidden rounded-[1.25rem] sm:h-52 sm:w-full sm:rounded-card">
+        <span className="relative block size-19 shrink-0 overflow-hidden rounded-[1.25rem] sm:h-52 lg:h-40 sm:w-full sm:rounded-card">
           {photo === null ? (
             <span className="grid size-full place-items-center bg-fill text-muted">
               <Icon name="pin" size={28} weight={1.6} />
@@ -187,10 +187,10 @@ function LoadingTrips() {
   return (
     <div role="status" className="animate-wait">
       <span className="sr-only">Wczytuję podróże</span>
-      <div className="h-85 rounded-[2rem] bg-[#ececf0] sm:h-105 sm:rounded-[2.25rem]" />
-      <div className="mt-11 grid gap-5 sm:grid-cols-3">
+      <div className="h-85 rounded-[2rem] bg-[#ececf0] sm:h-105 sm:rounded-[2.25rem] lg:h-[clamp(16rem,38vh,28rem)]" />
+      <div className="mt-9 grid gap-5 sm:grid-cols-3">
         {[1, 2, 3].map((card) => (
-          <div key={card} className="h-19 rounded-card bg-[#ececf0] sm:h-52" />
+          <div key={card} className="h-19 rounded-card bg-[#ececf0] sm:h-52 lg:h-40" />
         ))}
       </div>
     </div>

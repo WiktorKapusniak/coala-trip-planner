@@ -104,10 +104,10 @@ export function Chat({ email }: { email: string | null }) {
           />
           <section
             aria-label="Rozmowa z Coalą"
-            className="max-lg:contents lg:my-3 lg:ml-3 lg:flex lg:w-[clamp(20rem,27vw,23.75rem)] lg:shrink-0 lg:flex-col lg:rounded-photo lg:bg-fill"
+            className="max-lg:contents lg:my-3 lg:ml-3 lg:flex lg:w-[clamp(20rem,24vw,25rem)] lg:shrink-0 lg:flex-col lg:rounded-photo lg:bg-fill"
           >
             <div className="hidden items-center justify-between pt-3 pr-2.5 pb-1 pl-4.5 lg:flex">
-              <Logo size={34} />
+              <Logo size={30} />
               <span className="flex">
                 <IconButton
                   icon="list"

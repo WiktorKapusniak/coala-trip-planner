@@ -57,7 +57,7 @@ function warningsOf(variant: Variant): Fact[] {
 export function Facts({ variant }: { variant: Variant }) {
   // On a route every stay has its own conditions, and only the details have room for them.
   const conditions = variant.more.length ? [] : conditionsOf(variant.stay);
-  return <FactList facts={[...warningsOf(variant), ...conditions]} className="pb-4" />;
+  return <FactList facts={[...warningsOf(variant), ...conditions]} className="pb-3" />;
 }
 
 export const Conditions = ({ stay }: { stay: StayOffer }) => (

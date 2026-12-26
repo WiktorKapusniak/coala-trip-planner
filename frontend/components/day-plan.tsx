@@ -31,7 +31,7 @@ export function DayPlan({ plan, place, trip }: Props) {
   return (
     <section
       aria-label="Plan dni"
-      className="flex flex-1 flex-col gap-4 @3xl:flex-row @3xl:items-start @3xl:gap-6"
+      className="flex flex-1 flex-col gap-4 @3xl:flex-row @3xl:items-start @3xl:gap-5"
     >
       <div
         role="group"
@@ -44,7 +44,7 @@ export function DayPlan({ plan, place, trip }: Props) {
             type="button"
             onClick={() => setChosen(number)}
             aria-pressed={number === index}
-            className="press group flex min-h-16 items-center gap-3.5 rounded-row px-3.5 py-2 text-left hover:bg-fill aria-pressed:bg-ink aria-pressed:text-white"
+            className="press group flex min-h-13 items-center gap-3 rounded-row px-3.5 py-1.5 text-left hover:bg-fill aria-pressed:bg-ink aria-pressed:text-white"
           >
             <DayNumber date={day.day} />
             <span className="font-medium text-pretty">{day.title}</span>
@@ -74,7 +74,7 @@ export function DayPlan({ plan, place, trip }: Props) {
       <div className="flex min-w-0 flex-1 flex-col">
         <div
           className={`relative isolate flex shrink-0 flex-col justify-end overflow-hidden rounded-card ${
-            withPhoto ? "h-59 text-white" : "bg-fill"
+            withPhoto ? "h-59 text-white lg:h-[clamp(9rem,19vh,15rem)] lg:[--rise:3rem]" : "bg-fill"
           }`}
         >
           {withPhoto && (
@@ -82,12 +82,12 @@ export function DayPlan({ plan, place, trip }: Props) {
               <Photo photo={photo} sizes="(min-width: 64rem) 50vw, 100vw" />
             </div>
           )}
-          <div className={`px-5 pb-5 @3xl:px-6 ${photo ? "shade" : "pt-5"}`}>
+          <div className={`px-5 pb-5 lg:pb-3.5 ${photo ? "shade" : "pt-5"}`}>
             <p className="text-small font-medium">
               {weekday(one.day)}
               {one.town && `, ${cityOf(one.town)}`}
             </p>
-            <h2 className="mt-0.5 text-head font-semibold text-pretty @3xl:text-[2.125rem] @3xl:leading-[2.375rem]">
+            <h2 className="mt-0.5 text-head font-semibold text-pretty">
               {one.title}
             </h2>
           </div>
@@ -97,7 +97,7 @@ export function DayPlan({ plan, place, trip }: Props) {
             <Item key={`${index}-${number}`} item={item} />
           ))}
         </ol>
-        <div className="mt-auto flex flex-wrap items-center justify-between gap-x-6 gap-y-4 border-t border-line px-1 pt-4">
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-x-6 gap-y-4 border-t border-line px-1 pt-4 lg:pt-3">
           <div className="max-w-[32em] text-note text-pretty text-muted">
             <p>Miejsca podpowiada AI. Przed wyjściem sprawdź godziny otwarcia i bilety.</p>
             {withPhoto && <PhotoCredit photos={[photo]} />}
@@ -116,7 +116,7 @@ function DayNumber({ date, small = false }: { date: string; small?: boolean }) {
   return (
     <span className={small ? "block" : "w-10.5 shrink-0"}>
       <span
-        className={`block font-semibold tabular-nums ${small ? "leading-5.5" : "text-card leading-6.5"}`}
+        className={`block font-semibold tabular-nums ${small ? "leading-5.5" : "text-card leading-5.5"}`}
       >
         {Number(date.slice(8))}
       </span>
@@ -132,7 +132,7 @@ function DayNumber({ date, small = false }: { date: string; small?: boolean }) {
 function Item({ item }: { item: PlanItem }) {
   const map = safeUrl(item.map_url);
   return (
-    <li className="flex items-start gap-3.5 py-3.5 sm:gap-5">
+    <li className="flex items-start gap-3.5 py-3.5 sm:gap-5 lg:py-2.5">
       <span className="w-12 shrink-0 font-semibold tabular-nums sm:w-14">{item.hour}</span>
       <div className="min-w-0 flex-1">
         <p className="flex max-w-[40em] gap-2 text-pretty">
