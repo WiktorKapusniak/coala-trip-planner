@@ -252,7 +252,7 @@ The sources are asked in this order:
 3. [Wikimedia Commons](https://commons.wikimedia.org), without a key. The English Wikipedia finds the
    article about the place, its coordinates tell whether it is the right one, and its main picture is
    taken. A collage, a map, a small or an upright picture gives way to a photo awarded by the
-   community and taken within 10 km. Wikimedia allows about ten questions a minute, so the backend
+   community and taken within 10 km, and then to any photo with the name of the place. Wikimedia allows about ten questions a minute, so the backend
    asks one at a time, waits as long as it is told to, and the page asks again after an error.
 
 The start screen has its own twelve photos in `frontend/public/start`, another one every day.
