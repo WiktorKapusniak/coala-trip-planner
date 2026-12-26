@@ -14,8 +14,8 @@ services:
     healthCheckPath: /health
     # Goes live only when the checks in GitHub Actions have passed.
     autoDeployTrigger: checksPass
-    # A little more than --timeout-graceful-shutdown in the Dockerfile.
-    maxShutdownDelaySeconds: 120
+    # A new version gives the old one 30 seconds, and the free plan cannot change that. An answer
+    # that takes longer breaks off, and the chat offers "Spróbuj ponownie".
     envVars:
       # Render asks for these once, when the service is created. They never go in this file.
       - key: DATABASE_URL
