@@ -27,8 +27,8 @@ export function RouteCards({ routes, chosen, busy, onChoose }: Props) {
   const places = photoPlaces(cards);
   const unpriced = cards.some((card) => card.rides.some((ride) => !ride.price));
   return (
-    <section aria-label="Pomysły na trasę" className="flex flex-col gap-4">
-      <ul className="grid gap-4 @2xl:grid-cols-2 @4xl:grid-cols-[repeat(3,minmax(0,30rem))]">
+    <section aria-label="Pomysły na trasę" className="flex flex-col gap-4 lg:gap-3">
+      <ul className="grid gap-4 lg:gap-3 @2xl:grid-cols-2 @4xl:grid-cols-[repeat(3,minmax(0,37rem))]">
         {cards.map((card, index) => (
           <Route
             key={card.number}
@@ -71,23 +71,23 @@ function Route({ card, place, chosen, main, busy, onChoose, onPhoto }: RouteProp
       className={`row-span-3 grid grid-rows-subgrid gap-0 overflow-hidden rounded-card bg-fill ring-ink ${chosen ? "ring-2" : ""}`}
     >
       <header>
-        <div className="relative isolate flex h-48 flex-col justify-end overflow-hidden text-white">
+        <div className="relative isolate flex h-48 flex-col justify-end overflow-hidden text-white lg:h-32 lg:[--rise:2.5rem] short:h-24 short:[--rise:2rem]">
           <div className="absolute inset-0 -z-10">
             <Photo photo={photo} first sizes="(min-width: 64rem) 30vw, 100vw" onShow={onPhoto} />
           </div>
-          <div className={`px-5 pb-4 ${photo ? "shade" : ""}`}>
+          <div className={`px-5 pb-4 lg:px-4.5 lg:pb-3 ${photo ? "shade" : ""}`}>
             <h2 className="text-card font-semibold text-pretty">{card.name}</h2>
             <p className="text-small font-medium text-pretty">
               {routeOf(card.stops.map((stop) => stop.city))}
             </p>
           </div>
         </div>
-        <p className="px-5 pt-4 text-small text-pretty">{card.why}</p>
+        <p className="px-5 pt-4 text-small text-pretty lg:px-4.5 lg:pt-3">{card.why}</p>
       </header>
 
-      <div className="px-5 py-4">
+      <div className="px-5 py-4 lg:px-4.5 lg:py-3">
         {card.lands_at && (
-          <p className="mb-3 text-small text-soft">
+          <p className="mb-3 text-small text-soft lg:mb-2">
             Przylot do {card.lands_at}, powrót z {card.leaves_from}
           </p>
         )}
@@ -120,7 +120,7 @@ function Route({ card, place, chosen, main, busy, onChoose, onPhoto }: RouteProp
         </ol>
       </div>
 
-      <div className="flex flex-col border-t border-line px-5 pt-3 pb-5">
+      <div className="flex flex-col border-t border-line px-5 pt-3 pb-5 lg:px-4.5 lg:pb-4">
         <p className="text-head font-semibold tabular-nums">ok. {rough(card.total_price)}</p>
         <p className="text-small text-pretty text-soft tabular-nums">
           {days(card.departure, card.back)}
@@ -132,7 +132,7 @@ function Route({ card, place, chosen, main, busy, onChoose, onPhoto }: RouteProp
             <Icon name="warning" size={18} weight={2.2} /> Ponad budżet
           </p>
         )}
-        <div className="mt-auto flex flex-col pt-4">
+        <div className="mt-auto flex flex-col pt-4 lg:pt-3">
           {chosen ? (
             <p className="flex min-h-12 items-center justify-center gap-2 font-semibold">
               <Icon name="check" weight={2.6} /> Wybrana trasa

@@ -51,10 +51,10 @@ export function StartScreen({ email, standIn, problem, onSend, onTrips }: Props)
         </nav>
       </header>
       <main className="relative flex flex-1 flex-col px-3 pt-[clamp(1.75rem,6vh,4rem)] pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center sm:px-5 sm:text-center">
-        <h1 className="px-2 text-[clamp(3.25rem,7.2vw,6.5rem)] leading-none font-semibold tracking-[-0.05em] text-balance">
+        <h1 className="px-2 text-[clamp(3.25rem,5vw,5.5rem)] leading-none font-semibold tracking-[-0.05em] text-balance">
           Dokąd tym razem?
         </h1>
-        <p className="mt-4 max-w-[34em] px-2 text-pretty text-[#333338] sm:mt-5 sm:text-[1.3125rem] sm:leading-[1.8125rem] sm:text-balance">
+        <p className="mt-4 max-w-[34em] px-2 text-pretty text-[#333338] sm:text-[1.25rem] sm:leading-[1.75rem] sm:text-balance">
           Napisz, skąd ruszasz, kiedy masz wolne i ile chcesz wydać. Jeśli nie wiesz dokąd, podsunę
           kilka miejsc.
         </p>
@@ -63,7 +63,7 @@ export function StartScreen({ email, standIn, problem, onSend, onTrips }: Props)
           busy={false}
           hint="Mam wolny tydzień w maju"
           onSend={onSend}
-          className="glass w-full max-w-170 rounded-[2.125rem] p-2 text-left max-sm:order-last max-sm:mt-3 sm:mt-11"
+          className="glass w-full max-w-170 rounded-[2.125rem] p-2 text-left max-sm:order-last max-sm:mt-3 sm:mt-9"
         />
         {problem && (
           <p

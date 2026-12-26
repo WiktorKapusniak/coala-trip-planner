@@ -40,13 +40,13 @@ type MoveProps = { mode: RideMode; text: string; price: string };
 /** One ride, on the line that joins two stops. */
 export function Move({ mode, text, price }: MoveProps) {
   return (
-    <p className="flex min-h-11 items-stretch gap-3 text-small text-soft">
+    <p className="flex min-h-11 items-stretch gap-3 lg:min-h-9 text-small text-soft">
       <span aria-hidden className="flex w-12 shrink-0 flex-col items-center gap-1 text-ink">
         <span className="w-px flex-1 bg-ink/20" />
         <Icon name={mode} size={18} weight={1.8} />
         <span className="w-px flex-1 bg-ink/20" />
       </span>
-      <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 py-2">
+      <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 py-2 lg:py-1">
         <span>{text}</span>
         <span className="tabular-nums">{price}</span>
       </span>

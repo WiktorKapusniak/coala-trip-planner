@@ -34,9 +34,10 @@ export function DestinationList({ ideas, chosen, busy, onChoose, onSend }: Props
   }
 
   return (
-    <section aria-label="Pomysły na kierunek" className="flex flex-col gap-4">
+    <section aria-label="Pomysły na kierunek" className="flex flex-1 flex-col gap-4 lg:gap-3">
       <ul
-        className={`grid gap-3 @xl:grid-cols-2 @4xl:auto-rows-[minmax(18rem,1fr)] @4xl:gap-4 ${
+        // On a computer the cards share what is left of the window.
+        className={`grid gap-3 @xl:grid-cols-2 lg:max-h-[62rem] lg:flex-1 @4xl:auto-rows-[minmax(13rem,1fr)] ${
           cards.length > 1 ? "@4xl:grid-cols-[2fr_1fr_1fr]" : ""
         }`}
       >
@@ -106,8 +107,8 @@ function Destination(props: CardProps) {
     <li
       className={`relative isolate flex flex-col justify-end overflow-hidden rounded-[2rem] text-white ring-ink ring-offset-2 @4xl:rounded-card ${
         open
-          ? `min-h-93 @xl:order-first @xl:col-span-2 @4xl:col-span-1 ${tall ? "@4xl:row-span-2" : ""} @4xl:col-start-1 @4xl:row-start-1`
-          : "min-h-57"
+          ? `min-h-93 lg:min-h-80 @xl:order-first @xl:col-span-2 @4xl:col-span-1 ${tall ? "@4xl:row-span-2" : ""} @4xl:col-start-1 @4xl:row-start-1`
+          : "min-h-57 lg:min-h-48"
       } ${chosen ? "ring-2" : ""}`}
     >
       <div className={`absolute inset-0 -z-10 transition-opacity ${rejected ? "opacity-35" : ""}`}>
@@ -119,7 +120,7 @@ function Destination(props: CardProps) {
         />
       </div>
       {rejected && <div className="absolute inset-0 -z-10 bg-ink/60" />}
-      <div className={`px-4.5 pb-4.5 ${photo ? "shade" : ""} ${open ? "@4xl:px-6.5 @4xl:pb-6.5" : ""}`}>
+      <div className={`px-4.5 pb-4.5 ${photo ? "shade" : ""} ${open ? "@4xl:px-5.5 @4xl:pb-5.5" : ""}`}>
         <h2
           className={`font-semibold break-words ${
             open ? "text-head @4xl:text-price" : "text-head @4xl:text-card"
@@ -185,7 +186,7 @@ function Details({ idea, chosen, busy, onChoose }: Pick<CardProps, "idea" | "cho
         {days(idea.departure, idea.back)}, {nights(idea.departure, idea.back)}
         {idea.from_airport && `, z ${idea.from_airport} ${stops(idea.stops ?? 0)}`}
       </p>
-      <div className="mt-3.5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+      <div className="mt-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
         <div>
           <p className="hidden flex-wrap items-baseline gap-x-2.5 text-head font-semibold tabular-nums @4xl:flex">
             ok. {rough(idea.total_price)} <OldPrice idea={idea} />

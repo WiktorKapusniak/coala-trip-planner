@@ -76,15 +76,15 @@ export function TripPanel({ chat, view, cards, index, onPick, onTalk, className 
     <main
       // A new step starts at the top.
       key={`${view?.id} ${stage} ${index}`}
-      className={`flex min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain pb-28 max-lg:h-full lg:p-3 lg:pb-6 ${className}`}
+      className={`flex min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain pb-28 max-lg:h-full lg:p-3 lg:pb-4 ${className}`}
     >
       {plain ? (
         <PlainHeader {...heading} tabs={tabs} />
       ) : (
-        <TripHeader {...heading} photo={photo} tabs={tabs} low={stage === "plan"} />
+        <TripHeader {...heading} photo={photo} tabs={tabs} />
       )}
       <Latest chat={chat} index={index} onTalk={onTalk} />
-      <div className="@container flex flex-1 flex-col px-3 pt-4 lg:px-0 lg:pt-5">
+      <div className="@container flex flex-1 flex-col px-3 pt-4 lg:px-0 lg:pt-3.5">
         {view && entry ? (
           <Cards key={index} chat={chat} view={view} entry={entry} place={place} />
         ) : (
@@ -306,8 +306,8 @@ function LoadingTrip({ className }: { className: string }) {
       aria-hidden
       className={`min-w-0 flex-1 overflow-hidden max-lg:h-full lg:p-3 ${className}`}
     >
-      <div className="h-[calc(12.5rem+env(safe-area-inset-top))] animate-wait bg-[#ececf0] lg:h-64 lg:rounded-photo" />
-      <div className="@container px-3 pt-4 lg:px-0 lg:pt-5">
+      <div className="h-[calc(12.5rem+env(safe-area-inset-top))] animate-wait bg-[#ececf0] lg:h-[clamp(9rem,20vh,14rem)] lg:rounded-photo short:h-24" />
+      <div className="@container px-3 pt-4 lg:px-0 lg:pt-3.5">
         <CardsSkeleton stage="proposal" />
       </div>
     </main>

@@ -26,7 +26,7 @@ export function TripNote({ brief, chat, className = "" }: Props) {
               // The agent writes in the note as well, so it cannot change during an answer.
               disabled={chat.busy || chat.canRetry}
               onClick={() => setEdited(key)}
-              className={`press min-h-11 rounded-full px-4 text-left text-small font-medium ${
+              className={`press min-h-11 rounded-full px-4 text-left text-small font-medium lg:min-h-9 lg:px-3.5 ${
                 value
                   ? "bg-white shadow-[0_0_0_0.5px_rgb(0_0_0/0.14)] enabled:hover:bg-fill"
                   : "border border-dashed border-ink/45 bg-white/75 enabled:hover:bg-white"

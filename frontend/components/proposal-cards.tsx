@@ -46,13 +46,21 @@ export function ProposalCards(props: Props) {
 
   const choose = (kind: Kind) => onChoose?.(`Wybieram wariant ${NAMES[kind].toLowerCase()}`, kind);
 
-  const choice = (variant: Variant, main: boolean) => {
-    if (chosen?.kind === variant.kind && !pressed)
+  const isChosen = (variant: Variant) => chosen?.kind === variant.kind && !pressed;
+
+  const badge = (variant: Variant) =>
+    isChosen(variant) ? "Wybrany" : advised === variant ? "Polecany" : undefined;
+
+  /** `named` when the card already says at the top that it is the chosen one. */
+  const choice = (variant: Variant, main: boolean, named = false) => {
+    if (chosen && isChosen(variant))
       return (
         <>
-          <p className="flex min-h-8 items-center justify-center gap-2 font-semibold">
-            <Icon name="check" weight={2.6} /> Wybrany wariant
-          </p>
+          {!named && (
+            <p className="flex min-h-8 items-center justify-center gap-2 font-semibold">
+              <Icon name="check" weight={2.6} /> Wybrany wariant
+            </p>
+          )}
           <PdfButton id={trip} plain={chosen.has_plan} />
         </>
       );
@@ -63,7 +71,7 @@ export function ProposalCards(props: Props) {
         plain={!main || Boolean(chosen)}
         disabled={busy}
         onClick={() => choose(variant.kind)}
-        className="w-full"
+        className="w-full px-3!"
       >
         {pressed === variant.kind
           ? "Zapisuję wybór…"
@@ -77,34 +85,40 @@ export function ProposalCards(props: Props) {
     outings.cards.length > 0 && <WithTours chosen={chosen} currency={variant.currency} />;
 
   return (
-    <section aria-label="Propozycje podróży" className="flex flex-col gap-4">
-      <div className="hidden gap-4 @4xl:grid @4xl:grid-cols-[repeat(3,minmax(0,30rem))] @4xl:grid-rows-[repeat(5,auto)]">
+    <section aria-label="Propozycje podróży" className="flex flex-col gap-4 lg:gap-3">
+      <div className="hidden gap-3 @4xl:grid @4xl:grid-cols-[repeat(3,minmax(0,37rem))] @4xl:grid-rows-[repeat(5,auto)]">
         {variants.map((variant) => (
           <article
             key={variant.kind}
-            className={`row-span-full grid grid-rows-subgrid gap-0 rounded-card bg-fill p-5 pb-2.5 ring-ink ${
+            className={`row-span-full grid grid-rows-subgrid gap-0 rounded-card bg-fill p-4.5 pb-3 ring-ink ${
               variant.kind === (selected ?? recommended.kind) ? "ring-2" : ""
             }`}
           >
-            <header className="pb-4">
-              <Name variant={variant} recommended={advised === variant} />
-              <Price variant={variant} className="mt-1 text-price" />
+            <header className="pb-3">
+              <div className="flex items-baseline justify-between gap-3">
+                <Name variant={variant} badge={badge(variant)} />
+                <Price variant={variant} className="text-price" />
+              </div>
               <p className="mt-1.5 text-small text-pretty text-soft">{variant.why}</p>
               <ExtraMoney variant={variant} />
             </header>
             {/* Stays empty without a flight, so that the rows below still match. */}
-            <div className={variant.flight ? "border-t border-line py-3.5" : ""}>
+            <div className={variant.flight ? "border-t border-line py-3" : ""}>
               {variant.flight && <Legs flight={variant.flight} />}
             </div>
             <Stays variant={variant} />
-            <Facts variant={variant} />
-            <div className="flex flex-col justify-end gap-0.5">
+            <div className="flex flex-col justify-between">
+              <Facts variant={variant} />
               {withTours(variant)}
-              {choice(variant, variant === recommended)}
+            </div>
+            <div className="flex flex-wrap items-end gap-1">
+              <div className="flex min-w-0 grow basis-42 flex-col empty:hidden">
+                {choice(variant, variant === recommended, true)}
+              </div>
               <button
                 type="button"
                 onClick={() => setDetailed(variant.kind)}
-                className="min-h-11 rounded-full text-small font-medium hover:bg-ink/5"
+                className="min-h-12 grow rounded-full px-2.5 text-small font-medium hover:bg-ink/5"
               >
                 Szczegóły i linki
                 <span className="sr-only">, wariant {NAMES[variant.kind].toLowerCase()}</span>
@@ -124,7 +138,7 @@ export function ProposalCards(props: Props) {
             className="press rounded-card bg-fill px-4.5 py-4 text-left ring-ink aria-pressed:ring-2"
           >
             <span className="flex items-start justify-between gap-3">
-              <Name variant={variant} recommended={advised === variant} small />
+              <Name variant={variant} badge={badge(variant)} small />
               <Price variant={variant} className="text-card" />
             </span>
             <span className="mt-2.5 flex items-center gap-3">
@@ -180,16 +194,16 @@ export function ProposalCards(props: Props) {
   );
 }
 
-type NameProps = { variant: Variant; recommended: boolean; small?: boolean };
+type NameProps = { variant: Variant; badge?: string; small?: boolean };
 
-function Name({ variant, recommended, small = false }: NameProps) {
+function Name({ variant, badge, small = false }: NameProps) {
   const Tag = small ? "span" : "h2";
   return (
-    <span className="flex min-h-7 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+    <span className="flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1 @max-4xl:justify-between">
       <Tag className={`font-semibold ${small ? "" : "text-card"}`}>{NAMES[variant.kind]}</Tag>
-      {recommended && (
+      {badge && (
         <span className="rounded-full bg-ink px-2.5 py-0.5 text-note font-semibold text-white">
-          Polecany
+          {badge}
         </span>
       )}
     </span>
@@ -246,7 +260,7 @@ type ToursProps = { chosen: NonNullable<ChatView["chosen"]>; currency: string };
 
 function WithTours({ chosen, currency }: ToursProps) {
   return (
-    <p className="mb-1 flex flex-wrap justify-between gap-x-3 rounded-tile bg-white px-3.5 py-2.5 text-small font-semibold">
+    <p className="mb-1 @4xl:mb-3 flex flex-wrap justify-between gap-x-3 rounded-tile bg-white px-3.5 py-2.5 text-small font-semibold">
       <span>Razem z wycieczkami</span>
       <span className="tabular-nums">{money(chosen.total_price, currency)}</span>
       {chosen.over_budget && (
