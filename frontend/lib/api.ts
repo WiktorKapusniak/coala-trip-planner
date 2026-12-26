@@ -1,4 +1,5 @@
 import { authHeaders } from "./auth";
+import { SERVER } from "./server";
 import type { AiStatus, ChatEvent, ChatView, Me, Photo, Pressed, TripSummary } from "./types";
 
 export class ApiError extends Error {
@@ -10,7 +11,7 @@ export class ApiError extends Error {
 /** Every question to the server goes through here, so none is sent without the login. */
 async function request(path: string, init?: RequestInit): Promise<Response> {
   const headers = { ...init?.headers, ...(await authHeaders()) };
-  const response = await fetch(path, { ...init, headers });
+  const response = await fetch(SERVER + path, { ...init, headers });
   if (!response.ok) throw new ApiError(path, response.status);
   return response;
 }

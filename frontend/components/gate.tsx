@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { signIn, signOut } from "@/lib/auth";
+import { wakeOnReturn } from "@/lib/server";
 import { photoOfTheDay } from "@/lib/start-photos";
 import { useLogin } from "@/lib/use-login";
 import { Button } from "./button";
@@ -12,6 +13,7 @@ import { StartPhoto } from "./start-photo";
 /** Shows the chat to invited people and the login screen to everyone else. */
 export function Gate() {
   const login = useLogin();
+  useEffect(wakeOnReturn, []);
   switch (login.state) {
     case "checking":
       return <Checking />;
@@ -37,11 +39,32 @@ export function Gate() {
   }
 }
 
+/** An awake server answers in a moment, so the longer wait means that it was asleep. */
+const ASLEEP_AFTER_MS = 3000;
+
 function Checking() {
+  const [asleep, setAsleep] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setAsleep(true), ASLEEP_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
   return (
-    <main role="status" className="grid min-h-dvh place-content-center">
+    <main
+      role="status"
+      className="grid min-h-dvh place-content-center justify-items-center p-5 text-center"
+    >
       <Koala size={88} />
-      <span className="sr-only">Sprawdzam logowanie</span>
+      {asleep ? (
+        <>
+          <h1 className="mt-4 text-head font-semibold">Coala się budzi</h1>
+          <p className="mt-2 max-w-80 text-balance text-soft">
+            Serwer zasypia, gdy nikt z niego nie korzysta. Budzenie trwa zwykle minutę lub dwie.
+          </p>
+        </>
+      ) : (
+        <span className="sr-only">Sprawdzam logowanie</span>
+      )}
     </main>
   );
 }
