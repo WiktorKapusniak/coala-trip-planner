@@ -23,6 +23,8 @@ from app.search.engine import SearchEngine
 from app.search.places import PlaceResolver
 from app.search.providers.base import PlaceError, ProviderError
 from app.search.providers.beaches import Beaches
+from app.search.providers.ferryhopper import Ferries
+from app.search.providers.google_ways import GoogleWays
 from app.search.providers.kiwi import KiwiFlights
 from app.search.providers.mcp_tools import McpToolCaller
 from app.search.providers.nbp import Rates
@@ -33,30 +35,43 @@ from app.search.providers.skiplagged import SkiplaggedFlights
 from app.search.providers.tourradar import TourRadarTours
 from app.search.providers.trivago import TrivagoStays
 from app.search.providers.viator import ViatorTours
+from app.search.providers.virail import Virail
+from app.search.rides import RideSearch
 from app.search.tours import TourSearch
 
 
 @asynccontextmanager
 async def open_engine(config: Settings, client: httpx.AsyncClient) -> AsyncIterator[SearchEngine]:
     timeout = config.provider_timeout_seconds
-    google = SerpApiFlights(client, config.serpapi_api_key) if config.serpapi_api_key else None
-    places = PlaceResolver(client)
+    key = config.serpapi_api_key
+    google = SerpApiFlights(client, key) if key else None
+    places, rates = PlaceResolver(client), Rates(client)
     async with (
         McpToolCaller(config.kiwi_mcp_url, timeout) as kiwi,
         McpToolCaller(config.trivago_mcp_url, timeout) as trivago,
         McpToolCaller(config.skiplagged_mcp_url, timeout) as skiplagged,
         McpToolCaller(config.viator_mcp_url, timeout) as viator,
         McpToolCaller(config.tourradar_mcp_url, timeout) as tourradar,
+        McpToolCaller(config.virail_mcp_url, timeout) as virail,
+        McpToolCaller(config.ferryhopper_mcp_url, timeout) as ferryhopper,
     ):
+        flights = KiwiFlights(kiwi)
         yield SearchEngine(
             places=places,
-            kiwi=KiwiFlights(kiwi),
+            kiwi=flights,
             trivago=TrivagoStays(trivago),
             google=google,
             skiplagged=SkiplaggedFlights(skiplagged) if config.use_skiplagged else None,
             beaches=Beaches(client),
             sights=Sights(client),
-            tours=TourSearch(places, ViatorTours(viator), TourRadarTours(tourradar, Rates(client))),
+            tours=TourSearch(places, ViatorTours(viator), TourRadarTours(tourradar, rates)),
+            rides=RideSearch(
+                places,
+                flights,
+                GoogleWays(client, key, SessionFactory) if key else None,
+                Virail(virail, rates) if config.use_virail else None,
+                Ferries(ferryhopper, rates) if config.use_ferryhopper else None,
+            ),
         )
 
 

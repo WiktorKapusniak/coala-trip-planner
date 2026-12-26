@@ -15,6 +15,9 @@ Google login     └──►  PostgreSQL: trips, chats, offers                 
                                                                          openfootball: match dates
                                                                          OpenStreetMap: beaches, hours
                                                                          Viator, TourRadar: tours
+                                                                         Google Maps (SerpApi), Virail,
+                                                                         Ferryhopper: trains, buses,
+                                                                         ferries
 ```
 
 ## Status
@@ -149,6 +152,10 @@ docker run --rm -i -e CLOUD_DATABASE_URL postgres:18 sh -c 'pg_restore --clean -
    requests. `show_destinations` shows three or four of them with rough prices. Rejected places are
    kept in the trip note with the reason, and code never offers them again. After a change of the
    airport, dates or people `recheck_destinations` prices the places from the cards again.
+   For a trip through several places `propose_routes` prices two or three whole routes: the flight to
+   the first town, the rides between the towns, a stay in each and the flight home from the last one.
+   The model names the towns, the nights and what is worth seeing there. The code refuses a route
+   that zigzags and gives it back in a shorter order. This takes 20–40 seconds.
 3. `search_offers` runs the search engine once the note has a destination, and gives every offer a
    short number. Stays are searched on the three cheapest pairs of dates and on up to two more: the
    cheapest with at most one stop, from the city named first, or direct.
@@ -180,7 +187,11 @@ docker run --rm -i -e CLOUD_DATABASE_URL postgres:18 sh -c 'pg_restore --clean -
 9. The model may end a question with two to four ready answers. Code cuts them out of the text, drops
    those with a price and sends them to the screen in a separate field, for buttons.
    `PATCH /api/conversations/{id}/note` changes the trip note from the screen without the model.
-10. "Pobierz PDF" downloads the chosen variant: tickets, stay, costs, links and the plan of the days.
+10. A **route** in the note (`route`: towns with nights) changes the steps above. A variant is then
+   one flight, a stay in each town and one ride for every move, `propose_trip` takes the numbers of
+   other stays and rides, and the plan has every ride once and a town for each day. The dates in the
+   note always equal the sum of the nights. Tours of a few days work only with a single destination.
+11. "Pobierz PDF" downloads the chosen variant: tickets, stay, costs, links and the plan of the days.
    No model takes part. The server reads the saved offers, fills the template in `backend/app/pdf/`
    and WeasyPrint turns it into pages. Only the owner of the trip can download it.
 
@@ -232,6 +243,26 @@ Example body for `/api/search/trips`:
   `.env`. A return search uses two of the 250 free requests a month, and the answers are remembered
   for three hours. It is not asked when the best flight is a direct one of a low-cost airline and
   Skiplagged has already priced those dates. The link opens the chosen flight, not the search.
+
+**Between the towns of a route** the search asks four sources. Only the second one needs a key:
+
+- Kiwi for flights of the day, unless the towns are closer than 150 km.
+- Google Maps through SerpApi, with the same `SERPAPI_API_KEY`, for trains: how long they take, the
+  changes and the operator. The question is about a usual Tuesday soon, because timetables for later
+  dates are not there yet, so the card gives no hours. The answer for a pair of towns is saved in the
+  `known_ways` table for 120 days, so it costs one of the 250 questions. The last 50 of a month are
+  left for flights. Without the key only the trains of Virail are left. For a trip by car it gives
+  the time on the road.
+- [Virail](https://www.virail.com) for buses and some trains, with hours and prices. It limits the
+  number of questions, so after a refusal it rests for 15 minutes. `USE_VIRAIL=false`.
+- [Ferryhopper](https://www.ferryhopper.com) for ferries, with the exact price for the group. Only its
+  search and price tools are used, never the ones that book. `USE_FERRYHOPPER=false`.
+
+Rome2Rio is not used: its terms forbid automated questions. When a source does not answer, the cards
+say which ways could not be checked.
+
+Many train prices are in no free source. Such a ride has its length, its operator and a link, the
+screen says "cena u przewoźnika", and the sum leaves it out and says so.
 
 When Kiwi or Skiplagged does not answer, the search goes on without it. The cards also link to the
 same flight on the airline's own site: the airlines forbid checking their prices automatically.
@@ -287,6 +318,11 @@ The start screen has its own twelve photos in `frontend/public/start`, another o
   together with the flights, and a guess at a low price together with the first question. An exact
   search takes 9–14 seconds. Connections to Kiwi and Trivago stay open between questions.
 - **Trips** compare sums: the cheapest flight can force a more expensive stay.
+- **Routes**: the rides are chosen by price plus time: an hour on the way costs 10 PLN a person in the
+  cheapest variant, 40 in the sensible one and 90 in the comfortable one. A night in a cabin saves a
+  hotel and counts in its favour, a night in a bus seat counts against it. A ride without a price is
+  compared by a guess nobody sees, and variants that leave out different rides are not compared by
+  their sums. A car is proposed only when the user wants to drive. A route takes 25–35 seconds.
 - **Tours**: [Viator](https://www.viator.com) has trips from an hour long, TourRadar only from two
   days. Neither needs a key, and only their reading tools are used. Prices are "from": Viator has no
   prices for single dates and TourRadar has. TourRadar does not know PLN, so its euros are changed
@@ -324,11 +360,14 @@ ESLint and `tsc` for the website (`npm run lint`, `npm run typecheck`). They are
 | `app/agent/graph.py` | Puts the agent together: model, tools, limits, memory |
 | `app/agent/tools.py` | Trip note, search and cards |
 | `app/agent/idea_tools.py`, `explorer.py` | Destinations with rough prices |
+| `app/agent/route_tools.py`, `route_finder.py` | Routes: ideas with rough prices, then exact offers |
+| `app/agent/route.py`, `route_plan.py` | Which ride and stay to take, in what order, and the days |
 | `app/agent/tour_tools.py`, `tour_card.py` | Tours: search, cards, adding and removing |
 | `app/agent/plan_tools.py` | Matches, the chosen variant and the plan of the days |
 | `app/agent/finder.py` | Searches for a trip note and builds the three variants |
 | `app/agent/guard.py`, `costs.py` | Limits, asking again after a failure, prices of the models |
 | `app/search/engine.py` | Asks the sources, compares, sorts |
+| `app/search/rides.py` | Asks the sources of rides between two towns and puts them in order |
 | `app/search/tours.py` | Asks the sources of tours and keeps the ones that start in the city |
 | `app/search/airlines.py` | Links to Ryanair and Wizz Air |
 | `app/search/providers/` | One file per source, so each can be replaced |

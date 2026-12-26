@@ -41,7 +41,13 @@ class Settings(BaseSettings):
     # Prices of direct flights. USE_SKIPLAGGED=false switches it off.
     use_skiplagged: bool = True
     skiplagged_mcp_url: str = "https://mcp.skiplagged.com/mcp"
-    # Without a key the second flight source is simply switched off.
+    # Tickets for buses and ferries between the stops of a route. Each can be switched off, and the
+    # rest still works.
+    use_virail: bool = True
+    virail_mcp_url: str = "https://virail.ai/mcp"
+    use_ferryhopper: bool = True
+    ferryhopper_mcp_url: str = "https://mcp.ferryhopper.com/mcp"
+    # Without a key there are no second prices of flights and fewer trains between the stops.
     serpapi_api_key: str | None = None
     # Photos of places. Without a key they come from Wikimedia Commons.
     unsplash_access_key: SecretStr | None = None

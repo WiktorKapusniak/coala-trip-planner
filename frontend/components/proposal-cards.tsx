@@ -1,13 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { checkedAt, money, plural, safeUrl } from "@/lib/format";
+import { checkedAt, money, plural, safeUrl, sentence } from "@/lib/format";
+import { describeStays, nameOf, staysOf } from "@/lib/route";
 import { whereabouts } from "@/lib/stay";
 import type { ChatView, Kind, Proposal, Variant } from "@/lib/types";
 import { Button } from "./button";
 import { Icon } from "./icon";
 import { Legs } from "./legs";
 import { PdfButton } from "./pdf-button";
+import { RouteStays } from "./route-line";
 import { VariantDetails } from "./variant-details";
 import { ExtraMoney, Facts, NAMES, Rating, Warnings } from "./variant-parts";
 
@@ -126,9 +128,11 @@ export function ProposalCards(props: Props) {
               <Price variant={variant} className="text-card" />
             </span>
             <span className="mt-2.5 flex items-center gap-3">
-              <Rating stay={variant.stay} />
+              {!variant.more.length && <Rating stay={variant.stay} />}
               <span className="min-w-0 text-small">
-                <span className="block font-semibold text-pretty">{variant.stay.name}</span>
+                <span className="block font-semibold text-pretty">
+                  {variant.more.length ? describeStays(staysOf(variant)) : variant.stay.name}
+                </span>
                 <span className="block text-pretty text-soft">{inShort(variant)}</span>
               </span>
             </span>
@@ -201,7 +205,13 @@ function Price({ variant, className }: { variant: Variant; className: string }) 
 }
 
 function Stays({ variant }: { variant: Variant }) {
-  const { stay, after, tour } = variant;
+  const { stay, after, tour, more, rides } = variant;
+  if (more.length)
+    return (
+      <div className="border-t border-line py-3.5">
+        <RouteStays stays={staysOf(variant)} rides={rides} />
+      </div>
+    );
   return (
     <div className="flex flex-col gap-3 border-t border-line py-3.5">
       {[stay, ...(after ? [after] : [])].map((one, index) => (
@@ -223,8 +233,9 @@ function Stays({ variant }: { variant: Variant }) {
   );
 }
 
-/** "Bez przesiadek, 300 m od centrum" */
-function inShort({ flight, stay }: Variant): string {
+/** "Bez przesiadek, 300 m od centrum" or, on a route, "Prom Kopenhaga – Oslo, pociąg Oslo – Bergen" */
+function inShort({ flight, stay, more, rides }: Variant): string {
+  if (more.length) return sentence(rides.map(nameOf));
   const stops = flight && Math.max(flight.outbound.length, flight.inbound.length) - 1;
   const way = stops ? plural(stops, "przesiadka", "przesiadki", "przesiadek") : "bez przesiadek";
   const text = [flight && way, whereabouts(stay)].filter(Boolean).join(", ");

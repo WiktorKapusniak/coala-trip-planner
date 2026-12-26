@@ -130,3 +130,13 @@ class PlacePhoto(Base):
     key: Mapped[str] = mapped_column(String(250), primary_key=True)
     photo: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class KnownWays(Base):
+    """How to travel between two towns over land, the same for everybody. Empty: nothing goes."""
+
+    __tablename__ = "known_ways"
+
+    key: Mapped[str] = mapped_column(String(60), primary_key=True)
+    ways: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

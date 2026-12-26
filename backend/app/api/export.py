@@ -4,6 +4,7 @@ import re
 from fastapi import APIRouter, Depends, HTTPException, Response
 
 from app.agent.chat import ChatView, PlanView, Variant
+from app.agent.state import TripBrief
 from app.api.chat import Chat, ConversationId, Session
 from app.auth import get_person
 from app.models import Trip
@@ -32,7 +33,7 @@ async def download_pdf(conversation_id: ConversationId, chat: Chat, session: Ses
     # In a thread, so that other people's answers do not wait for the page to be drawn.
     pdf = await asyncio.to_thread(render_trip, view.brief, variant, plan, view.outings)
     start, _ = travel_dates(variant)
-    place = re.sub(r"[^a-z0-9]+", "-", plain(view.brief.destination or "")).strip("-")
+    place = re.sub(r"[^a-z0-9]+", "-", plain(_place(view.brief))).strip("-")
     name = f"coala-{place or 'podroz'}-{start}.pdf"
     return Response(
         pdf,
@@ -42,6 +43,13 @@ async def download_pdf(conversation_id: ConversationId, chat: Chat, session: Ses
             "Cache-Control": "private, no-store",
         },
     )
+
+
+def _place(brief: TripBrief) -> str:
+    """ "Kopenhaga Oslo Bergen" for a route, for the name of the file."""
+    if brief.route:
+        return " ".join(stop.city.split(",")[0] for stop in brief.route)
+    return brief.destination or ""
 
 
 def _chosen(view: ChatView) -> Variant | None:

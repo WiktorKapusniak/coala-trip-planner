@@ -60,6 +60,7 @@ class NewMessage(BaseModel):
     destination: str | None = Field(None, max_length=100)
     tour: str | None = Field(None, pattern=r"^T\d+$")
     drop_tour: str | None = Field(None, pattern=r"^T\d+$")
+    route: str | None = Field(None, pattern=r"^R\d+$")
 
 
 class AiStatus(BaseModel):
@@ -81,12 +82,15 @@ async def ai_status(request: Request, session: Session, user_key: UserKey) -> Ai
 
 
 class TripSummary(BaseModel):
-    """One line on the list of trips. Place and dates come from the newest cards."""
+    """One line on the list of trips. Place and dates come from the chosen variant or the
+    newest cards."""
 
     id: uuid.UUID
     title: str | None
     updated_at: datetime
     destination: str | None = None
+    # Every stop, when the trip has more than one.
+    route: list[str] = []
     departure_date: date | None = None
     return_date: date | None = None
     people: int | None = None
@@ -127,13 +131,15 @@ async def list_conversations(session: Session, user_key: UserKey, chat: Chat) ->
     valid = await chat.with_valid_choice([trip for _, _, trip in rows if trip])
     summaries = []
     for conversation, saved, _ in rows:
-        brief = TripBrief.model_validate(saved or {})
+        # A choice settles loose dates, and only the note knows them. The cards were made before.
+        brief = valid.get(conversation.id) or TripBrief.model_validate(saved or {})
         summaries.append(
             TripSummary(
                 id=conversation.id,
                 title=conversation.title,
                 updated_at=conversation.updated_at,
                 destination=brief.destination,
+                route=[stop.city for stop in brief.route],
                 departure_date=brief.departure_date,
                 return_date=brief.return_date,
                 people=brief.adults and brief.adults + len(brief.children_ages),
@@ -191,6 +197,7 @@ async def send_message(
         message.destination,
         message.tour,
         message.drop_tour,
+        message.route,
     ):
         yield event
 

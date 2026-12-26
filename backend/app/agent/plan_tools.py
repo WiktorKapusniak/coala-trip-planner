@@ -1,9 +1,10 @@
 """Tools for what comes after the offers: matches, the user's choice and the plan of the days."""
 
 import re
-from collections.abc import Container
+from collections.abc import Container, Mapping
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
+from types import MappingProxyType
 from typing import Annotated, Any, Literal
 from urllib.parse import urlencode
 
@@ -26,6 +27,14 @@ from app.agent.opening import (
     said,
     sights_of,
 )
+from app.agent.route_plan import (
+    add_towns,
+    duration,
+    ride_item,
+    rides_of,
+    stops_for_model,
+    with_towns,
+)
 from app.agent.state import TripBrief, brief_of, searched_part
 from app.agent.tour_card import TourCard, outings_of
 from app.models import Proposal, Trip
@@ -33,7 +42,7 @@ from app.search.places import plain
 from app.search.providers.base import ProviderError
 from app.search.providers.openfootball import League, Match
 from app.search.repository import load_offers
-from app.search.schemas import FlightOffer
+from app.search.schemas import FlightOffer, RideOffer
 
 Kind = Literal["cheapest", "sensible", "comfortable"]
 Clock = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
@@ -57,6 +66,11 @@ class PlanItem(BaseModel):
     )
     tour: str | None = Field(
         None, description="Required for a tour added to the trip: its number, such as T1"
+    )
+    ride: str | None = Field(
+        None,
+        description="Required for a move to the next stop of a route: its number, such as X1. The "
+        "code writes how long it takes, so what may be short",
     )
     town: str | None = Field(
         None,
@@ -188,6 +202,8 @@ async def save_choice(context: AgentContext, brief: TripBrief, kind: Kind) -> tu
     first, last = _time_there(chosen)
     where = [f"{s.name}, {s.location_hint or 'no address'}" for s in chosen.stays]
     lines = [f"Saved: {kind}. They stay at {where[0]}."]
+    if chosen.more:
+        lines = [f"Saved: {kind}. The route:", *stops_for_model(chosen)]
     if chosen.after:
         lines.append(
             f"The tour starts {chosen.stay.check_out} and ends {chosen.after.check_in}. "
@@ -195,7 +211,8 @@ async def save_choice(context: AgentContext, brief: TripBrief, kind: Kind) -> tu
         )
     if chosen.flight:
         lines.append(f"They land {first:%Y-%m-%d %H:%M} and fly home {last:%Y-%m-%d %H:%M}.")
-    dates = {"departure_date": chosen.dates[0], "return_date": chosen.dates[1], "flex_days": 0}
+    start, end = chosen.note_dates
+    dates = {"departure_date": start, "return_date": end, "flex_days": 0}
     return "\n".join(lines), brief.model_copy(update=dates)
 
 
@@ -224,10 +241,14 @@ async def save_day_plan(days: list[PlanDay], runtime: Runtime) -> Command:
             # The organiser decides about the days of a longer tour, so code writes them.
             days = with_both_ends([d for d in days if d.day not in away], first, last)
             check_days(days, first, last, matches, outings, away)
+            days = with_towns(days, chosen)
             notes = await _check_hours(runtime, days, brief.destination or "")
         except ValueError as error:
             return answer(runtime, f"Not saved. {error}")
-        plan = build_plan(days, matches, brief.destination or "", chosen.flight, outings, away)
+        plan = build_plan(
+            days, matches, brief.destination or "", chosen.flight, outings, away, rides_of(chosen)
+        )
+        add_towns(plan, chosen)
         add_notes(plan, notes)
         trip.plan = plan
         await session.commit()
@@ -358,7 +379,7 @@ def _check_repeats(days: list[PlanDay]) -> None:
     for day in days:
         # Twice on one day is a walk back, not a repeat.
         for place, item in {plain(i.place): i for i in day.items}.items():
-            if not (item.again or item.tour or item.match):
+            if not (item.again or item.tour or item.match or item.ride):
                 seen.setdefault(place, (item.place, []))[1].append(day.day)
     repeated = [f"{name} on {', '.join(map(str, d))}" for name, d in seen.values() if len(d) > 1]
     if repeated:
@@ -437,6 +458,7 @@ def build_plan(
     flight: FlightOffer | None,
     outings: dict[str, TourCard],
     away: dict[date, dict[str, Any]],
+    rides: Mapping[str, RideOffer] = MappingProxyType({}),
 ) -> dict[str, Any]:
     """What the screen shows. Links and facts about matches are written by code, not the model."""
     result = []
@@ -444,7 +466,10 @@ def build_plan(
         items = []
         for item in day.items:
             if item.tour:
-                items.append(_outing(item, outings[item.tour], city))
+                items.append(_outing(item, outings[item.tour], item.town or city))
+                continue
+            if item.ride:
+                items.append(ride_item(rides[item.ride], item.hour))
                 continue
             match = Match.model_validate(matches[item.match]) if item.match else None
             items.append(
@@ -483,7 +508,7 @@ def _meals(text: str) -> str:
 
 def _outing(item: PlanItem, card: TourCard, city: str) -> dict[str, Any]:
     """The seller confirms the hour, so the plan must not look more certain than it is."""
-    hours = f"Trwa do {_duration(card.minutes)}. " if card.minutes else ""
+    hours = f"Trwa do {duration(card.minutes)}. " if card.minutes else ""
     # An address says more than the name of a sight, and it already has the city.
     where = card.meeting_point
     return {
@@ -493,11 +518,6 @@ def _outing(item: PlanItem, card: TourCard, city: str) -> dict[str, Any]:
         "place": where or item.place,
         "map_url": _map_url(where or item.place, "" if where else city),
     }
-
-
-def _duration(minutes: int) -> str:
-    parts = (f"{minutes // 60} h" if minutes >= 60 else "", f"{minutes % 60} min")
-    return " ".join(p for p in parts if p and p != "0 min")
 
 
 def _fact(hour: str | None, what: str, note: str | None = None) -> dict[str, Any]:

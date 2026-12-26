@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { listTrips } from "@/lib/api";
-import { ago, cityOf, days, day, plural } from "@/lib/format";
+import { ago, cityOf, days, day, plural, routeOf } from "@/lib/format";
 import type { Photo as PhotoData, TripSummary } from "@/lib/types";
 import { usePhoto } from "@/lib/use-photo";
 import { Account } from "./account";
@@ -206,7 +206,7 @@ function facts(trip: TripSummary): string {
 }
 
 const name = (trip: TripSummary) =>
-  trip.destination ? cityOf(trip.destination) : (trip.title ?? "Rozmowa bez tytułu");
+  trip.route.length ? routeOf(trip.route) : trip.destination ? cityOf(trip.destination) : (trip.title ?? "Rozmowa bez tytułu");
 
 /** The nearest trip that has a chosen variant and is not over. Dates compare as text. */
 function nextTrip(trips: TripSummary[], today: string): TripSummary | undefined {

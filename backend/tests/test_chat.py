@@ -521,6 +521,9 @@ async def test_choice_on_flexible_dates_survives_new_questions(talk):
     view = (await chat.say("Wybieram ten", choice="sensible"))[-1]["view"]
     assert {k: view["brief"][k] for k in dates} == dates
     assert view["brief"]["flex_days"] == 0
+    # The list shows the days of the choice, not the ones from before it.
+    [listed] = (await chat.client.get("/api/conversations")).json()
+    assert listed["departure_date"] == view["brief"]["departure_date"]
     assert (await chat.say("a jest mecz?"))[-1]["view"]["chosen"]["kind"] == "sensible"
     assert (await chat.say("jednak dzień później"))[-1]["view"]["chosen"] is None
 

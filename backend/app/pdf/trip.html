@@ -40,6 +40,7 @@
 {% endmacro %}
 
 {% set city, _, country = place.partition(", ") %}
+{% if route %}{% set city, country = route, "" %}{% endif %}
 <!doctype html>
 <html lang="pl">
 <head>
@@ -74,8 +75,22 @@
     {{ price_row("Loty", flight.seller, flight.total_price, flight.currency, flight.url) }}
     {% endif %}
     {% for stay in stays %}
+    {% if route %}
+    {% set label = "Nocleg, " ~ (stay.city | town) %}
+    {% else %}
     {% set label = "Nocleg" if loop.length == 1 else ["Nocleg przed wycieczką", "Nocleg po wycieczce"][loop.index0] %}
+    {% endif %}
     {{ price_row(label, stay.seller, stay.total_price, stay.currency, stay.url) }}
+    {% endfor %}
+    {% for ride in rides %}
+    {% if ride.price_known %}
+    {{ price_row(ride | ride_name, ride.seller, ride.total_price, ride.currency, ride.url) }}
+    {% else %}
+    <tr>
+      <td>{{ link(ride.url, ride | ride_name) }} <span class="muted">{{ ride.seller }}</span></td>
+      <td class="price muted">{{ "koszt auta osobno" if ride.mode == "car" else "cena u przewoźnika" }}</td>
+    </tr>
+    {% endif %}
     {% endfor %}
     {% for tour in tours %}
     {{ price_row(tour.name, tour.seller, tour.total_price, tour.currency, tour.url) }}
@@ -93,6 +108,9 @@
   <p class="muted small">
     Ceny za wszystkich, sprawdzone {{ checked_at | checked }}. U sprzedawcy mogą się zmienić.
     Nie obejmują dojazdu z lotniska, opłaty miejscowej ani jedzenia.
+    {% if rides | rejectattr("price_known") | list %}
+    Suma nie zawiera przejazdów, przy których nie ma kwoty.
+    {% endif %}
     {% if tours %}
     Cena wycieczki to najtańsza opcja. Zależy od dnia i wielkości grupy.
     {% endif %}
@@ -129,10 +147,23 @@
 </section>
 {% endif %}
 
+{% if rides %}
+<section class="stay">
+  <h2>Przejazdy</h2>
+  {% for ride in rides %}
+  <h3>{{ link(ride.url, ride | ride_name) }}</h3>
+  <p>{{ ride.day | weekday }}, {{ ride.day | day }}, {{ ride | ride_time }}</p>
+  <p class="muted">
+    {{ ride.seller }}{% if ride.from_place %}, z: {{ ride.from_place }}{% endif %}{% if ride.to_place %}, do: {{ ride.to_place }}{% endif %}
+  </p>
+  {% endfor %}
+</section>
+{% endif %}
+
 <section class="stay">
   <h2>{{ "Nocleg" if stays | length == 1 else "Noclegi" }}</h2>
   {% for stay in stays %}
-  <h3>{{ stay.name }}</h3>
+  <h3>{% if route %}{{ stay.city | town }}: {% endif %}{{ stay.name }}</h3>
   <p>
     {{ period(stay.check_in, stay.check_out) }},
     {{ plural((stay.check_out - stay.check_in).days, "noc", "noce", "nocy") }}
@@ -142,7 +173,7 @@
     {% if stay.stars %}{{ plural(stay.stars, "gwiazdka", "gwiazdki", "gwiazdek") }}, {% endif %}
     {% if stay.rating %}ocena {{ stay.rating | string | replace(".", ",") }}{% else %}bez ocen gości{% endif %},
     {% if stay.location_hint %}{{ stay.location_hint }}, {% endif %}
-    {{ link(map_url(stay.name, place), "zobacz na mapie") }}
+    {{ link(map_url(stay.name, stay.city or place), "zobacz na mapie") }}
   </p>
   {% endfor %}
   {% if not plan %}

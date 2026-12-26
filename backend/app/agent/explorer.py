@@ -138,7 +138,7 @@ async def _with_stay(
     flight = place.flight
     check_in, check_out = flight.dates if flight else (trip.departure_date, trip.return_date)
     query = trip.model_copy(update={"destination": name}).stay_query(check_in, check_out, RATING)
-    stay = _typical((await engine.stays(query)).offers)
+    stay = typical((await engine.stays(query)).offers)
     if stay is None:
         return None
     known = {"name": name, "city": place.city, "country": place.country}
@@ -155,7 +155,7 @@ async def _with_stay(
     )
 
 
-def _typical(stays: list[StayOffer]) -> StayOffer | None:
+def typical(stays: list[StayOffer]) -> StayOffer | None:
     """The cheapest one that many guests rated well, close to the later sensible variant."""
     known = [s for s in stays if (s.reviews or 0) >= MIN_REVIEWS]
     return min(known, key=lambda s: s.total_price, default=None)

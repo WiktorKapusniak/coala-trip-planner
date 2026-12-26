@@ -1,11 +1,24 @@
-import { checkedAt as checked, day, money, nights, plural, safeUrl } from "@/lib/format";
+import { Fragment } from "react";
+import {
+  checkedAt as checked,
+  cityOf,
+  day,
+  duration,
+  money,
+  nights,
+  plural,
+  safeUrl,
+  weekday,
+} from "@/lib/format";
+import { hoursOf, nameOf, priceOf, staysOf } from "@/lib/route";
 import { describeStay, whereabouts } from "@/lib/stay";
-import type { StayOffer, Tour, Variant } from "@/lib/types";
+import type { RideOffer, StayOffer, Tour, Variant } from "@/lib/types";
 import { Dialog } from "./dialog";
+import { Icon } from "./icon";
 import { Legs } from "./legs";
 import { OfferLink } from "./offer-link";
 import { SellerPhoto } from "./seller-photo";
-import { ExtraMoney, Facts, NAMES, Rating } from "./variant-parts";
+import { Conditions, ExtraMoney, Facts, NAMES, Rating } from "./variant-parts";
 
 type Props = {
   variant: Variant;
@@ -19,7 +32,8 @@ type Props = {
 
 /** Everything about one variant, with the links to the sellers. */
 export function VariantDetails({ variant, outings, checkedAt, onClose, children }: Props) {
-  const { flight, stay, after, tour } = variant;
+  const { flight, stay, after, tour, rides } = variant;
+  const stays = staysOf(variant);
   const name = NAMES[variant.kind];
   return (
     <Dialog label={`Wariant ${name.toLowerCase()}`} onClose={onClose}>
@@ -37,8 +51,24 @@ export function VariantDetails({ variant, outings, checkedAt, onClose, children 
           </div>
         )}
 
-        <Stay stay={stay} />
-        <Facts variant={variant} />
+        {stays.length ? (
+          <>
+            <div className="pt-4">
+              <Facts variant={variant} />
+            </div>
+            {stays.map((one, index) => (
+              <Fragment key={index}>
+                {rides[index - 1] && <Ride ride={rides[index - 1]} />}
+                <Stay stay={one} withConditions />
+              </Fragment>
+            ))}
+          </>
+        ) : (
+          <>
+            <Stay stay={stay} />
+            <Facts variant={variant} />
+          </>
+        )}
         {tour && (
           <div className="border-t border-line py-4">
             <h3 className="font-semibold text-pretty">{tour.name}</h3>
@@ -64,7 +94,21 @@ export function VariantDetails({ variant, outings, checkedAt, onClose, children 
             ) : (
               <OfferLink label="Zobacz lot" offer={flight} />
             ))}
-          <OfferLink label={after ? "Pierwszy nocleg" : "Zobacz nocleg"} offer={stay} />
+          {stays.map((one, index) => (
+            <Fragment key={index}>
+              {rides[index - 1] && (
+                <OfferLink
+                  label={nameOf(rides[index - 1])}
+                  offer={rides[index - 1]}
+                  price={priceOf(rides[index - 1])}
+                />
+              )}
+              <OfferLink label={`Nocleg ${cityOf(one.city ?? one.name)}`} offer={one} />
+            </Fragment>
+          ))}
+          {!stays.length && (
+            <OfferLink label={after ? "Pierwszy nocleg" : "Zobacz nocleg"} offer={stay} />
+          )}
           {tour && <OfferLink label="Zobacz wycieczkę" offer={tour} />}
           {after && <OfferLink label="Drugi nocleg" offer={after} />}
           {outings.map((card) => (
@@ -83,7 +127,36 @@ export function VariantDetails({ variant, outings, checkedAt, onClose, children 
   );
 }
 
-function Stay({ stay }: { stay: StayOffer }) {
+function Ride({ ride }: { ride: RideOffer }) {
+  const about = [
+    hoursOf(ride),
+    ride.departure && duration(ride.minutes),
+    ride.changes != null &&
+      (ride.changes
+        ? plural(ride.changes, "przesiadka", "przesiadki", "przesiadek")
+        : "bez przesiadek"),
+    ride.seller,
+  ];
+  return (
+    <div className="flex gap-3 rounded-[1.375rem] bg-fill p-4">
+      <Icon name={ride.mode} size={24} weight={1.8} />
+      <div className="min-w-0 flex-1 text-small">
+        <h3 className="text-body font-semibold text-pretty">{nameOf(ride)}</h3>
+        <p className="text-pretty text-soft">
+          {[weekday(ride.day), ...about].filter(Boolean).join(", ")}
+        </p>
+        {(ride.from_place || ride.to_place) && (
+          <p className="text-pretty text-soft">
+            {[ride.from_place, ride.to_place].filter(Boolean).join(" – ")}
+          </p>
+        )}
+        <p className="mt-1 font-semibold tabular-nums">{priceOf(ride)}</p>
+      </div>
+    </div>
+  );
+}
+
+function Stay({ stay, withConditions = false }: { stay: StayOffer; withConditions?: boolean }) {
   return (
     <div className="pt-4 pb-3">
       <SellerPhoto url={stay.image_url} className="mb-4 aspect-video w-full rounded-[1.375rem] bg-fill">
@@ -99,8 +172,10 @@ function Stay({ stay }: { stay: StayOffer }) {
         </div>
       </div>
       <p className="mt-2.5 text-small text-soft">
+        {withConditions && stay.city && `${cityOf(stay.city)}, `}
         {day(stay.check_in)} – {day(stay.check_out)}, {nights(stay.check_in, stay.check_out)}
       </p>
+      {withConditions && <Conditions stay={stay} />}
     </div>
   );
 }

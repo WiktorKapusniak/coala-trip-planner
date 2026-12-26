@@ -1,9 +1,8 @@
 "use client";
 
 import { useRef } from "react";
-import { summary, when } from "@/lib/brief";
-import { STAGE_NAMES, stagesOf } from "@/lib/cards";
-import { cityOf } from "@/lib/format";
+import { placeOf, summary, when } from "@/lib/brief";
+import { isChoice, STAGE_NAMES, stagesOf } from "@/lib/cards";
 import type { ChatView, Stage } from "@/lib/types";
 import type { useChat } from "@/lib/use-chat";
 import { IconButton } from "./button";
@@ -28,7 +27,7 @@ export function PhoneHeader(props: Props) {
   const { chat, view, cards, trip, onPick, onTalk, onNew, onTrips } = props;
   const menu = useRef<HTMLDivElement>(null);
   const brief = view?.brief;
-  const title = brief && [brief.destination && cityOf(brief.destination), when(brief)];
+  const title = brief && [placeOf(brief), when(brief)];
   const stages = stagesOf(view?.entries ?? [], cards.making).filter(({ ready }) => ready);
   const choose = (action: () => void) => {
     menu.current?.hidePopover();
@@ -37,7 +36,7 @@ export function PhoneHeader(props: Props) {
   return (
     <header className="absolute inset-x-3 top-[max(0.75rem,env(safe-area-inset-top))] z-20 flex items-center gap-2 lg:hidden">
       {/* What scrolls under the buttons fades out before it reaches the clock. */}
-      {(!trip || cards.stage === "ideas") && (
+      {(!trip || isChoice(cards.stage)) && (
         <div
           aria-hidden
           className="pointer-events-none absolute -inset-x-3 -top-15 -z-10 h-35 bg-linear-to-b from-white from-60% to-transparent"
