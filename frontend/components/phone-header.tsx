@@ -5,12 +5,14 @@ import { summary, when } from "@/lib/brief";
 import { STAGE_NAMES, stagesOf } from "@/lib/cards";
 import { cityOf } from "@/lib/format";
 import type { ChatView, Stage } from "@/lib/types";
+import type { useChat } from "@/lib/use-chat";
 import { IconButton } from "./button";
 import { Icon } from "./icon";
 import { Koala } from "./logo";
 import { TripNote } from "./trip-note";
 
 type Props = {
+  chat: ReturnType<typeof useChat>;
   view: ChatView | null;
   cards: { making: Stage | null; stage: Stage | null };
   /** The trip is on the screen, not the conversation. */
@@ -22,7 +24,8 @@ type Props = {
 };
 
 /** Floats over the photo. The pill in the middle is the way between the conversation and the trip. */
-export function PhoneHeader({ view, cards, trip, onPick, onTalk, onNew, onTrips }: Props) {
+export function PhoneHeader(props: Props) {
+  const { chat, view, cards, trip, onPick, onTalk, onNew, onTrips } = props;
   const menu = useRef<HTMLDivElement>(null);
   const brief = view?.brief;
   const title = brief && [brief.destination && cityOf(brief.destination), when(brief)];
@@ -80,7 +83,7 @@ export function PhoneHeader({ view, cards, trip, onPick, onTalk, onNew, onTrips 
             <p className="mb-2.5 text-small text-soft">
               {summary(brief) ? "Co już wiadomo" : "Co jest do ustalenia"}
             </p>
-            <TripNote brief={brief} />
+            <TripNote brief={brief} chat={chat} />
           </div>
         )}
       </div>

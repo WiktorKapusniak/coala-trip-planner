@@ -4,6 +4,7 @@ import type { useChat } from "@/lib/use-chat";
 import { useTurnScroll } from "@/lib/use-turn-scroll";
 import { Button } from "./button";
 import { Icon } from "./icon";
+import { NextSteps } from "./next-steps";
 import { Steps } from "./steps";
 
 type Props = {
@@ -70,6 +71,7 @@ export function Conversation({ chat, open, onOpen, className = "" }: Props) {
         </div>
       )}
       {draft && <Bubble text={draft} />}
+      <NextSteps chat={chat} />
       {busy && !draft && <Steps steps={steps} />}
       {error && (
         <div

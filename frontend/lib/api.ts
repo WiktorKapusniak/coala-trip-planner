@@ -1,9 +1,25 @@
 import { authHeaders } from "./auth";
 import { SERVER } from "./server";
-import type { AiStatus, ChatEvent, ChatView, Me, Photo, Pressed, TripSummary } from "./types";
+import type {
+  AiStatus,
+  ChatEvent,
+  ChatView,
+  Me,
+  NoteEdit,
+  Photo,
+  Pressed,
+  Profile,
+  TripSummary,
+  Usual,
+} from "./types";
 
 export class ApiError extends Error {
-  constructor(path: string, readonly status: number) {
+  /** `reason` is a sentence for the user, when the server gave one. */
+  constructor(
+    path: string,
+    readonly status: number,
+    readonly reason: string | null = null,
+  ) {
     super(`${path}: ${status}`);
   }
 }
@@ -12,8 +28,13 @@ export class ApiError extends Error {
 async function request(path: string, init?: RequestInit): Promise<Response> {
   const headers = { ...init?.headers, ...(await authHeaders()) };
   const response = await fetch(SERVER + path, { ...init, headers });
-  if (!response.ok) throw new ApiError(path, response.status);
+  if (!response.ok) throw new ApiError(path, response.status, await reasonOf(response));
   return response;
+}
+
+async function reasonOf(response: Response): Promise<string | null> {
+  const body = await response.json().catch(() => null);
+  return typeof body?.detail === "string" ? body.detail : null;
 }
 
 async function json<T>(path: string, init?: RequestInit): Promise<T> {
@@ -30,6 +51,21 @@ export const readPhoto = (place: string, near?: string) =>
 export const readAiStatus = () => json<AiStatus>("/api/ai");
 export const readChat = (id: string) => json<ChatView>(`/api/conversations/${id}`);
 export const startChat = () => json<ChatView>("/api/conversations", { method: "POST" });
+
+const sent = (method: string, body: object): RequestInit => ({
+  method,
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+export const changeNote = (id: string, edit: NoteEdit) =>
+  json<ChatView>(`/api/conversations/${id}/note`, sent("PATCH", edit));
+
+export const readProfile = () => json<Profile>("/api/profile");
+
+/** Without `usual` the app learns it from the last trip again. */
+export const saveProfile = (usual: Usual | null, rejected: Profile["rejected"]) =>
+  json<Profile>("/api/profile", sent("PUT", { usual, rejected }));
 
 export const sendMessage = (id: string, text: string, pressed?: Pressed) =>
   listen(id, "messages", { text, ...pressed });
