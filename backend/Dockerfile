@@ -11,5 +11,5 @@ RUN uv sync --frozen --no-dev
 COPY alembic.ini ./
 COPY migrations ./migrations
 COPY app ./app
-# Render chooses the port. A stop waits until the agent finishes the answer it is writing.
+# Render chooses the port. A stop waits for the answer being written, if the hosting allows it.
 CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --timeout-graceful-shutdown 90"]
