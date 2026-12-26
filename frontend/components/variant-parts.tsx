@@ -29,10 +29,12 @@ export function Rating({ stay }: { stay: StayOffer }) {
   );
 }
 
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 type Fact = { icon: IconName; text: string; strong?: boolean };
 
 /** What somebody would be cross about if they learned it after paying. */
-function warningsOf({ flight, over_budget, currency }: Variant): Fact[] {
+function warningsOf({ flight, over_budget, currency, cautions }: Variant): Fact[] {
   const found: Fact[] = [];
   if (over_budget)
     found.push({ icon: "warning", text: `${money(over_budget, currency)} ponad budżet` });
@@ -44,7 +46,8 @@ function warningsOf({ flight, over_budget, currency }: Variant): Fact[] {
   const end = flight?.inbound.at(-1)?.to_airport;
   if (end && end !== start)
     found.push({ icon: "warning", text: `Wylot z ${start}, a powrót na ${end}` });
-  return found.map((fact) => ({ ...fact, strong: true }));
+  const serious = found.map((fact) => ({ ...fact, strong: true }));
+  return [...serious, ...cautions.map((text): Fact => ({ icon: "warning", text: capital(text) }))];
 }
 
 export function Facts({ variant }: { variant: Variant }) {

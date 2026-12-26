@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { readChat, retryAnswer, sendMessage, startChat } from "./api";
-import type { ChatEvent, ChatView, Pressed, Stage, Step } from "./types";
+import { changeNote, readChat, retryAnswer, sendMessage, startChat } from "./api";
+import type { ChatEvent, ChatView, NoteEdit, Pressed, Stage, Step } from "./types";
 
 const BROKEN = "Ostatnia odpowiedź się urwała. Rozmowa i wyniki są zapisane.";
 const LOST = "Połączenie z serwerem się urwało. Odśwież stronę za chwilę, odpowiedź może już tam być.";
@@ -16,6 +16,7 @@ export function useChat() {
   const [making, setMaking] = useState<Stage | null>(null); // the cards the agent works on
   const [asked, setAsked] = useState(false); // something was sent since the trip was opened
   const [pressed, setPressed] = useState<Pressed | null>(null); // a card button, not saved yet
+  const [changed, setChanged] = useState(false); // the note, and the agent has not read it yet
   const [error, setError] = useState<string | null>(null);
   const [canRetry, setCanRetry] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -57,6 +58,17 @@ export function useChat() {
   const send = (text: string, pressed?: Pressed) =>
     run(text, (id) => sendMessage(id, text, pressed), pressed);
 
+  /** Changes the note without the agent, who reads it with the next message. */
+  async function change(edit: NoteEdit) {
+    if (!view) return;
+    const mine = session.current;
+    const saved = await changeNote(view.id, edit);
+    if (session.current !== mine) return;
+    // The question may be about what the user has just filled in.
+    setView({ ...saved, answers: [] });
+    setChanged(true);
+  }
+
   const retry = () => run(null, retryAnswer);
 
   async function run(
@@ -72,6 +84,7 @@ export function useChat() {
     setSteps([]);
     setMaking(null);
     setAsked(true);
+    setChanged(false);
     setError(null);
     setCanRetry(false);
     setDraft("");
@@ -130,6 +143,7 @@ export function useChat() {
     setSteps([]);
     setMaking(null);
     setAsked(false);
+    setChanged(false);
     setError(null);
     setCanRetry(false);
     setBusy(false);
@@ -145,11 +159,13 @@ export function useChat() {
     steps,
     making,
     asked,
+    changed,
     error,
     canRetry,
     busy,
     loading,
     send,
+    change,
     retry,
     open,
     reset,

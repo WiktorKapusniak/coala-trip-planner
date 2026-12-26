@@ -4,6 +4,7 @@ import { useState } from "react";
 import { summary } from "@/lib/brief";
 import { stagesOf, titleOf } from "@/lib/cards";
 import { cityOf, days, plural } from "@/lib/format";
+import { nextSteps, searchAgain } from "@/lib/next-steps";
 import { photoOfTheDay } from "@/lib/start-photos";
 import type { Brief, ChatView, Entry, Stage } from "@/lib/types";
 import type { useChat } from "@/lib/use-chat";
@@ -12,6 +13,7 @@ import { Button } from "./button";
 import { DayPlan } from "./day-plan";
 import { DestinationList } from "./destination-list";
 import { Icon } from "./icon";
+import { NextSteps } from "./next-steps";
 import { Photo } from "./photo";
 import { ProposalCards } from "./proposal-cards";
 import { CardsSkeleton } from "./skeletons";
@@ -47,7 +49,7 @@ export function TripPanel({ chat, view, cards, index, onPick, onTalk, className 
   const photo = usePhoto(place);
 
   if (chat.loading) return <LoadingTrip className={className} />;
-  if (!stage) return <NothingYet brief={view?.brief} className={className} />;
+  if (!stage) return <NothingYet chat={chat} className={className} />;
 
   const plain = stage === "ideas" || (stage === "plan" && !place);
   const tabs = (
@@ -58,7 +60,12 @@ export function TripPanel({ chat, view, cards, index, onPick, onTalk, className 
       glass={!plain}
     />
   );
-  const heading = headingOf(stage, entry, place, view?.brief);
+  // Cards for another place are only for reading, and so is what is written over them.
+  const old = entry?.proposal && place !== view?.brief.destination;
+  const heading = {
+    ...headingOf(stage, entry, place, view?.brief),
+    note: view && !old && <TripNote brief={view.brief} chat={chat} />,
+  };
   return (
     <main
       // A new step starts at the top.
@@ -103,8 +110,9 @@ function Cards({ chat, view, entry, place }: CardsProps) {
         onSend={newest ? send : undefined}
       />
     );
-  if (entry.proposal)
-    return (
+  if (entry.proposal) {
+    const { label, text } = searchAgain(brief);
+    const cards = (
       <ProposalCards
         trip={view.id}
         proposal={entry.proposal}
@@ -112,9 +120,25 @@ function Cards({ chat, view, entry, place }: CardsProps) {
         outings={outings}
         busy={busy}
         pressed={newest && pressed && "choice" in pressed ? pressed.choice : undefined}
-        onChoose={newest ? (message, choice) => send(message, { choice }) : undefined}
+        onChoose={
+          newest && !view.search_needed ? (message, choice) => send(message, { choice }) : undefined
+        }
       />
     );
+    return isOutdated(chat, entry) ? (
+      <>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-card bg-fill p-4 pl-5">
+          <p className="text-pretty">Te ceny są sprzed zmiany notatki.</p>
+          <Button onClick={() => send(text)} className="max-sm:w-full">
+            {label}
+          </Button>
+        </div>
+        {cards}
+      </>
+    ) : (
+      cards
+    );
+  }
   if (entry.tours)
     return (
       <TourCards
@@ -135,6 +159,11 @@ function Cards({ chat, view, entry, place }: CardsProps) {
   return null;
 }
 
+/** Prices from before a change of the note cannot be chosen, only checked again. */
+const isOutdated = ({ view, busy }: Chat, entry: Entry | undefined) =>
+  Boolean(entry?.proposal && view?.search_needed && !busy) &&
+  entry === view?.entries.findLast((other) => other.proposal);
+
 /** On a phone the conversation is not in sight, so its last words stand above the cards. */
 function Latest({ chat, index, onTalk }: Pick<Props, "chat" | "index" | "onTalk">) {
   const { view, pending, draft, steps, busy, error, canRetry, retry } = chat;
@@ -143,7 +172,9 @@ function Latest({ chat, index, onTalk }: Pick<Props, "chat" | "index" | "onTalk"
   const said = pending ? [] : entries.slice(asked + 1).filter((entry) => entry.role === "assistant");
   // Older cards have nothing to do with the last words.
   const text = draft || (index < 0 || index > asked ? said.map((entry) => entry.text).join("\n\n") : "");
-  if (!text && !busy && !error) return null;
+  // The cards have that button then.
+  const asks = nextSteps(chat).length > 0 && !isOutdated(chat, entries[index]);
+  if (!text && !busy && !error && !asks) return null;
   return (
     <div className="flex flex-col gap-3 px-5 pt-4 lg:hidden">
       {text && (
@@ -152,6 +183,7 @@ function Latest({ chat, index, onTalk }: Pick<Props, "chat" | "index" | "onTalk"
           <span className="sr-only">. Otwórz rozmowę</span>
         </button>
       )}
+      {asks && <NextSteps chat={chat} />}
       {busy && !draft && <Steps steps={steps} className="bg-fill" />}
       {error && (
         <div role="alert" className="flex flex-col items-start gap-3 rounded-card bg-fill p-4.5">
@@ -197,7 +229,8 @@ function headingOf(
 }
 
 /** Wide screens only: a phone shows the conversation until there are some cards. */
-function NothingYet({ brief, className }: { brief: Brief | undefined; className: string }) {
+function NothingYet({ chat, className }: { chat: Chat; className: string }) {
+  const brief = chat.view?.brief;
   const [today] = useState(photoOfTheDay);
   const place = brief?.destination ?? null;
   const photo = usePhoto(place);
@@ -216,7 +249,7 @@ function NothingYet({ brief, className }: { brief: Brief | undefined; className:
           <p className="mt-1.5 max-w-[34em] font-medium text-pretty">
             Tu zobaczysz miejsca, ceny i plan. Na razie ustalamy szczegóły.
           </p>
-          {brief && <TripNote brief={brief} className="mt-5" />}
+          {brief && <TripNote brief={brief} chat={chat} className="mt-5" />}
         </div>
       </div>
     </main>
