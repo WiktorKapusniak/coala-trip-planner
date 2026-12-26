@@ -105,6 +105,32 @@ async def test_awarded_view_instead_of_an_unfit_picture(own):
     assert await commons(Wikimedia(own, others[0])) is None
 
 
+async def test_article_without_coordinates():
+    """Matera has none. There the country in the title says that it is the right place."""
+    source = Wikimedia(file("Main.jpg"))
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.host != "en.wikipedia.org":
+            return source(request)
+        pages = [{"title": "Catania", "pageimage": "Main.jpg"}]
+        moved = [{"from": "Catania, Italy", "to": "Catania"}]
+        redirects = moved if "Italy" in request.url.params["titles"] else []
+        return httpx.Response(200, json={"query": {"pages": pages, "redirects": redirects}})
+
+    photo = await commons(answer)
+    assert photo is not None and photo.page.endswith("Main.jpg")
+    assert await commons(answer, Subject("Catania", "Australia", 37.5, 15.09)) is None
+
+
+async def test_sight_without_an_article():
+    beach = Subject("Playa de Papagayo", "Spain", 28.84, -13.79, True)
+    source = Wikimedia(None, file("Playa de Papagayo.jpg"), file("Beach.jpg", awards="quality"))
+    photo = await commons(source, beach)
+    assert photo is not None and photo.page.endswith("Beach.jpg")
+    assert source.asked[-1]["gsrsearch"] == '"Playa de Papagayo" nearcoord:200km,28.84,-13.79'
+    assert len(source.asked) == 2
+
+
 async def test_place_with_that_name_only_far_away():
     here = Subject("Catania", "Italy", 50.0, 20.0)
     assert await commons(Wikimedia(file("Main.jpg")), here) is None
@@ -125,7 +151,8 @@ async def test_limit_of_questions_is_waited_for(monkeypatch):
         await commons(lambda _: httpx.Response(429))
 
 
-async def test_busy_wikimedia_is_an_error():
+async def test_busy_wikimedia_is_an_error(monkeypatch):
+    monkeypatch.setattr("app.photos.commons.SHORT_WAIT", 0)
     busy = {"error": {"code": "cirrussearch-too-busy-error"}}
     with pytest.raises(ProviderError, match="too-busy"):
         await commons(lambda _: httpx.Response(200, json=busy))

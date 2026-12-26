@@ -1,7 +1,8 @@
 """Photos from Wikimedia Commons, free and without a key.
 
 Wikipedia knows where a place is and which picture stands for it. When that one is a collage or too
-small, a photo awarded by the community and taken nearby takes its place.
+small, a photo awarded by the community and taken nearby takes its place, and then any with the name
+of the place.
 """
 
 import asyncio
@@ -21,6 +22,7 @@ HEADERS = {"User-Agent": "trip-photos/1.0 (python-httpx)"}
 AWARDED = "haswbstatement:P6731=Q63348049|P6731=Q63348069"
 # They allow about ten questions a minute and then say how long to wait.
 LONGEST_WAIT = 60
+SHORT_WAIT = 5
 
 # Commons keeps ready thumbnails only in some widths, and these are among them.
 WIDTHS = (960, 1280, 1920, 3840)
@@ -51,47 +53,58 @@ class CommonsPhotos:
 
     async def find(self, subject: Subject) -> Photo | None:
         try:
-            page = await self._page(subject)
-            if page is None:
-                return None
-            if name := page.get("pageimage"):
-                own = await self._files({"titles": f"File:{name}"})
+            picture, point = await self._article(subject)
+            if picture:
+                own = await self._files({"titles": f"File:{picture}"})
                 if own and _fits(own[0]):
                     return _photo(own[0])
-            point = page["coordinates"][0]
-            awarded = await self._files(
-                {
-                    "generator": "search",
-                    "gsrnamespace": 6,
-                    "gsrlimit": 50,
-                    # Only one word: with OR between more of them the other conditions find nothing.
-                    "gsrsearch": f"view nearcoord:10km,{point['lat']},{point['lon']} {AWARDED}",
-                }
-            )
-            views = [file for file in awarded if VIEW.search(file["title"]) and _fits(file)]
-            # The best award first. max() keeps the order of the search for the rest.
-            best = max(views, key=_is_featured, default=None)
+            # The name keeps out the next town along the coast. Only one phrase: with OR between
+            # more of them the other conditions find nothing.
+            name = f'"{subject.name.replace('"', "")}"'
+            if point:
+                here = f"nearcoord:10km,{point[0]},{point[1]}"
+                awarded = await self._search(f"{name} {here} {AWARDED}")
+                if best := _best(awarded, views_only=True):
+                    return _photo(best)
+            here = f"nearcoord:{subject.reach_km}km,{subject.latitude},{subject.longitude}"
+            named = await self._search(f"{name} {here}")
+            # A beach in the title is enough for that beach. The name of a city is in every title.
+            best = _best(named, views_only=not subject.sight)
             return _photo(best) if best else None
         except (KeyError, IndexError, TypeError, ValueError, AttributeError) as error:
             raise ProviderError("Wikimedia: unexpected answer") from error
 
-    async def _page(self, subject: Subject) -> dict[str, Any] | None:
-        """The article about the place, which has to be about the right one of the same name."""
-        titles = [subject.name]
-        if subject.country and not subject.sight:
-            titles.insert(0, f"{subject.name}, {subject.country}")  # "Split" alone is a list
+    async def _article(self, subject: Subject) -> tuple[str | None, tuple[float, float] | None]:
+        """The main picture of the article about the place, and where the place is."""
+        # "Split" alone is a list of meanings. The country also tells the right one from the others.
+        exact = f"{subject.name}, {subject.country}"
         answer = await self._get(
             WIKIPEDIA,
             {
-                "titles": "|".join(titles),
+                "titles": subject.name if subject.sight else f"{exact}|{subject.name}",
                 "redirects": 1,
                 "prop": "coordinates|pageimages",
                 "piprop": "name",
             },
         )
-        points = [(p, p["coordinates"][0]) for p in _pages(answer) if p.get("coordinates")]
-        near = [page for page, point in points if subject.is_near(point["lat"], point["lon"])]
-        return next((page for page in near if page.get("pageimage")), near[0] if near else None)
+        moved = {r["from"]: r["to"] for r in answer.get("query", {}).get("redirects", [])}
+        point = None if subject.sight else (subject.latitude, subject.longitude)
+        picture = None
+        for page in _pages(answer):
+            if places := page.get("coordinates"):
+                found = (places[0]["lat"], places[0]["lon"])
+                if not subject.is_near(*found):
+                    continue
+                point = found
+            elif subject.sight or page["title"] != moved.get(exact, exact):
+                continue  # nothing says that it is the right place
+            picture = picture or page.get("pageimage")
+        return picture, point
+
+    async def _search(self, words: str) -> list[dict[str, Any]]:
+        return await self._files(
+            {"generator": "search", "gsrnamespace": 6, "gsrlimit": 50, "gsrsearch": words}
+        )
 
     async def _files(self, question: dict[str, Any]) -> list[dict[str, Any]]:
         answer = await self._get(
@@ -111,21 +124,23 @@ class CommonsPhotos:
         params = {"action": "query", "format": "json", "formatversion": 2, **params}
         try:
             async with self._turn:
-                response = await self._ask(url, params)
-                if response.status_code == 429:
-                    wait = int(response.headers.get("Retry-After", 5))
-                    await asyncio.sleep(min(wait, LONGEST_WAIT))
-                    response = await self._ask(url, params)
-            response.raise_for_status()
-            answer = response.json()
+                answer = await self._ask(url, params)
+                if "error" in answer:
+                    await asyncio.sleep(min(answer.get("wait", SHORT_WAIT), LONGEST_WAIT))
+                    answer = await self._ask(url, params)
         except (httpx.HTTPError, ValueError) as error:
             raise ProviderError("Wikimedia does not answer") from error
-        if "error" in answer:  # "too busy" comes with the status 200
+        if "error" in answer:
             raise ProviderError(f"Wikimedia: {answer['error'].get('code')}")
         return answer
 
-    async def _ask(self, url: str, params: dict[str, Any]) -> httpx.Response:
-        return await self._client.get(url, params=params, headers=HEADERS, timeout=15)
+    async def _ask(self, url: str, params: dict[str, Any]) -> dict[str, Any]:
+        response = await self._client.get(url, params=params, headers=HEADERS, timeout=15)
+        if response.status_code == 429:
+            wait = int(response.headers.get("Retry-After", SHORT_WAIT))
+            return {"error": {"code": "too many questions"}, "wait": wait}
+        response.raise_for_status()
+        return response.json()  # a busy search answers with an "error" and the status 200
 
 
 def _pages(answer: dict[str, Any]) -> list[dict[str, Any]]:
@@ -144,8 +159,15 @@ def _fits(file: dict[str, Any]) -> bool:
     )
 
 
-def _is_featured(file: dict[str, Any]) -> bool:
-    return "featured" in _text(file["imageinfo"][0], "Assessments")
+def _best(files: list[dict[str, Any]], views_only: bool) -> dict[str, Any] | None:
+    fitting = [f for f in files if _fits(f) and (not views_only or VIEW.search(f["title"]))]
+    # max() keeps the order of the search among those with the same award.
+    return max(fitting, key=_award, default=None)
+
+
+def _award(file: dict[str, Any]) -> int:
+    awards = _text(file["imageinfo"][0], "Assessments")
+    return 2 if "featured" in awards else 1 if awards else 0
 
 
 def _photo(file: dict[str, Any]) -> Photo:

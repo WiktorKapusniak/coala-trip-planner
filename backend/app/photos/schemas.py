@@ -38,9 +38,13 @@ class Subject:
     # True for something to see around the city that has the point above.
     sight: bool = False
 
+    @property
+    def reach_km(self) -> int:
+        return SIGHT_KM if self.sight else CITY_KM
+
     def is_near(self, latitude: float, longitude: float) -> bool:
         """Many places have the same name, so a photo has to be from around the right point."""
-        return self.km_to(latitude, longitude) <= (SIGHT_KM if self.sight else CITY_KM)
+        return self.km_to(latitude, longitude) <= self.reach_km
 
     def km_to(self, latitude: float, longitude: float) -> float:
         """Good enough for a few hundred kilometres."""
