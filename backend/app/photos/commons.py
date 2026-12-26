@@ -58,13 +58,16 @@ class CommonsPhotos:
                 own = await self._files({"titles": f"File:{picture}"})
                 if own and _fits(own[0]):
                     return _photo(own[0])
+            # The name keeps out the next town along the coast. Only one phrase: with OR between
+            # more of them the other conditions find nothing.
+            name = f'"{subject.name.replace('"', "")}"'
             if point:
-                # Only one word: with OR between more of them the other conditions find nothing.
-                awarded = await self._search(f"view nearcoord:10km,{point[0]},{point[1]} {AWARDED}")
+                here = f"nearcoord:10km,{point[0]},{point[1]}"
+                awarded = await self._search(f"{name} {here} {AWARDED}")
                 if best := _best(awarded, views_only=True):
                     return _photo(best)
             here = f"nearcoord:{subject.reach_km}km,{subject.latitude},{subject.longitude}"
-            named = await self._search(f'"{subject.name.replace('"', "")}" {here}')
+            named = await self._search(f"{name} {here}")
             # A beach in the title is enough for that beach. The name of a city is in every title.
             best = _best(named, views_only=not subject.sight)
             return _photo(best) if best else None
