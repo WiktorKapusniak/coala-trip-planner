@@ -15,7 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agent.answers import Letters, split_answers
-from app.agent.compare import gains
+from app.agent.compare import cautions, gains
 from app.agent.context import AgentContext
 from app.agent.explorer import Idea
 from app.agent.failures import explain
@@ -69,6 +69,8 @@ class Variant(BaseModel):
     # What the variant costs more than the cheapest one, and what is better in it.
     extra_price: Decimal | None = None
     gains: list[str] = []
+    # What the user should know before choosing: an early flight, few reviews.
+    cautions: list[str] = []
     airline_links: list[AirlineLink] = []
 
 
@@ -282,6 +284,7 @@ class ChatService:
             brief = brief_of(state)
             if choice:
                 saved, brief = await save_choice(context, brief, choice)
+                saved += "\nIt is done, so do not call choose_variant."
                 return {
                     "messages": [_user_message(text, brief, saved, outings_of(state))],
                     "brief": brief.model_dump(mode="json"),
@@ -573,6 +576,7 @@ def _proposal_view(row: Proposal, offers: dict[uuid.UUID, AnyOffer]) -> Proposal
                 over_budget=_over(brief, pair.total),
                 extra_price=pair.total - cheapest.total if pair is not cheapest else None,
                 gains=gains(pair, cheapest) if pair is not cheapest else [],
+                cautions=cautions(pair),
                 airline_links=airline_links(flight, brief.adults or 1, brief.children_ages)
                 if flight
                 else [],

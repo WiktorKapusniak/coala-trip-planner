@@ -9,18 +9,19 @@ import httpx
 import pytest
 from langchain.agents.middleware import ModelRequest, ModelResponse
 
-from app.agent.compare import gains
+from app.agent.compare import cautions, gains
 from app.agent.costs import STAND_IN, cost_usd
 from app.agent.finder import Found, Pair, best_left, find_offers, is_shared, pair_up, suggest
 from app.agent.guard import Guard
 from app.agent.model import build_model, choose_model
 from app.agent.stand_in import read_trip
 from app.agent.state import BriefChanges, TripBrief
-from app.agent.tools import describe
+from app.agent.tools import _nearby_line, describe
 from app.config import Settings
 from app.search.places import Place
 from app.search.providers.base import PlaceError, ProviderError
 from app.search.providers.beaches import Beaches, nearest
+from app.search.providers.sights import Sight
 from app.search.schemas import (
     FlightOffer,
     FlightResults,
@@ -96,6 +97,7 @@ class FakeEngine:
         self.offers, self.hotels, self.nearby = flights, stays, list(nearby)
         self.trips: list[TourOffer] = []
         self.outskirts: list[StayOffer] = []
+        self.sights: dict[str, Sight] = {}
         self.flight_queries, self.stay_queries, self.tour_queries = [], [], []
         self.asked = asyncio.Event()
 
@@ -116,6 +118,9 @@ class FakeEngine:
         most = 9 if query.max_stops is None else query.max_stops
         fits = [o for o in self.offers if len(o.outbound) <= most + 1]
         return FlightResults(offers=fresh(fits))
+
+    async def sight(self, name: str, town: str) -> Sight:
+        return self.sights.get(name, Sight())
 
     async def points_around(self, destination: str) -> list:
         return [(41.4, 2.2)]
@@ -522,6 +527,44 @@ async def test_flight_from_the_city_named_first_is_always_compared():
     found = await find_offers(engine, brief, print)
     assert found.notable["from Gdańsk"].total_price == 700
     assert 700 in [f.total_price for f in found.flights]
+
+
+def test_card_warns_about_what_hurts_later():
+    fine = Pair(flight(500), stay(1500, 8.6))
+    assert cautions(fine) == []
+    early = flight(400, hour=5)
+    early.inbound[-1].to_airport = "WMI"
+    few = stay(900, 9.5).model_copy(update={"reviews": 37, "centre_m": 3400})
+    assert cautions(Pair(early, few)) == [
+        "wylot już o 05:00",
+        "powrót o 05:00, na lotnisku trzeba być 2 h wcześniej",
+        "powrót na inne lotnisko: WMI",
+        "mało opinii: 37",
+        "3,4 km od centrum w linii prostej",
+    ]
+    unknown = few.model_copy(update={"rating": None, "name": "Hostel Sol", "centre_m": None})
+    assert cautions(Pair(None, unknown)) == [
+        "hostel albo wspólne mieszkanie",
+        "nocleg bez ocen gości",
+    ]
+
+
+def test_one_more_star_is_not_worth_a_third_of_the_budget():
+    cheap = [Pair(flight(500), stay(price, 8.0)) for price in (1000, 1100)]
+    flat = Pair(flight(500), stay(4500, 9.5, stars=0))
+    hotel = Pair(flight(500), stay(8000, 9.4, stars=4))
+    brief = BRIEF.model_copy(update={"budget": 10_000})
+    assert suggest([*cheap, flat, hotel], brief)["comfortable"] is flat
+    near = Pair(flight(500), stay(4800, 9.4, stars=4))
+    assert suggest([*cheap, flat, near], brief)["comfortable"] is near
+
+
+def test_saving_on_other_dates_is_counted_by_code():
+    shorter = flight(306, **day(9, 6))
+    assert _nearby_line(shorter, [flight(400), flight(500)]).startswith(
+        "SAVES 94 PLN, but 6 nights instead of 7 | 2027-05-09 to 2027-05-15"
+    )
+    assert _nearby_line(flight(450), [flight(400)]).startswith("50 PLN MORE, but not tiring")
 
 
 def test_the_same_hotel_comes_back_only_with_a_better_flight():

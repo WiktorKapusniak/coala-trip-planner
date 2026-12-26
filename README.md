@@ -13,7 +13,7 @@ Next.js  ──►  FastAPI  ──►  agent (LangChain)  ──►  search eng
 Google login     └──►  PostgreSQL: trips, chats, offers                  Skiplagged, SerpApi: flights
 (Supabase)                                                               Airbnb: a ready search link
                                                                          openfootball: match dates
-                                                                         OpenStreetMap: beaches
+                                                                         OpenStreetMap: beaches, hours
                                                                          Viator, TourRadar: tours
 ```
 
@@ -174,7 +174,8 @@ docker run --rm -i -e CLOUD_DATABASE_URL postgres:18 sh -c 'pg_restore --clean -
 8. `save_day_plan` takes a plan written by the model. Code checks that it covers every day from
    landing to the flight home and repeats no place by accident, adds the days of the flights when
    they were left out, the flights and matches with their real hours, and makes the
-   map links.
+   map links. Museums and other places with closing days are checked on OpenStreetMap: a plan with
+   a closed one goes back to the model once, and the hours are shown under each item.
 
 9. The model may end a question with two to four ready answers. Code cuts them out of the text, drops
    those with a price and sends them to the screen in a separate field, for buttons.

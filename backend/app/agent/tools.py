@@ -8,7 +8,7 @@ from langchain.tools import tool
 from langgraph.types import Command
 from pydantic import BaseModel, Field, ValidationError
 
-from app.agent.compare import gains
+from app.agent.compare import cautions, gains
 from app.agent.context import Runtime, answer
 from app.agent.finder import (
     OFFER_KEYS,
@@ -184,7 +184,7 @@ async def search_offers(runtime: Runtime) -> Command:
         "searches": [str(search_id)],
         "airbnb_url": found.airbnb_url,
         "warnings": found.warnings,
-        "other_dates": [_nearby_line(f) for f in found.nearby],
+        "other_dates": [_nearby_line(f, found.flights) for f in found.nearby],
     }
     return answer(runtime, describe(found, _by_id(offers), brief), found=saved)
 
@@ -524,7 +524,10 @@ async def _read_places(engine: SearchEngine, before: TripBrief, after: TripBrief
 def _card_line(kind: str, pair: Pair) -> str:
     """The model once praised a direct flight of an offer that was not on the card."""
     parts = [_flight_line(pair.flight)] if pair.flight else []
-    return f"{kind}: {' + '.join([*parts, *map(_stay_line, pair.stays)])}"
+    line = f"{kind}: {' + '.join([*parts, *map(_stay_line, pair.stays)])}"
+    if warned := cautions(pair):
+        line += f" | the card warns: {'; '.join(warned)}"
+    return line
 
 
 def _variant(kind: str, pair: Pair, why: str) -> dict[str, Any]:
@@ -636,11 +639,21 @@ def _nearby_lines(found: Found) -> list[str]:
         "== Better flights on dates outside the note: ask if the trip can move, and only when they "
         "agree change the note, with their words in agreed =="
     ]
-    return lines + [_nearby_line(f) for f in found.nearby]
+    return lines + [_nearby_line(f, found.flights) for f in found.nearby]
 
 
-def _nearby_line(flight: FlightOffer) -> str:
-    return f"{flight.dates[0]} to {flight.dates[1]} | {_flight_line(flight)}"
+def _nearby_line(flight: FlightOffer, others: list[FlightOffer]) -> str:
+    """The saving is counted here: the model once called the whole price a saving."""
+    line = f"{flight.dates[0]} to {flight.dates[1]} | {_flight_line(flight)}"
+    if not others:
+        return line
+    cheapest = min(others, key=lambda f: f.total_price)
+    saved = cheapest.total_price - flight.total_price
+    nights, usual = ((f.dates[1] - f.dates[0]).days for f in (flight, cheapest))
+    length = f", but {nights} nights instead of {usual}" if nights != usual else ""
+    if saved <= 0:  # Everything on their dates is tiring, so a dearer one is still worth a word.
+        return f"{-saved:.0f} PLN MORE{length}, but not tiring | {line}"
+    return f"SAVES {saved:.0f} PLN{length} | {line}"
 
 
 def _flight_line(offer: FlightOffer) -> str:

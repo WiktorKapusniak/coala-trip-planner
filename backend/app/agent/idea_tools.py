@@ -51,7 +51,12 @@ asked for cheap.
     if brief.transport == "plane" and not brief.origins:
         return answer(runtime, "Not checked. Ask which city they can start from.")
     changes = {"destination": None, "adults": brief.adults or 2}
+    guessed = []
     if not (brief.departure_date and brief.return_date):
+        if not (brief.period or brief.departure_date):
+            guessed.append("when")
+        if not brief.nights:
+            guessed.append(f"how long, and these prices are for {nights} nights")
         # What the user said comes first, and a guess only fills the gaps.
         guess = BriefChanges(
             when=None if brief.period or brief.departure_date else when,
@@ -93,6 +98,8 @@ asked for cheap.
         lines.append(f"{number} | {_line(idea, trip)}{again}")
     if brief.adults is None:
         lines.append("The number of people is assumed. Ask about it.")
+    if guessed:
+        lines.append(f"The user did not say {' or '.join(guessed)}. Say what you assumed and ask.")
     lines += _no_price(missing)
     if treat and treat.name not in missing:
         lines.append(f"{treat.name} is the treat: show it too, unless it is far over the budget.")
@@ -144,7 +151,9 @@ def _no_price(missing: dict[str, str]) -> list[str]:
     if not missing:
         return []
     places = "; ".join(f"{name}: {why}" for name, why in missing.items())
-    return [f"No price for {places}. Tell the user."]
+    return [
+        f"No price for {places}. Tell the user, unless it is a wider region of the places above."
+    ]
 
 
 def _change(idea: Idea) -> str:

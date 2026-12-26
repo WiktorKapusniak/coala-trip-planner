@@ -12,6 +12,7 @@ from app.search.providers.base import ProviderError
 from app.search.providers.beaches import Beaches, Point, distance, nearest
 from app.search.providers.kiwi import KiwiFlights
 from app.search.providers.serpapi import SerpApiFlights, only_low_cost
+from app.search.providers.sights import Sight, Sights
 from app.search.providers.skiplagged import NAME as SKIPLAGGED
 from app.search.providers.skiplagged import SkiplaggedFlights
 from app.search.providers.trivago import TrivagoStays
@@ -62,6 +63,7 @@ class SearchEngine:
         skiplagged: SkiplaggedFlights | None = None,
         beaches: Beaches | None = None,
         tours: TourSearch | None = None,
+        sights: Sights | None = None,
     ) -> None:
         self._places = places
         self._kiwi = kiwi
@@ -70,6 +72,11 @@ class SearchEngine:
         self._skiplagged = skiplagged
         self._beaches = beaches
         self._tours = tours
+        self._sights = sights
+
+    async def sight(self, name: str, town: str) -> Sight:
+        """When a museum or another sight is open. Empty when nobody knows."""
+        return await self._sights.find(name, town) if self._sights else Sight()
 
     async def check_place(self, text: str) -> str:
         """How the sources will read this name. Raises PlaceError when it is not one city."""
