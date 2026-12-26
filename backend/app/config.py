@@ -36,6 +36,8 @@ class Settings(BaseSettings):
     skiplagged_mcp_url: str = "https://mcp.skiplagged.com/mcp"
     # Without a key the second flight source is simply switched off.
     serpapi_api_key: str | None = None
+    # Photos of places. Without a key they come from Wikimedia Commons.
+    unsplash_access_key: SecretStr | None = None
     provider_timeout_seconds: float = 45
 
     # "provider:model". Left empty, the first provider with a key is used at its cheapest model.

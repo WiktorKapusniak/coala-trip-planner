@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { signIn, signOut } from "@/lib/auth";
+import { photoOfTheDay } from "@/lib/start-photos";
 import { useLogin } from "@/lib/use-login";
 import { Button } from "./button";
 import { Chat } from "./chat";
-import { Koala } from "./koala";
+import { Koala } from "./logo";
+import { StartPhoto } from "./start-photo";
 
 /** Shows the chat to invited people and the login screen to everyone else. */
 export function Gate() {
@@ -38,7 +40,7 @@ export function Gate() {
 function Checking() {
   return (
     <main role="status" className="grid min-h-dvh place-content-center">
-      <Koala className="w-28" />
+      <Koala size={88} />
       <span className="sr-only">Sprawdzam logowanie</span>
     </main>
   );
@@ -65,7 +67,12 @@ function LoginScreen({ problem }: { problem?: string }) {
       text="Zaplanuj podróż w rozmowie. Aplikacja jest dla zaproszonych osób."
       problem={failed ? "Nie mogę otworzyć logowania Google. Spróbuj za chwilę." : problem}
     >
-      <Button plain onClick={start} disabled={busy} className="px-4!">
+      <Button
+        plain
+        onClick={start}
+        disabled={busy}
+        className="bg-white! px-4! shadow-[0_0_0_1px_rgb(0_0_0/0.14)] hover:bg-fill!"
+      >
         <GoogleLogo />
         Zaloguj się przez Google
       </Button>
@@ -76,18 +83,18 @@ function LoginScreen({ problem }: { problem?: string }) {
 type ScreenProps = { title: string; text: string; problem?: string; children: React.ReactNode };
 
 function Screen({ title, text, problem, children }: ScreenProps) {
+  const [photo] = useState(photoOfTheDay);
   return (
-    <main className="horizon grid min-h-dvh grid-cols-[minmax(0,28rem)] place-content-center px-4 pt-7">
-      <div className="glass flex flex-col items-stretch gap-4 rounded-[2.5rem] px-6 pt-9 pb-7 text-center sm:px-9 sm:pt-10 sm:pb-9">
-        <p className="flex flex-col items-center gap-2 text-lg font-bold tracking-tight">
-          <Koala className="w-28" /> Coala
-        </p>
-        <h1 className="text-[2.125rem] leading-[1.05] font-semibold tracking-[-0.04em] text-balance sm:text-4xl">
-          {title}
-        </h1>
-        <p className="text-balance text-muted">{text}</p>
+    <main className="relative grid min-h-dvh grid-cols-[minmax(0,25rem)] place-content-center p-5">
+      <StartPhoto photo={photo} low />
+      <div className="relative flex flex-col rounded-[2.25rem] bg-white px-6 pt-9 pb-7 text-center shadow-[0_30px_80px_rgb(0_0_0/0.28)] sm:px-8 sm:pb-8">
+        <span className="mx-auto">
+          <Koala size={88} />
+        </span>
+        <h1 className="mt-4 text-head font-semibold text-balance">{title}</h1>
+        <p className="mt-2 mb-6 text-balance text-soft">{text}</p>
         {problem && (
-          <p role="alert" className="rounded-2xl bg-sun-soft px-4 py-3 text-pretty">
+          <p role="alert" className="mb-4 rounded-tile bg-fill px-4 py-3 text-small text-pretty">
             {problem}
           </p>
         )}

@@ -188,6 +188,27 @@ Example body for `/api/search/trips`:
 When Kiwi or Skiplagged does not answer, the search goes on without it. The cards also link to the
 same flight on the airline's own site: the airlines forbid checking their prices automatically.
 
+## Photos of places
+
+`GET /api/photos?place=Katania, Włochy` gives one photo of a city, and with `&near=...` a photo of a
+sight around that city. The first good one is saved in the `place_photos` table, so a trip always
+looks the same. A place without a photo is asked about again after a week. The files stay on the site
+they come from, and the page names the author.
+
+The sources are asked in this order:
+
+1. `backend/app/photos/chosen.json`, a list of popular places with photos picked by hand. It needs no
+   question to anyone. A city without its own entry takes the nearest one within `radius_km`.
+2. [Unsplash](https://unsplash.com/developers), optional: put `UNSPLASH_ACCESS_KEY=...` in `.env`.
+   The free key allows 50 questions an hour, and one new place takes two.
+3. [Wikimedia Commons](https://commons.wikimedia.org), without a key. The English Wikipedia finds the
+   article about the place, its coordinates tell whether it is the right one, and its main picture is
+   taken. A collage, a map, a small or an upright picture gives way to a photo awarded by the
+   community and taken within 10 km. Wikimedia allows about ten questions a minute, so the backend
+   asks one at a time, waits as long as it is told to, and the page asks again after an error.
+
+The start screen has its own twelve photos in `frontend/public/start`, another one every day.
+
 ## How the search finds low prices
 
 - **Place names** are translated first. Kiwi reads the Polish "Rzym" as Tobago, so it gets "Rome",

@@ -89,6 +89,7 @@ class TripSummary(BaseModel):
     destination: str | None = None
     departure_date: date | None = None
     return_date: date | None = None
+    people: int | None = None
     chosen: bool
 
 
@@ -135,6 +136,7 @@ async def list_conversations(session: Session, user_key: UserKey, chat: Chat) ->
                 destination=brief.destination,
                 departure_date=brief.departure_date,
                 return_date=brief.return_date,
+                people=brief.adults and brief.adults + len(brief.children_ages),
                 chosen=conversation.id in valid,
             )
         )

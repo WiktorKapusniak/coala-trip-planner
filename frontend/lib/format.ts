@@ -59,3 +59,35 @@ export function nights(from: string, to: string): string {
 export function safeUrl(url: string | null): string | undefined {
   return url && /^https?:\/\//i.test(url) ? url : undefined;
 }
+
+/** "2027-05-08", "2027-05-15" -> "8–15 maja", and the month twice when it changes. */
+export function days(from: string, to: string): string {
+  if (from.slice(0, 7) !== to.slice(0, 7)) return `${day(from)} – ${day(to)}`;
+  return `${Number(from.slice(8, 10))}–${day(to)}`;
+}
+
+/** "Katania, Włochy" -> "Katania" */
+export const cityOf = (place: string) => place.split(", ")[0];
+
+const WORDS = ["Zero", "Jedno", "Dwa", "Trzy", "Cztery", "Pięć", "Sześć"];
+
+/** 5 -> "Pięć miejsc", for a heading. */
+export function countPlaces(count: number): string {
+  const text = plural(count, "miejsce", "miejsca", "miejsc");
+  return count < WORDS.length ? text.replace(String(count), WORDS[count]) : text;
+}
+
+/** "Bez śniadania" and "Oferta bezzwrotna" become "Bez śniadania, oferta bezzwrotna". */
+export function sentence(parts: string[]): string {
+  return parts.map((p, i) => (i ? p[0].toLowerCase() + p.slice(1) : p)).join(", ");
+}
+
+/** "dzisiaj o 14:20", "wczoraj" or "18 grudnia" */
+export function ago(moment: string): string {
+  const then = new Date(moment);
+  const midnight = new Date().setHours(0, 0, 0, 0);
+  if (then.getTime() >= midnight)
+    return `dzisiaj o ${then.toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" })}`;
+  if (then.getTime() >= midnight - 86_400_000) return "wczoraj";
+  return then.toLocaleDateString("pl-PL", { day: "numeric", month: "long" });
+}
