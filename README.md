@@ -245,6 +245,10 @@ uv run ruff check . && uv run ruff format .
 uv run python -m scripts.check_routes      # ten real searches with live prices
 ```
 
+GitHub runs the same checks for every pull request and for `main`: pytest and ruff for the backend,
+ESLint and `tsc` for the website (`npm run lint`, `npm run typecheck`). They are in
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+
 | Path in `backend/` | Role |
 | --- | --- |
 | `app/agent/graph.py` | Puts the agent together: model, tools, limits, memory |
