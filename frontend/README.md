@@ -14,5 +14,5 @@ Next.js with TypeScript and Tailwind. How to run the whole app is in the [main R
 
 ```bash
 npm run lint
-npx tsc --noEmit
+npm run typecheck
 ```
