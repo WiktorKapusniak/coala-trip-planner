@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { askAwake } from "./server";
 
 type LoginOptions = { supabase_url: string | null; publishable_key: string | null };
 
@@ -14,7 +15,7 @@ export function auth(): Promise<SupabaseClient | null> {
 
 async function connect() {
   // The addresses come from the server, so they are set in one place and need no new build.
-  const response = await fetch("/api/login");
+  const response = await askAwake("/api/login");
   if (!response.ok) throw new Error(`login: ${response.status}`);
   const { supabase_url: url, publishable_key: key }: LoginOptions = await response.json();
   if (!url || !key) return null;

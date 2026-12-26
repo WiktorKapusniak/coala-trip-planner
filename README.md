@@ -75,7 +75,8 @@ Without this everybody is one person called "local", and the server answers only
    callback URL as an authorized redirect URI. Paste its client ID and secret in the Google provider
    in Supabase and turn the provider on.
 3. **Address of the website**: in Authentication → URL Configuration the Site URL has to be
-   `http://localhost:3000`, or your domain on a public server.
+   `http://localhost:3000`, or your domain on a public server. Then add `http://localhost:3000` to
+   the Redirect URLs, so the login still works on your computer.
 4. **People**: for each person choose Authentication → Users → Add user → Create new user, with
    their Google address, any long password and "Auto Confirm User".
 5. Put `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `INVITED_EMAILS` in `.env` and run
@@ -88,6 +89,53 @@ Removing an address from that line and running `docker compose up -d` shuts the 
 
 A public server must not have `LOCAL_WITHOUT_LOGIN`. Without it and without Supabase the server does
 not start.
+
+## Put it on the internet
+
+Everything runs on free plans; only the language model costs money.
+
+```text
+browser ──► Vercel (website, only files)
+   └──────► Render (FastAPI, render.yaml) ──► Supabase (PostgreSQL, schema "coala")
+```
+
+The browser asks Render directly, because Vercel cuts what it passes on after 120 seconds and an
+answer can take longer. Render sleeps after 15 minutes without a question, so the first visit waits
+a minute or two on the screen "Coala się budzi".
+
+1. **Database**: in the SQL Editor of Supabase, with a long password of letters and digits:
+
+   ```sql
+   create role coala login password '...';
+   grant coala to postgres;
+   create schema coala authorization coala;
+   ```
+
+   The Data API shows only the schema `public`, so nobody can read these tables with the
+   publishable key. The role cannot see the accounts in `auth` either. The server finds the schema
+   by itself, because it is called the same as the role, and creates the tables when it starts.
+2. **Server**: in Render choose New → Blueprint and this repository. It reads `render.yaml` and asks
+   for the values. `DATABASE_URL` is the "Session pooler" address from Connect in Supabase, with the
+   role changed: `postgresql://coala.PROJECT:PASSWORD@HOST:5432/postgres?sslmode=require`. The direct
+   address needs IPv6. `WEBSITE_ORIGINS` is the address of the website, without a slash at the end.
+3. **Website**: in Vercel import this repository with the Root Directory `frontend` and set
+   `NEXT_PUBLIC_API_URL` to the address of the server, like `https://coala-api.onrender.com`. It is
+   built into the pages, so a change needs a new deployment.
+4. **Login**: put the address of the website in Supabase as the Site URL (see above).
+
+A merge to `main` puts a new version online: the server only when the checks on GitHub pass.
+Addresses made by Vercel for pull requests cannot reach the server, because they are not in
+`WEBSITE_ORIGINS`.
+
+**Copies.** The free Supabase makes none and pauses a project after a week without use. Put the same
+address in `.env` as `CLOUD_DATABASE_URL` and run `scripts/backup.sh`: it writes to `backups/` and
+keeps the last 14. This puts a copy back in place of what is there now:
+
+```bash
+export CLOUD_DATABASE_URL=...   # the same as in .env
+docker run --rm -i -e CLOUD_DATABASE_URL postgres:18 sh -c 'pg_restore --clean --if-exists \
+  --no-owner --schema=coala --single-transaction -d "$CLOUD_DATABASE_URL"' < backups/FILE.dump
+```
 
 ## How the agent works
 

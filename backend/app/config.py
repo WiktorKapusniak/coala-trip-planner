@@ -1,8 +1,11 @@
+import re
 from typing import Annotated, Self
 
 import jwt
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+ORIGIN = re.compile(r"https?://[^/\s*]+")
 
 
 class Settings(BaseSettings):
@@ -17,6 +20,10 @@ class Settings(BaseSettings):
     )
 
     database_url: str = "postgresql+psycopg://coala:coala@localhost:5433/coala"
+
+    # Addresses of the website when it is on another server than this API, separated with commas.
+    # Only these pages may ask from a browser. Empty: the website passes the questions on itself.
+    website_origins: Annotated[frozenset[str], NoDecode] = frozenset()
 
     # Login. Both Supabase values are public: the website sends them to every browser.
     supabase_url: str | None = None
@@ -56,12 +63,26 @@ class Settings(BaseSettings):
     max_context_tokens: int = Field(90_000, ge=5_000)
     max_answer_tokens: int = Field(12_000, ge=500)
 
-    @field_validator("invited_emails", mode="before")
+    @field_validator("database_url")
+    @classmethod
+    def _name_the_driver(cls, value: str) -> str:
+        """Hosting companies give the address without the driver that this app uses."""
+        return re.sub(r"^postgres(ql)?://", "postgresql+psycopg://", value)
+
+    @field_validator("website_origins")
+    @classmethod
+    def _exact_origins(cls, value: frozenset[str]) -> frozenset[str]:
+        # A browser compares the whole text, so an address with a slash at the end never matches.
+        if wrong := [origin for origin in value if not ORIGIN.fullmatch(origin)]:
+            raise ValueError(f"must look like https://coala.vercel.app, not {', '.join(wrong)}")
+        return value
+
+    @field_validator("invited_emails", "website_origins", mode="before")
     @classmethod
     def _split(cls, value: object) -> object:
         if not isinstance(value, str):
             return value
-        return frozenset(filter(None, (email.strip().lower() for email in value.split(","))))
+        return frozenset(filter(None, (part.strip().lower() for part in value.split(","))))
 
     @field_validator("supabase_url")
     @classmethod

@@ -10,6 +10,7 @@ import jwt
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
+from fastapi import FastAPI, Response
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import ValidationError
 from sqlalchemy import select
@@ -21,7 +22,7 @@ from app.agent.stand_in import StandInModel
 from app.api.chat import get_chat
 from app.auth import LocalLogin, SupabaseLogin, build_login, get_login
 from app.config import Settings
-from app.main import app
+from app.main import allow_website, app
 from app.models import ModelCall
 from tests.test_agent_parts import FLIGHTS, STAYS, FakeEngine
 from tests.test_chat import FakeFixtures
@@ -295,3 +296,49 @@ def test_invited_people_are_read_from_one_line():
     )
     assert config.invited_emails == {ANNA, OLEK}
     assert config.supabase_url == PROJECT
+
+
+@pytest.mark.parametrize(
+    ("origin", "allowed"),
+    [
+        ("https://coala.vercel.app", True),
+        ("https://coala.vercel.app.evil.com", False),
+        ("https://other.vercel.app", False),
+        ("http://coala.vercel.app", False),
+    ],
+)
+async def test_only_our_website_may_ask_from_a_browser(origin, allowed):
+    server = FastAPI()
+    allow_website(server, ["https://coala.vercel.app"])
+
+    @server.get("/pdf")
+    async def pdf() -> Response:
+        return Response(headers={"Content-Disposition": 'attachment; filename="coala.pdf"'})
+
+    transport = httpx.ASGITransport(server)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as browser:
+        before = await browser.options(
+            "/pdf",
+            headers={
+                "Origin": origin,
+                "Access-Control-Request-Method": "GET",
+                "Access-Control-Request-Headers": "authorization,content-type",
+            },
+        )
+        answer = await browser.get("/pdf", headers={"Origin": origin})
+    assert before.is_success == allowed
+    assert (answer.headers.get("Access-Control-Allow-Origin") == origin) == allowed
+    if allowed:
+        assert answer.headers["Access-Control-Expose-Headers"] == "Content-Disposition"
+
+
+@pytest.mark.parametrize("origin", ["https://coala.vercel.app/", "*", "coala.vercel.app"])
+def test_an_address_the_browser_would_not_match_stops_the_server(origin):
+    with pytest.raises(ValidationError, match="must look like"):
+        Settings(_env_file=None, website_origins=origin)
+
+
+@pytest.mark.parametrize("start", ["postgres://", "postgresql://", "postgresql+psycopg://"])
+def test_address_of_the_database_as_supabase_gives_it(start):
+    config = Settings(_env_file=None, database_url=f"{start}coala.ref:pass@host:5432/postgres")
+    assert config.database_url == "postgresql+psycopg://coala.ref:pass@host:5432/postgres"

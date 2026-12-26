@@ -12,7 +12,7 @@ Next.js with TypeScript and Tailwind. How to run the whole app is in the [main R
 | `lib/use-photo.ts` | The photo of a place, asked for once |
 | `lib/start-photos.ts` | Twelve photos of the start screen, files in `public/start/` |
 | `lib/use-chat.ts` | What the screen knows and how it changes while an answer arrives |
-| `lib/api.ts` | Talks to the server |
+| `lib/api.ts`, `lib/server.ts` | Talks to the server and waits until it wakes up |
 | `lib/auth.ts`, `lib/use-login.ts` | Google login through Supabase and who is logged in |
 
 Rules of the look: photos are always sharp and never blurred, glass is only for small controls on a

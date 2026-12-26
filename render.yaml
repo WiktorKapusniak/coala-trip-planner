@@ -1,0 +1,32 @@
+# The server on https://render.com, set up from this file: README, "Put it on the internet".
+# The website is on Vercel and the database in Supabase, so nothing is stored here.
+services:
+  - type: web
+    name: coala-api
+    runtime: docker
+    # 512 MB of memory, of which the server needs about 300. Sleeps after 15 minutes of silence.
+    plan: free
+    # Cannot be changed later. Close to the users and to a database in Europe.
+    region: frankfurt
+    rootDir: backend
+    # Only one: an answer being written is kept in the memory of this process.
+    numInstances: 1
+    healthCheckPath: /health
+    # Goes live only when the checks in GitHub Actions have passed.
+    autoDeployTrigger: checksPass
+    # A little more than --timeout-graceful-shutdown in the Dockerfile.
+    maxShutdownDelaySeconds: 120
+    envVars:
+      # Render asks for these once, when the service is created. They never go in this file.
+      - key: DATABASE_URL
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: INVITED_EMAILS
+        sync: false
+      - key: WEBSITE_ORIGINS
+        sync: false
