@@ -15,8 +15,9 @@ Google login     └──►  PostgreSQL: trips, chats, offers                 
                                                                          openfootball: match dates
                                                                          OpenStreetMap: beaches, hours
                                                                          Viator, TourRadar: tours
-                                                                         Rome2Rio, Virail, Ferryhopper:
-                                                                         trains, buses, ferries
+                                                                         Google Maps (SerpApi), Virail,
+                                                                         Ferryhopper: trains, buses,
+                                                                         ferries
 ```
 
 ## Status
@@ -243,15 +244,22 @@ Example body for `/api/search/trips`:
   for three hours. It is not asked when the best flight is a direct one of a low-cost airline and
   Skiplagged has already priced those dates. The link opens the chosen flight, not the search.
 
-**Between the towns of a route** the search asks four sources, all without a key:
+**Between the towns of a route** the search asks four sources. Only the second one needs a key:
 
 - Kiwi for flights of the day, unless the towns are closer than 150 km.
-- [Rome2Rio](https://www.rome2rio.com) for all the ways to go, how long they take and who runs them.
-  `USE_ROME2RIO=false` switches it off.
+- Google Maps through SerpApi, with the same `SERPAPI_API_KEY`, for trains: how long they take, the
+  changes and the operator. The question is about a usual Tuesday soon, because timetables for later
+  dates are not there yet, so the card gives no hours. The answer for a pair of towns is saved in the
+  `known_ways` table for 120 days, so it costs one of the 250 questions. The last 50 of a month are
+  left for flights. Without the key only the trains of Virail are left. For a trip by car it gives
+  the time on the road.
 - [Virail](https://www.virail.com) for buses and some trains, with hours and prices. It limits the
   number of questions, so after a refusal it rests for 15 minutes. `USE_VIRAIL=false`.
 - [Ferryhopper](https://www.ferryhopper.com) for ferries, with the exact price for the group. Only its
   search and price tools are used, never the ones that book. `USE_FERRYHOPPER=false`.
+
+Rome2Rio is not used: its terms forbid automated questions. When a source does not answer, the cards
+say which ways could not be checked.
 
 Many train prices are in no free source. Such a ride has its length, its operator and a link, the
 screen says "cena u przewoźnika", and the sum leaves it out and says so.

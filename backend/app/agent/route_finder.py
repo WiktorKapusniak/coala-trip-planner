@@ -22,6 +22,7 @@ from app.agent.finder import (
 )
 from app.agent.route import (
     KINDS,
+    allowed_modes,
     best_flights,
     nights_of,
     pick_rides,
@@ -55,7 +56,8 @@ async def find_route_offers(engine: SearchEngine, brief: TripBrief, report: Repo
     # Everything below is about these exact days.
     trip = brief.model_copy(update=dates_from(start, route))
     report("Porównuję pociągi, autobusy, promy i loty między miastami")
-    legs = await find_rides(engine, trip)
+    legs, silent = await find_rides(engine, trip)
+    warnings += silent
     if gaps := [
         f"{a.city} – {b.city}" for (a, b), leg in zip(pairwise(route), legs, strict=True) if not leg
     ]:
@@ -264,10 +266,10 @@ def _worth_pairing(offers: Iterable[FlightOffer]) -> list[FlightOffer]:
 
 async def find_rides(
     engine: SearchEngine, brief: TripBrief, quick: bool = False
-) -> list[list[RideOffer]]:
-    """Every way from each stop to the next one, on the day they move."""
+) -> tuple[list[list[RideOffer]], list[str]]:
+    """Every way from each stop to the next one, on the day they move, and warnings."""
     moves = zip(pairwise(brief.route), ride_days(brief.route, brief.departure_date), strict=True)
-    return await asyncio.gather(
+    answers = await asyncio.gather(
         *(
             engine.rides(
                 RideQuery(
@@ -276,12 +278,14 @@ async def find_rides(
                     day=day,
                     adults=brief.adults,
                     children=len(brief.children_ages),
+                    by_car="car" in allowed_modes(brief),
                 ),
                 quick,
             )
             for (a, b), day in moves
         )
     )
+    return [rides for rides, _ in answers], [w for _, silent in answers for w in silent]
 
 
 def _nights_needed(

@@ -25,7 +25,11 @@ export function hoursOf({ departure, arrival, minutes }: RideOffer): string {
 }
 
 export const priceOf = (ride: RideOffer) =>
-  ride.price_known ? money(ride.total_price, ride.currency) : "cena u przewoźnika";
+  ride.price_known ? money(ride.total_price, ride.currency) : noPrice(ride.mode);
+
+/** Nobody sells a ride in the user's own or rented car. */
+export const noPrice = (mode: RideMode) =>
+  mode === "car" ? "koszt auta osobno" : "cena u przewoźnika";
 
 /** The rides that the sum leaves out, or null when it holds everything. */
 export function withoutPrice({ rides }: Variant): string | null {

@@ -24,11 +24,11 @@ from app.search.places import PlaceResolver
 from app.search.providers.base import PlaceError, ProviderError
 from app.search.providers.beaches import Beaches
 from app.search.providers.ferryhopper import Ferries
+from app.search.providers.google_ways import GoogleWays
 from app.search.providers.kiwi import KiwiFlights
 from app.search.providers.mcp_tools import McpToolCaller
 from app.search.providers.nbp import Rates
 from app.search.providers.openfootball import Fixtures
-from app.search.providers.rome2rio import Rome2Rio
 from app.search.providers.serpapi import SerpApiFlights
 from app.search.providers.sights import Sights
 from app.search.providers.skiplagged import SkiplaggedFlights
@@ -43,7 +43,8 @@ from app.search.tours import TourSearch
 @asynccontextmanager
 async def open_engine(config: Settings, client: httpx.AsyncClient) -> AsyncIterator[SearchEngine]:
     timeout = config.provider_timeout_seconds
-    google = SerpApiFlights(client, config.serpapi_api_key) if config.serpapi_api_key else None
+    key = config.serpapi_api_key
+    google = SerpApiFlights(client, key) if key else None
     places, rates = PlaceResolver(client), Rates(client)
     async with (
         McpToolCaller(config.kiwi_mcp_url, timeout) as kiwi,
@@ -51,7 +52,6 @@ async def open_engine(config: Settings, client: httpx.AsyncClient) -> AsyncItera
         McpToolCaller(config.skiplagged_mcp_url, timeout) as skiplagged,
         McpToolCaller(config.viator_mcp_url, timeout) as viator,
         McpToolCaller(config.tourradar_mcp_url, timeout) as tourradar,
-        McpToolCaller(config.rome2rio_mcp_url, timeout) as rome2rio,
         McpToolCaller(config.virail_mcp_url, timeout) as virail,
         McpToolCaller(config.ferryhopper_mcp_url, timeout) as ferryhopper,
     ):
@@ -68,7 +68,7 @@ async def open_engine(config: Settings, client: httpx.AsyncClient) -> AsyncItera
             rides=RideSearch(
                 places,
                 flights,
-                Rome2Rio(rome2rio) if config.use_rome2rio else None,
+                GoogleWays(client, key, SessionFactory) if key else None,
                 Virail(virail, rates) if config.use_virail else None,
                 Ferries(ferryhopper, rates) if config.use_ferryhopper else None,
             ),

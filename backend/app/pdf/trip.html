@@ -88,7 +88,7 @@
     {% else %}
     <tr>
       <td>{{ link(ride.url, ride | ride_name) }} <span class="muted">{{ ride.seller }}</span></td>
-      <td class="price muted">cena u przewoźnika</td>
+      <td class="price muted">{{ "koszt auta osobno" if ride.mode == "car" else "cena u przewoźnika" }}</td>
     </tr>
     {% endif %}
     {% endfor %}
@@ -109,7 +109,7 @@
     Ceny za wszystkich, sprawdzone {{ checked_at | checked }}. U sprzedawcy mogą się zmienić.
     Nie obejmują dojazdu z lotniska, opłaty miejscowej ani jedzenia.
     {% if rides | rejectattr("price_known") | list %}
-    Suma nie zawiera przejazdów z dopiskiem „cena u przewoźnika”.
+    Suma nie zawiera przejazdów, przy których nie ma kwoty.
     {% endif %}
     {% if tours %}
     Cena wycieczki to najtańsza opcja. Zależy od dnia i wielkości grupy.

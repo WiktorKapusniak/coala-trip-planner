@@ -163,7 +163,7 @@ async def _price(
             stops = stops[::-1]
     else:
         turned = False
-    legs = await find_rides(engine, trip, quick=True)
+    legs, silent = await find_rides(engine, trip, quick=True)
     if not all(legs):
         raise ValueError("no way to travel between two of the stops")
     rides = pick_rides("sensible", legs, trip)
@@ -198,7 +198,7 @@ async def _price(
         over_budget=budget is not None and total > budget,
     )
     notes = [f"{idea.name}: turned round, because the flights are cheaper"] if turned else []
-    return card, notes
+    return card, [*notes, *(f"{idea.name}: {warning}" for warning in silent)]
 
 
 def _trip(brief: TripBrief, stops: list[RouteStop], when: When | None) -> TripBrief:
