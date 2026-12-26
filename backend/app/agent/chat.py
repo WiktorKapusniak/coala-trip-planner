@@ -267,9 +267,9 @@ class ChatService:
         view.can_retry = bool(state.next) and conversation_id not in self._running
         return view
 
-    async def with_valid_choice(self, trips: Iterable[Trip]) -> set[uuid.UUID]:
-        """Conversations whose choice still fits the trip note. The note is only in the memory of
-        the agent, so this reads one saved state for each trip."""
+    async def with_valid_choice(self, trips: Iterable[Trip]) -> dict[uuid.UUID, TripBrief]:
+        """The trip notes of conversations whose choice still fits them. The note is only in the
+        memory of the agent, so this reads one saved state for each trip."""
         trips = list(trips)
         states = await asyncio.gather(
             *(self._agent.aget_state(_config(trip.conversation_id)) for trip in trips)
@@ -278,10 +278,11 @@ class ChatService:
             wanted = Proposal.id.in_([trip.proposal_id for trip in trips])
             rows = await session.scalars(select(Proposal).where(wanted))
             proposals = {row.id: row for row in rows}
+        notes = [brief_of(state.values) for state in states]
         return {
-            trip.conversation_id
-            for trip, state in zip(trips, states, strict=True)
-            if not is_outdated(proposals[trip.proposal_id], brief_of(state.values), trip.kind)
+            trip.conversation_id: note
+            for trip, note in zip(trips, notes, strict=True)
+            if not is_outdated(proposals[trip.proposal_id], note, trip.kind)
         }
 
     async def send(

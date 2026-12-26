@@ -373,6 +373,9 @@ async def test_route_from_ideas_to_the_plan(talk):  # noqa: F811
 
     pdf = await chat.client.get(f"/api/conversations/{chat.id}/pdf")
     assert pdf.status_code == 200
+    assert "coala-kopenhaga-oslo-bergen-2027-05-08.pdf" in pdf.headers["content-disposition"]
+    [listed] = (await chat.client.get("/api/conversations")).json()
+    assert (listed["route"], listed["departure_date"]) == ([CPH, OSL, BGO], str(START))
     _, text = read(pdf.content)
     for words in ("Kopenhaga – Oslo – Bergen", "Prom", "Pociąg", "cena u przewoźnika"):
         assert words in text

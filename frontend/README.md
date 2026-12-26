@@ -9,6 +9,7 @@ Next.js with TypeScript and Tailwind. How to run the whole app is in the [main R
 | `components/trip-panel.tsx` | The trip: its photo, the steps of planning and the cards of one step |
 | `app/globals.css` | Colours, sizes of text, glass and the shade under text on a photo |
 | `lib/cards.ts` | The steps of planning and which cards belong to them |
+| `lib/route.ts` | Words and prices of the rides on a trip through several places |
 | `lib/use-photo.ts` | The photo of a place, asked for once |
 | `lib/start-photos.ts` | Twelve photos of the start screen, files in `public/start/` |
 | `lib/use-chat.ts` | What the screen knows and how it changes while an answer arrives |

@@ -7,6 +7,7 @@ import type { Brief, NoteEdit } from "@/lib/types";
 import { Button } from "./button";
 import { Dialog } from "./dialog";
 import { citiesOf, Field, PeopleFields } from "./fields";
+import { RouteFields, toEdit } from "./route-fields";
 
 const TITLES: Record<FactKey, string> = {
   origins: "Skąd ruszasz?",
@@ -79,17 +80,7 @@ function Fields({ fact, brief, edit, onChange }: FieldsProps) {
     case "origins":
       return <Origins cities={brief.origins} onChange={(origins) => onChange({ origins })} />;
     case "destination":
-      return (
-        <Field
-          label="Miasto"
-          autoFocus
-          required
-          minLength={2}
-          maxLength={100}
-          defaultValue={brief.destination ?? ""}
-          onChange={(event) => onChange({ destination: event.target.value.trim() })}
-        />
-      );
+      return <RouteFields brief={brief} onChange={onChange} />;
     case "dates":
       return <Dates brief={brief} edit={edit} onChange={onChange} />;
     case "people":
@@ -212,7 +203,7 @@ function startOf(brief: Brief, fact: FactKey): NoteEdit {
     case "origins":
       return { origins: brief.origins };
     case "destination":
-      return { destination: brief.destination };
+      return toEdit(brief);
     case "dates":
       return { departure_date: brief.departure_date, return_date: brief.return_date };
     case "people":

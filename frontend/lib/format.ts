@@ -69,6 +69,9 @@ export function days(from: string, to: string): string {
 /** "Katania, Włochy" -> "Katania" */
 export const cityOf = (place: string) => place.split(", ")[0];
 
+/** "Kopenhaga – Oslo – Bergen" */
+export const routeOf = (cities: string[]) => cities.map(cityOf).join(" – ");
+
 const WORDS = ["Zero", "Jedno", "Dwa", "Trzy", "Cztery", "Pięć", "Sześć"];
 
 /** 5 -> "Pięć miejsc", for a heading. */

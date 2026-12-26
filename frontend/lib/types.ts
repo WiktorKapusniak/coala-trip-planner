@@ -39,6 +39,7 @@ export type StayType = "hotel" | "aparthotel" | "apartment" | "guesthouse" | "ho
 
 export type StayOffer = Offer & {
   name: string;
+  city?: string | null;
   /** Missing in offers saved before this field, null when the source does not say. */
   stay_type?: StayType | null;
   check_in: string;
@@ -52,6 +53,28 @@ export type StayOffer = Offer & {
   image_url: string | null;
   conditions: string[];
 };
+
+export type RideMode = "plane" | "train" | "bus" | "ferry" | "car";
+
+/** The way from one stop of a route to the next. */
+export type RideOffer = Offer & {
+  mode: RideMode;
+  start: string;
+  end: string;
+  day: string;
+  minutes: number;
+  /** Local times, or null when only the length is known. */
+  departure: string | null;
+  arrival: string | null;
+  from_place: string | null;
+  to_place: string | null;
+  changes: number | null;
+  /** When false, `total_price` is 0 and means nothing. */
+  price_known: boolean;
+};
+
+/** One place of a trip through several of them. */
+export type Stop = { city: string; nights: number; by: RideMode | null };
 
 /** A tour or another activity. The price is the lowest one for the whole group. */
 export type Tour = Omit<Offer, "id"> & {
@@ -86,6 +109,9 @@ export type Variant = {
   /** Filled when a tour of a few days cuts the stay in two. */
   after: StayOffer | null;
   tour: Tour | null;
+  /** Only on a route: the stays at the next stops and the way to each of them. */
+  more: StayOffer[];
+  rides: RideOffer[];
   total_price: string;
   currency: string;
   over_budget: string | null;
@@ -101,6 +127,7 @@ export type Proposal = {
   id: string;
   /** The city these offers are for. The trip may be about another one now. */
   destination: string | null;
+  route: Stop[];
   variants: Variant[];
   airbnb_url: string | null;
   warnings: string[];
@@ -113,6 +140,8 @@ export type PlanItem = {
   note: string | null;
   place: string | null;
   map_url: string | null;
+  /** Missing in older plans. */
+  ride?: RideMode | null;
 };
 
 export type PlanDay = {
@@ -120,6 +149,8 @@ export type PlanDay = {
   title: string;
   /** What to show in the photo, in English. Missing in older plans. */
   sight?: string | null;
+  /** Where they sleep, only on a route. */
+  town?: string | null;
   items: PlanItem[];
 };
 
@@ -156,17 +187,41 @@ export type Idea = {
 
 export type Ideas = { people: number; cards: Idea[] };
 
+/** A trip through several places with a rough cost for everybody. */
+export type RouteCard = {
+  number: string;
+  name: string;
+  why: string;
+  stops: (Stop & { see: string })[];
+  /** A price is null when nobody gives it online. The total leaves it out then. */
+  rides: { mode: RideMode; minutes: number; seller: string; price: string | null }[];
+  departure: string;
+  back: string;
+  from_airport: string | null;
+  lands_at: string | null;
+  leaves_from: string | null;
+  flight_price: string | null;
+  stay_price: string;
+  total_price: string;
+  over_budget: boolean;
+  checked_at: string;
+};
+
+export type Routes = { people: number; cards: RouteCard[] };
+
 /** What a button on a card adds to the message, so the server does not have to guess. */
 export type Pressed =
   | { choice: Kind }
   | { destination: string }
+  | { route: string }
   | { tour: string }
   | { drop_tour: string };
 
 export type Entry = {
-  role: "user" | "assistant" | "ideas" | "proposal" | "tours" | "plan";
+  role: "user" | "assistant" | "ideas" | "routes" | "proposal" | "tours" | "plan";
   text: string;
   ideas: Ideas | null;
+  routes: Routes | null;
   proposal: Proposal | null;
   tours: { cards: Tour[] } | null;
   plan: Plan | null;
@@ -176,6 +231,8 @@ export type Brief = {
   transport: "plane" | "own";
   origins: string[];
   destination: string | null;
+  /** The stops of a trip through several places. The first one is the destination too. */
+  route: Stop[];
   departure_date: string | null;
   return_date: string | null;
   flex_days: number;
@@ -218,6 +275,7 @@ export type NoteEdit = Partial<
     Brief,
     | "origins"
     | "destination"
+    | "route"
     | "departure_date"
     | "return_date"
     | "adults"
@@ -228,7 +286,7 @@ export type NoteEdit = Partial<
 > & { forget?: "budget"[] };
 
 /** The cards that have their own place next to the conversation. */
-export type Stage = "ideas" | "proposal" | "tours" | "plan";
+export type Stage = "ideas" | "routes" | "proposal" | "tours" | "plan";
 
 export type ChatEvent = {
   /** The text of "stage" says which cards are being made. */
@@ -272,6 +330,7 @@ export type TripSummary = {
   title: string | null;
   updated_at: string;
   destination: string | null;
+  route: string[];
   departure_date: string | null;
   return_date: string | null;
   people: number | null;

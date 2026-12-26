@@ -82,7 +82,8 @@ async def ai_status(request: Request, session: Session, user_key: UserKey) -> Ai
 
 
 class TripSummary(BaseModel):
-    """One line on the list of trips. Place and dates come from the newest cards."""
+    """One line on the list of trips. Place and dates come from the chosen variant or the
+    newest cards."""
 
     id: uuid.UUID
     title: str | None
@@ -130,7 +131,8 @@ async def list_conversations(session: Session, user_key: UserKey, chat: Chat) ->
     valid = await chat.with_valid_choice([trip for _, _, trip in rows if trip])
     summaries = []
     for conversation, saved, _ in rows:
-        brief = TripBrief.model_validate(saved or {})
+        # A choice settles loose dates, and only the note knows them. The cards were made before.
+        brief = valid.get(conversation.id) or TripBrief.model_validate(saved or {})
         summaries.append(
             TripSummary(
                 id=conversation.id,

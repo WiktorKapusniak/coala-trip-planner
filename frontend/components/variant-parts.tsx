@@ -1,4 +1,5 @@
 import { money } from "@/lib/format";
+import { withoutPrice } from "@/lib/route";
 import { isDrawback } from "@/lib/stay";
 import type { StayOffer, Variant } from "@/lib/types";
 import { Icon, type IconName } from "./icon";
@@ -34,7 +35,8 @@ const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 type Fact = { icon: IconName; text: string; strong?: boolean };
 
 /** What somebody would be cross about if they learned it after paying. */
-function warningsOf({ flight, over_budget, currency, cautions }: Variant): Fact[] {
+function warningsOf(variant: Variant): Fact[] {
+  const { flight, over_budget, currency, cautions } = variant;
   const found: Fact[] = [];
   if (over_budget)
     found.push({ icon: "warning", text: `${money(over_budget, currency)} ponad budżet` });
@@ -46,17 +48,24 @@ function warningsOf({ flight, over_budget, currency, cautions }: Variant): Fact[
   const end = flight?.inbound.at(-1)?.to_airport;
   if (end && end !== start)
     found.push({ icon: "warning", text: `Wylot z ${start}, a powrót na ${end}` });
+  const unpriced = withoutPrice(variant);
+  if (unpriced) found.push({ icon: "warning", text: unpriced });
   const serious = found.map((fact) => ({ ...fact, strong: true }));
   return [...serious, ...cautions.map((text): Fact => ({ icon: "warning", text: capital(text) }))];
 }
 
 export function Facts({ variant }: { variant: Variant }) {
-  const conditions: Fact[] = variant.stay.conditions.map((text) => ({
-    icon: isDrawback(text) ? "close" : "check",
-    text,
-  }));
+  // On a route every stay has its own conditions, and only the details have room for them.
+  const conditions = variant.more.length ? [] : conditionsOf(variant.stay);
   return <FactList facts={[...warningsOf(variant), ...conditions]} className="pb-4" />;
 }
+
+export const Conditions = ({ stay }: { stay: StayOffer }) => (
+  <FactList facts={conditionsOf(stay)} className="mt-2.5" />
+);
+
+const conditionsOf = (stay: StayOffer): Fact[] =>
+  stay.conditions.map((text) => ({ icon: isDrawback(text) ? "close" : "check", text }));
 
 export function Warnings({ variant }: { variant: Variant }) {
   const facts = warningsOf(variant);

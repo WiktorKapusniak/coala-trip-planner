@@ -15,6 +15,8 @@ MAX_ROUNDS = 6
 LOW_PRICE = 150
 # Capsule hotels and dormitories that a mixed group cannot book.
 SINGLE_SEX = re.compile(r"\b(fe)?male only\b|\b(wo)?men only\b", re.IGNORECASE)
+# A cabin on a ship that sails away in the night, sold among the hotels of the port.
+SAILS_AWAY = re.compile(r"\b(ferry|cruise(line)?)\b.*\bto\b", re.IGNORECASE)
 # Popular hotels fill the answer. With this filter it is full of flats, also those from Airbnb.
 FLATS = {"filters": {"kitchen": True}}
 # The kind of a stay is only in its link: ".../lm/hostel-schronisko-tamni-bangkok?cip=...".
@@ -129,7 +131,8 @@ def build_arguments(query: StayQuery, place: Place, limit: int | None) -> dict[s
 
 def parse(item: dict[str, Any], query: StayQuery) -> StayOffer | None:
     deals = [d for d in item.get("deals") or [] if d.get("currency") == query.currency]
-    if not deals or SINGLE_SEX.search(item["accommodation_name"]):
+    name = item["accommodation_name"]
+    if not deals or SINGLE_SEX.search(name) or SAILS_AWAY.search(name):
         return None
     # Trivago lists a promoted deal first, so the order says nothing about the price.
     deals.sort(key=lambda d: parse_price(d["price_per_stay"]))
@@ -150,8 +153,8 @@ def parse(item: dict[str, Any], query: StayQuery) -> StayOffer | None:
             )
             for d in others
         ],
-        name=item["accommodation_name"],
-        stay_type=read_type(best["deal_url"], item["accommodation_name"]),
+        name=name,
+        stay_type=read_type(best["deal_url"], name),
         check_in=query.check_in,
         check_out=query.check_out,
         stars=item.get("hotel_rating") or None,
