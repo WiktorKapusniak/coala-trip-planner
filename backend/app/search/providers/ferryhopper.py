@@ -49,7 +49,8 @@ class Ferries:
         try:
             data = await self._call("search_ferry_trips", {"legs": [leg]})
         except ProviderError as error:
-            if "NO_ROUTE" not in str(error) and "No route" not in str(error):
+            # A town without a port they know has no ferry either. That is an answer, not a failure.
+            if not re.search("NO_ROUTE|No route|PORT_NOT_FOUND", str(error)):
                 raise
             data = {}
         found = next(iter(data.get("legs") or []), None)

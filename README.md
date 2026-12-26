@@ -246,7 +246,8 @@ Example body for `/api/search/trips`:
 
 **Between the towns of a route** the search asks four sources. Only the second one needs a key:
 
-- Kiwi for flights of the day, unless the towns are closer than 150 km.
+- Kiwi for direct flights of the day, unless the towns are closer than 150 km. When there is none and
+  the towns are more than 600 km apart, flights with one change too.
 - Google Maps through SerpApi, with the same `SERPAPI_API_KEY`, for trains: how long they take, the
   changes and the operator. The question is about a usual Tuesday soon, because timetables for later
   dates are not there yet, so the card gives no hours. The answer for a pair of towns is saved in the
@@ -256,7 +257,8 @@ Example body for `/api/search/trips`:
 - [Virail](https://www.virail.com) for buses and some trains, with hours and prices. It limits the
   number of questions, so after a refusal it rests for 15 minutes. `USE_VIRAIL=false`.
 - [Ferryhopper](https://www.ferryhopper.com) for ferries, with the exact price for the group. Only its
-  search and price tools are used, never the ones that book. `USE_FERRYHOPPER=false`.
+  search and price tools are used, never the ones that book. A town whose port it does not know
+  counts as a town without a ferry. `USE_FERRYHOPPER=false`.
 
 Rome2Rio is not used: its terms forbid automated questions. When a source does not answer, the cards
 say which ways could not be checked.
@@ -264,7 +266,8 @@ say which ways could not be checked.
 Many train prices are in no free source. Such a ride has its length, its operator and a link, the
 screen says "cena u przewoźnika", and the sum leaves it out and says so.
 
-When Kiwi or Skiplagged does not answer, the search goes on without it. The cards also link to the
+Kiwi sometimes refuses good questions for a moment, so a refused one is asked twice more, after about
+1 and 3 seconds. When Kiwi or Skiplagged still does not answer, the search goes on without it. The cards also link to the
 same flight on the airline's own site: the airlines forbid checking their prices automatically.
 
 ## Photos of places
