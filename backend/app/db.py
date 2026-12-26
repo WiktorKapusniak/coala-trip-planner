@@ -10,7 +10,9 @@ class Base(DeclarativeBase):
     pass
 
 
-engine = create_async_engine(settings.database_url, pool_pre_ping=True)
+# Supabase allows 15 connections. Up to 7 here and 5 in app/agent/memory.py leave some for a backup
+# and for the moment when a new version of the server starts next to the old one.
+engine = create_async_engine(settings.database_url, pool_pre_ping=True, pool_size=2, max_overflow=5)
 SessionFactory = async_sessionmaker(engine, expire_on_commit=False)
 
 

@@ -1,8 +1,9 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterable
 from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.agent.chat import ChatService
@@ -83,7 +84,21 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             await app.state.chat.close()
 
 
+def allow_website(app: FastAPI, origins: Iterable[str]) -> None:
+    """Lets pages from these addresses ask this server from a browser. No cookies are used: the
+    login goes in a header, which another page does not have."""
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=list(origins),
+        allow_methods=["GET", "POST", "PUT", "PATCH"],
+        allow_headers=["Authorization", "Content-Type"],
+        expose_headers=["Content-Disposition"],  # the name of the PDF
+        max_age=7200,  # the longest Chrome remembers, so it does not ask before every question
+    )
+
+
 app = FastAPI(title="Coala API", lifespan=lifespan)
+allow_website(app, settings.website_origins)
 app.include_router(login.router)
 app.include_router(search.router)
 app.include_router(chat.router)
