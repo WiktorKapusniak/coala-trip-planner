@@ -1,0 +1,50 @@
+{
+ "status": "success",
+ "trips": [
+  {
+   "transport": [
+    "bus"
+   ],
+   "carrier": "FlixBus",
+   "departureName": "Gothenburg",
+   "departureTime": "2027-02-15T14:25:00+01:00",
+   "arrivalName": "Oslo",
+   "arrivalTime": "2027-02-15T18:00:00+01:00",
+   "durationMin": 215,
+   "transfers": 0,
+   "price": 28.37,
+   "currency": "EUR",
+   "bookingUrl": "https://www.awin1.com/cread.php?ued=FlixBus"
+  },
+  {
+   "transport": [
+    "train"
+   ],
+   "carrier": "Snälltåget",
+   "departureName": "Gamlestaden station",
+   "departureTime": "2027-02-15T09:32:00+01:00",
+   "arrivalName": "Oslo Central Station",
+   "arrivalTime": "2027-02-15T13:16:00+01:00",
+   "durationMin": 224,
+   "transfers": 0,
+   "price": 37.69,
+   "currency": "EUR",
+   "bookingUrl": "https://www.awin1.com/cread.php?ued=Snälltåget"
+  },
+  {
+   "transport": [
+    "bus"
+   ],
+   "carrier": "Vy Bus4You",
+   "departureName": "Göteborg, Nils Ericsson Terminalen",
+   "departureTime": "2027-02-15T13:25:00+01:00",
+   "arrivalName": "Oslo, Schweigaards gate (Bussterminal)",
+   "arrivalTime": "2027-02-15T16:55:00+01:00",
+   "durationMin": 210,
+   "transfers": 0,
+   "price": 43.37,
+   "currency": "EUR",
+   "bookingUrl": "https://www.awin1.com/cread.php?ued=VyBus4You"
+  }
+ ]
+}

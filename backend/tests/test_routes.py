@@ -1,0 +1,434 @@
+"""A trip through several places: the note, the choice of rides, the search and a whole talk."""
+
+from datetime import date, datetime, timedelta
+from decimal import Decimal
+
+import pytest
+from langchain_core.messages import AIMessage, ToolMessage
+
+from app.agent.finder import Pair
+from app.agent.plan_tools import PlanDay
+from app.agent.route import nights_of, pick_rides, shorter_order, usable_rides
+from app.agent.route_finder import find_route_offers, route_flights
+from app.agent.route_plan import with_towns
+from app.agent.state import BriefChanges, Rejected, Stop, TripBrief
+from app.search.schemas import (
+    FlightOffer,
+    FlightResults,
+    RideOffer,
+    Segment,
+    StayOffer,
+    StayResults,
+)
+from tests.test_chat import Script, call, talk  # noqa: F401
+from tests.test_pdf import read
+
+DAY = timedelta(days=1)
+START = date(2027, 5, 8)
+CPH, OSL, BGO = "Kopenhaga, Dania", "Oslo, Norwegia", "Bergen, Norwegia"
+AIRPORTS = {"Warszawa": "WAW", "Gdańsk": "GDN", CPH: "CPH", OSL: "OSL", BGO: "BGO"}
+WHERE = {CPH: (55.68, 12.57), OSL: (59.91, 10.75), BGO: (60.39, 5.32)}
+ROUTE = [
+    Stop(city=CPH, nights=2),
+    Stop(city=OSL, nights=2),
+    Stop(city=BGO, nights=3, by="train"),
+]
+BRIEF = TripBrief(
+    origins=["Warszawa"],
+    destination=CPH,
+    route=ROUTE,
+    departure_date=START,
+    return_date=START + 7 * DAY,
+    adults=2,
+    budget=9000,
+)
+
+
+def ride(
+    mode: str, start: str, end: str, day: date, minutes: int, price: int | None, hour: int = 9
+) -> RideOffer:
+    leaves = datetime(day.year, day.month, day.day, hour) if price is not None else None
+    return RideOffer(
+        provider="test",
+        seller=f"{mode} company",
+        total_price=price or 0,
+        price_known=price is not None,
+        currency="PLN",
+        url="https://ride.example/x",
+        mode=mode,
+        start=start,
+        end=end,
+        day=day,
+        minutes=minutes,
+        km=300,
+        people=2,
+        departure=leaves,
+        arrival=leaves and leaves + timedelta(minutes=minutes),
+    )
+
+
+class RouteEngine:
+    """Knows three towns. Flights cost more on every day but the tenth of May."""
+
+    def __init__(self) -> None:
+        self.flight_queries, self.stay_queries = [], []
+        self.closed: set[str] = set()
+
+    async def check_place(self, text):
+        return text
+
+    async def polish_name(self, city, country):
+        return {"Copenhagen": CPH, "Oslo": OSL, "Bergen": BGO}[city]
+
+    async def where(self, text):
+        return WHERE[text]
+
+    async def flights(self, query, compare=True):
+        self.flight_queries.append(query)
+        a, b = AIRPORTS[query.origins[0]], AIRPORTS[query.destination]
+        days = [
+            query.departure_date + timedelta(days=n)
+            for n in range(-query.flex_days, query.flex_days + 1)
+        ]
+        dear = {"BGO": 300}.get(a, 200) + 200 * (b == "BGO")
+        offers = []
+        for day in filter(lambda d: query.allows(d, None), days):
+            price = dear - 100 * (day in (date(2027, 5, 10), date(2027, 5, 17)))
+            leaves = datetime(day.year, day.month, day.day, 10)
+            segment = Segment(
+                carrier="LOT",
+                flight_number=f"LO{a}{b}",
+                from_airport=a,
+                to_airport=b,
+                departure=leaves,
+                arrival=leaves + timedelta(hours=2),
+            )
+            offers.append(
+                FlightOffer(
+                    provider="kiwi",
+                    seller="Kiwi.com",
+                    total_price=price,
+                    currency="PLN",
+                    url="https://kiwi.com/x",
+                    outbound=[segment],
+                )
+            )
+        return FlightResults(offers=offers)
+
+    async def rides(self, query, quick=False):
+        way = query.start, query.end, query.day
+        if query.start == CPH:
+            ferry = ride("ferry", *way, 17 * 60, 300, hour=16)
+            return [ferry, ride("plane", *way, 250, 700), ride("train", *way, 420, None)]
+        return [
+            ride("plane", *way, 235, 600),
+            ride("train", *way, 395, None),
+            ride("car", *way, 416, None),
+        ]
+
+    async def stays(self, query, around=None):
+        self.stay_queries.append(query)
+        offers = (
+            []
+            if query.destination in self.closed
+            else [
+                StayOffer(
+                    provider="trivago",
+                    seller="Booking.com",
+                    total_price=price * query.nights,
+                    currency="PLN",
+                    url="https://trivago.com/x",
+                    name=f"{query.destination.split(',')[0]} {rating}",
+                    city=query.destination,
+                    check_in=query.check_in,
+                    check_out=query.check_out,
+                    rating=rating,
+                    reviews=500,
+                    stars=stars,
+                )
+                for price, rating, stars in ((150, 6.5, 2), (250, 8.2, 3), (400, 9.2, 4))
+                if rating >= float(query.min_rating or 0) and stars >= (query.min_stars or 0)
+            ]
+        )
+        return StayResults(offers=offers, price_floor_confirmed=True, airbnb_url="https://a.pl")
+
+
+def note(**changes) -> TripBrief:
+    return TripBrief(origins=["Warszawa"], adults=2).updated(BriefChanges(**changes))
+
+
+def test_route_sets_the_destination_and_the_length_of_the_trip():
+    brief = note(route=ROUTE, departure_date=START)
+    assert (brief.destination, brief.return_date) == (CPH, START + 7 * DAY)
+    assert brief.missing() == []
+    longer = brief.updated(BriefChanges(return_date=START + 9 * DAY))
+    assert [s.nights for s in longer.route] == [3, 3, 3]
+    shorter = brief.updated(BriefChanges(nights=4))
+    assert sum(s.nights for s in shorter.route) == 4
+    with pytest.raises(ValueError, match="3 stops need at least 3 nights"):
+        brief.updated(BriefChanges(nights=2))
+
+
+def test_loose_time_takes_its_length_from_the_route():
+    may = {"when": {"first_day": "2027-05-01", "last_day": "2027-05-31"}}
+    brief = note(route=ROUTE, **may)
+    assert (brief.nights, brief.return_date - brief.departure_date) == (7, 7 * DAY)
+    more = [*ROUTE[:2], Stop(city=BGO, nights=5)]
+    assert brief.updated(BriefChanges(route=more)).nights == 9
+
+
+def test_one_place_ends_the_route():
+    brief = note(route=ROUTE, departure_date=START)
+    assert brief.updated(BriefChanges(destination="Rzym")).route == []
+    one = brief.updated(BriefChanges(route=[Stop(city=OSL, nights=7)]))
+    assert (one.destination, one.route) == (OSL, [])
+    without = brief.updated(BriefChanges(reject=[Rejected(place="Oslo")]))
+    assert (without.destination, without.route) == (None, [])
+
+
+def test_rides_are_chosen_by_money_time_and_wishes():
+    way = CPH, OSL, START + 2 * DAY
+    slow, quick = ride("bus", *way, 500, 100), ride("plane", *way, 240, 700)
+    ferry = ride("ferry", *way, 17 * 60, 300, hour=16)
+    brief = BRIEF.model_copy(update={"route": ROUTE[:2]})
+    assert pick_rides("cheapest", [[slow, quick]], brief) == [slow]
+    assert pick_rides("comfortable", [[slow, quick]], brief) == [quick]
+    # A night on a ferry is not seventeen hours lost.
+    assert pick_rides("sensible", [[ferry, slow, quick]], brief) == [ferry]
+    one_night = brief.model_copy(update={"route": [ROUTE[0], Stop(city=OSL, nights=1)]})
+    assert pick_rides("sensible", [[ferry, quick]], one_night) == [quick]
+    no_planes = brief.model_copy(update={"ride_modes": ["bus", "train"]})
+    assert usable_rides([slow, quick, ferry], ROUTE[1], no_planes) == [slow]
+    # Nobody goes by train there, and a route with a gap would be worse.
+    only_trains = brief.model_copy(update={"ride_modes": ["train"]})
+    assert usable_rides([slow, quick], ROUTE[1], only_trains) == [slow, quick]
+
+
+def test_night_on_the_way_shortens_the_next_stay():
+    ferry = ride("ferry", CPH, OSL, START + 2 * DAY, 17 * 60, 300, hour=16)
+    train = ride("train", OSL, BGO, START + 4 * DAY, 395, None)
+    first, second, third = nights_of(ROUTE, START, START, [ferry, train])
+    assert first == (START, START + 2 * DAY)
+    assert second == (START + 3 * DAY, START + 4 * DAY)
+    assert third == (START + 4 * DAY, START + 7 * DAY)
+    assert nights_of(ROUTE, START, START + 2 * DAY, [ferry, train]) is None
+
+
+def test_going_back_and_forth_is_noticed():
+    assert shorter_order([WHERE[CPH], WHERE[OSL], WHERE[BGO]]) is None
+    order, saved = shorter_order([WHERE[CPH], WHERE[BGO], WHERE[OSL]])
+    assert order in ([0, 2, 1], [1, 2, 0]) and saved > 100
+
+
+async def test_whole_route_is_found_and_priced():
+    engine = RouteEngine()
+    found = await find_route_offers(engine, BRIEF, print)
+    cheapest = found.suggestions["cheapest"]
+    assert cheapest.flight.outbound[-1].to_airport == "CPH"
+    assert cheapest.flight.inbound[0].from_airport == "BGO"
+    assert [s.city for s in cheapest.stays] == [CPH, OSL, BGO]
+    assert [r.mode for r in cheapest.rides] == ["ferry", "train"]
+    # 200 there, 300 home, the ferry, and 2 + 1 + 3 nights, because one is on the ferry.
+    assert cheapest.total == 200 + 300 + 300 + 6 * 150
+    assert [r.mode for r in cheapest.unpriced] == ["train"]
+    assert cheapest.likely_total > cheapest.total
+    assert all(s.rating > 8 for s in found.suggestions["sensible"].stays)
+    assert all(s.stars == 4 for s in found.suggestions["comfortable"].stays)
+    assert {q.origins[0] for q in engine.flight_queries} == {"Warszawa", BGO}
+
+
+async def test_cheapest_days_are_found_for_both_flights_at_once():
+    may = {"when": {"first_day": "2027-05-01", "last_day": "2027-05-31"}}
+    flights, start, _ = await route_flights(RouteEngine(), note(route=ROUTE, **may))
+    assert start == date(2027, 5, 10)
+    assert {f.total_price for f in flights} == {300}
+
+
+async def test_town_without_beds_is_named():
+    engine = RouteEngine()
+    engine.closed = {OSL}
+    found = await find_route_offers(engine, BRIEF, print)
+    assert found.suggestions == {}
+    assert f"Brak noclegów: {OSL}" in found.warnings
+
+
+IDEAS = [
+    {
+        "name": "Stolice i fiordy",
+        "why": "Od miasta do fiordów",
+        "stops": [
+            {"city": "Copenhagen", "country": "Denmark", "nights": 2, "see": "Nyhavn"},
+            {"city": "Oslo", "country": "Norway", "nights": 2, "see": "Opera"},
+            {"city": "Bergen", "country": "Norway", "nights": 3, "see": "Fløyen", "by": "train"},
+        ],
+    },
+    {
+        "name": "Tam i z powrotem",
+        "why": "x",
+        "stops": [
+            {"city": "Copenhagen", "country": "Denmark", "nights": 2, "see": "Nyhavn"},
+            {"city": "Bergen", "country": "Norway", "nights": 3, "see": "Fløyen"},
+            {"city": "Oslo", "country": "Norway", "nights": 2, "see": "Opera"},
+        ],
+    },
+]
+
+
+def plan_days(wrong: bool = False) -> list[dict]:
+    def item(hour: str, place: str, **more) -> dict:
+        return {"hour": hour, "what": f"Zwiedzanie: {place}", "place": place} | more
+
+    move = item("15:00", "Port", ride="X1")
+    days = [
+        [item("15:00", "Nyhavn")],
+        [item("10:00", "Tivoli")],
+        [item("10:00", "Rosenborg"), *([] if wrong else [move])],
+        [item("14:00", "Opera"), item("18:00", "Aker Brygge")],
+        [item("08:00", "Oslo S", ride="X2"), item("16:00", "Bryggen")],
+        [item("10:00", "Fløyen")],
+        [item("10:00", "Troldhaugen")],
+        [],
+    ]
+    return [
+        {"day": str(START + n * DAY), "title": f"Dzień {n + 1}", "items": items}
+        for n, items in enumerate(days)
+    ]
+
+
+async def test_route_from_ideas_to_the_plan(talk):  # noqa: F811
+    first = {"origins": ["Warszawa"], "adults": 2, "budget": 9000}
+    dates = {"departure_date": str(START), "return_date": str(START + 7 * DAY)}
+    model = Script(
+        lines=[
+            call("update_trip_brief", changes=first | dates),
+            call("propose_routes", routes=IDEAS),
+            AIMessage("Którą trasę wybierasz?"),
+            call("search_offers"),
+            call(
+                "propose_trip",
+                cheapest_why="Najtaniej",
+                sensible={"why": "Dobre noclegi"},
+                comfortable={"why": "Lot zamiast promu", "rides": ["X9", "X9"]},
+            ),
+            call(
+                "propose_trip",
+                cheapest_why="Najtaniej",
+                sensible={"why": "Dobre noclegi"},
+                comfortable={"why": "Najlepsze noclegi"},
+            ),
+            AIMessage("Porównaj warianty"),
+            AIMessage("Zapisane, chcesz plan?"),
+            call("save_day_plan", days=plan_days(wrong=True)),
+            call("save_day_plan", days=plan_days()),
+            AIMessage("Plan gotowy"),
+        ]
+    )
+    chat = talk(model, monthly_limit_per_user_usd=100, monthly_limit_usd=100)
+    chat.service._engine = RouteEngine()
+    view = (await chat.say("objazdówka po Skandynawii"))[-1]["view"]
+    told = model.seen[2][-1].text
+    assert "NOT SHOWN Tam i z powrotem: it goes back and forth" in told
+    assert "train 6h35, PRICE UNKNOWN" in told and "NOT in the sum" in told
+    [routes] = [e["routes"] for e in view["entries"] if e["role"] == "routes"]
+    [card] = routes["cards"]
+    assert [s["city"] for s in card["stops"]] == [CPH, OSL, BGO]
+    assert [(r["mode"], r["price"]) for r in card["rides"]] == [("ferry", "300"), ("train", None)]
+    assert (card["lands_at"], card["leaves_from"], card["departure"]) == (
+        "CPH",
+        "BGO",
+        "2027-05-08",
+    )
+
+    events = await chat.say("Wybieram trasę", route="R1")
+    view = events[-1]["view"]
+    assert "The route is in the note now and nothing is missing" in model.seen[3][-1].text
+    assert [s["city"] for s in view["brief"]["route"]] == [CPH, OSL, BGO]
+    answers = [m.text for m in model.seen[-1] if isinstance(m, ToolMessage)]
+    assert f"== {CPH} to {OSL} on 2027-05-10 ==" in answers[2]
+    assert "NIGHT ON BOARD" in answers[2]
+    assert "WITHOUT the price of: train" in answers[2]
+    assert "give one ride for each move, in order" in answers[3]
+    [proposal] = [e["proposal"] for e in view["entries"] if e["role"] == "proposal"]
+    cheapest = proposal["variants"][0]
+    assert Decimal(cheapest["total_price"]) == 1700
+    assert [s["city"] for s in (cheapest["stay"], *cheapest["more"])] == [CPH, OSL, BGO]
+    assert "Kopenhaga – Oslo: noc w drodze" in cheapest["cautions"]
+    assert "średnia ocena noclegów 8,2 zamiast 6,5" in proposal["variants"][1]["gains"]
+
+    view = (await chat.say("Wybieram najtańszy", choice="cheapest"))[-1]["view"]
+    assert view["chosen"]["kind"] == "cheapest"
+    assert "X1 on 2027-05-10: ferry to Oslo" in model.seen[7][-1].text
+    view = (await chat.say("tak, poproszę plan"))[-1]["view"]
+    assert "Put every ride in the plan exactly once" in model.seen[-1][-3].text
+    [plan] = [e["plan"] for e in view["entries"] if e["role"] == "plan"]
+    towns = [d["town"] for d in plan["days"]]
+    assert towns == [CPH, CPH, CPH, OSL, BGO, BGO, BGO, BGO]
+    sailing = plan["days"][2]["items"][-1]
+    assert (sailing["hour"], sailing["ride"]) == ("16:00", "ferry")
+    assert sailing["what"] == "Prom: Kopenhaga – Oslo"
+    assert "na miejscu o 09:00 następnego dnia" in sailing["note"]
+    assert "Bergen" in plan["days"][4]["items"][1]["map_url"]
+    assert "Oslo" in plan["days"][3]["items"][0]["map_url"]
+    assert plan["days"][-1]["items"][-1]["what"] == "Odlot do domu, lotnisko BGO"
+
+    pdf = await chat.client.get(f"/api/conversations/{chat.id}/pdf")
+    assert pdf.status_code == 200
+    _, text = read(pdf.content)
+    for words in ("Kopenhaga – Oslo – Bergen", "Prom", "Pociąg", "cena u przewoźnika"):
+        assert words in text
+
+
+async def test_nothing_is_planned_during_a_ride():
+    found = await find_route_offers(RouteEngine(), BRIEF, print)
+    chosen = found.suggestions["cheapest"]
+    days = [PlanDay.model_validate(d) for d in plan_days()]
+    assert len(with_towns(days, chosen)) == len(days)
+    days[3].items[0].hour = "08:30"
+    with pytest.raises(ValueError, match="is during the ferry"):
+        with_towns(days, chosen)
+
+
+async def test_other_hotels_on_a_route_leave_the_shown_ones_out(talk):  # noqa: F811
+    changes = {
+        "origins": ["Warszawa"],
+        "adults": 2,
+        "route": [s.model_dump(exclude_none=True) for s in ROUTE],
+        "departure_date": str(START),
+    }
+    model = Script(
+        lines=[
+            call("update_trip_brief", changes=changes),
+            call("search_offers"),
+            call("propose_trip", cheapest_why="x", sensible=None, comfortable=None),
+            call("show_more", what="stays"),
+            AIMessage("Są inne"),
+        ]
+    )
+    chat = talk(model, monthly_limit_per_user_usd=100, monthly_limit_usd=100)
+    chat.service._engine = RouteEngine()
+    await chat.say("Kopenhaga, Oslo, Bergen od 8 maja")
+    more = model.seen[-1][-1].text
+    assert "New stays, none of them was on a card" in more
+    assert "Oslo 8.2" in more and "Oslo 6.5" not in more
+
+
+def test_pair_is_read_back_from_the_database():
+    way = CPH, OSL, START + 2 * DAY
+    stays = [
+        StayOffer(
+            provider="t",
+            seller="B",
+            total_price=100,
+            currency="PLN",
+            url="https://x",
+            name=city,
+            city=city,
+            check_in=START,
+            check_out=START + DAY,
+        )
+        for city in (CPH, OSL)
+    ]
+    pair = Pair(None, stays[0], more=(stays[1],), rides=(ride("bus", *way, 300, 90),))
+    offers = {o.id: o for o in (*pair.stays, *pair.rides)}
+    assert Pair.of(pair.ids, offers) == pair
+    assert pair.total == 290
