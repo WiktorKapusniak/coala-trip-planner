@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 from app.agent.period import Period, When, resolve, weekend_starts
 from app.search.places import plain
-from app.search.schemas import FlightQuery, PlaceName, StayQuery
+from app.search.schemas import FlightQuery, PlaceName, RideMode, StayQuery
 
 Rating = Literal["7.0", "7.5", "8.0", "8.5"]
 Near = Literal["beach", "centre"]
@@ -29,6 +29,18 @@ class LongTour(BaseModel):
     extra: str | None = None
 
 
+class Stop(BaseModel):
+    """One place of a route, in the order of travelling."""
+
+    city: PlaceName = Field(description="A city, basic form of the name with the country")
+    nights: int = Field(ge=1, le=30)
+    by: RideMode | None = Field(
+        None,
+        description="How they get there from the stop before. Only when the user wants it, or when "
+        "the ride is worth the trip itself, such as the train from Oslo to Bergen",
+    )
+
+
 class TripBrief(BaseModel):
     """The trip note: everything known so far about the trip being planned.
 
@@ -38,6 +50,11 @@ class TripBrief(BaseModel):
     transport: Literal["plane", "own"] = "plane"
     origins: list[PlaceName] = []
     destination: PlaceName | None = None
+    # A trip through several places. They land in the first one, which is also the destination
+    # above, and fly home from the last one.
+    route: list[Stop] = []
+    # How they agree to travel between the stops. Empty means anything but a car.
+    ride_modes: list[RideMode] = []
     departure_date: date | None = None
     return_date: date | None = None
     # The loose time the user named and how long they want to stay. The code picks the dates
@@ -132,10 +149,16 @@ class TripBrief(BaseModel):
         fresh = changes.model_dump(exclude=NOT_IN_NOTE, exclude_none=True)
         kept = {k: v for k, v in self.model_dump().items() if k not in changes.forget}
         note = type(self).model_validate(kept | fresh | self._new_dates(changes))
+        note._settle_route(changes, self)
         known = {plain(r.place) for r in note.rejected}
         note.rejected += [r for r in changes.reject or [] if plain(r.place) not in known]
         if note.group_and_dates() != self.group_and_dates():
             note.tour = None
+        if changes.route:  # They want these places now, whatever they said before.
+            wanted = [stop.city for stop in changes.route]
+            note.rejected = [
+                r for r in note.rejected if not any(_is_part(r.place, city) for city in wanted)
+            ]
         if note.destination and note.has_rejected(note.destination):
             if changes.destination:  # They changed their mind and want it after all.
                 note.rejected = [
@@ -143,11 +166,34 @@ class TripBrief(BaseModel):
                 ]
             else:
                 note.destination = None
+        if any(note.has_rejected(stop.city) for stop in note.route):
+            note.route, note.destination = [], None
         return note
+
+    def _settle_route(self, changes: "BriefChanges", before: "TripBrief") -> None:
+        """Keeps the first stop, the nights of the stops and the dates in line with each other."""
+        if not changes.route and changes.destination and changes.destination != before.destination:
+            self.route = []
+        if not self.route:
+            return
+        self.destination = self.route[0].city
+        if len(self.route) == 1:
+            self.route = []
+            return
+        if self.departure_date and self.return_date:
+            wanted = (self.return_date - self.departure_date).days
+        else:
+            wanted = self.nights or sum(stop.nights for stop in self.route)
+        self.route = with_nights(self.route, wanted)
 
     def _new_dates(self, changes: "BriefChanges") -> dict[str, Any]:
         """The model writes what the user said, and the days are counted here."""
         start, end = changes.departure_date, changes.return_date
+        if changes.route and not (start and end) and not changes.nights:
+            # The stops say how long the trip is, unless the user has said it in another way.
+            total = sum(stop.nights for stop in changes.route)
+            if total != (self._length() or self.nights):
+                changes = changes.model_copy(update={"nights": total})
         if not (start or end or changes.when or changes.nights):
             return {}
         period, nights = self.period, changes.nights or self.nights
@@ -198,12 +244,32 @@ class TripBrief(BaseModel):
     def group_and_dates(self) -> dict[str, Any]:
         """Tours are found and priced for these, so any change makes the old ones useless."""
         return self.model_dump(
-            include={"destination", "departure_date", "return_date", "adults", "children_ages"}
+            include={
+                "destination",
+                "route",
+                "departure_date",
+                "return_date",
+                "adults",
+                "children_ages",
+            }
         )
 
     def has_rejected(self, name: str) -> bool:
         """`name` is like "Rzym, Włochy", and turning down Italy turns down Rome too."""
         return any(_is_part(r.place, name) for r in self.rejected)
+
+
+def with_nights(route: list[Stop], wanted: int) -> list[Stop]:
+    """The same stops for a longer or shorter trip. The shortest stay grows, the longest shrinks."""
+    if wanted < len(route):
+        raise ValueError(f"{len(route)} stops need at least {len(route)} nights, not {wanted}")
+    nights = [stop.nights for stop in route]
+    while (missing := wanted - sum(nights)) != 0:
+        if missing > 0:
+            nights[nights.index(min(nights))] += 1
+        else:
+            nights[nights.index(max(nights))] -= 1
+    return [s.model_copy(update={"nights": n}) for s, n in zip(route, nights, strict=True)]
 
 
 def _is_part(place: str, name: str) -> bool:
@@ -233,7 +299,19 @@ class BriefChanges(BaseModel):
         None,
         description="One city the user chose, basic form of the name. If it can be mistaken, add "
         "the country: Kos, Grecja. An island with one airport is fine: Teneryfa. Never a country "
-        "or a region. Wishes go in style",
+        "or a region. Wishes go in style. A trip through several cities goes in route instead",
+    )
+    route: list[Stop] | None = Field(
+        None,
+        max_length=8,
+        description="Two or more stops when they travel through several places, or fly home from "
+        "another city than they landed in. They land in the first one and fly home from the last "
+        "one. Always the whole list, [] when they want only one place after all",
+    )
+    ride_modes: list[RideMode] | None = Field(
+        None,
+        description="Only when the user limits how they travel between the stops: only trains, no "
+        "planes. car means a hired one, or their own with transport own. [] for anything",
     )
     departure_date: date | None = Field(
         None,
@@ -299,6 +377,8 @@ class CoalaState(AgentState):
     found: NotRequired[dict[str, Any]]
     # Destinations with rough prices, by number (D1).
     ideas: NotRequired[dict[str, Any]]
+    # Whole routes with rough prices, by number (R1).
+    routes: NotRequired[dict[str, Any]]
     # Fixtures seen in this conversation, by number (M1).
     matches: NotRequired[dict[str, Any]]
     # Tours found so far, by number (T1), and the numbers of the day tours the user added.

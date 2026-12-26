@@ -16,12 +16,15 @@ from app.search.providers.sights import Sight, Sights
 from app.search.providers.skiplagged import NAME as SKIPLAGGED
 from app.search.providers.skiplagged import SkiplaggedFlights
 from app.search.providers.trivago import TrivagoStays
+from app.search.rides import RideSearch
 from app.search.schemas import (
     CityFlight,
     FlightOffer,
     FlightQuery,
     FlightResults,
     PriceSource,
+    RideOffer,
+    RideQuery,
     StayOffer,
     StayQuery,
     StayResults,
@@ -64,6 +67,7 @@ class SearchEngine:
         beaches: Beaches | None = None,
         tours: TourSearch | None = None,
         sights: Sights | None = None,
+        rides: RideSearch | None = None,
     ) -> None:
         self._places = places
         self._kiwi = kiwi
@@ -73,6 +77,7 @@ class SearchEngine:
         self._beaches = beaches
         self._tours = tours
         self._sights = sights
+        self._rides = rides or RideSearch(places, kiwi)
 
     async def sight(self, name: str, town: str) -> Sight:
         """When a museum or another sight is open. Empty when nobody knows."""
@@ -86,6 +91,15 @@ class SearchEngine:
     async def polish_name(self, city: str, country: str | None) -> str:
         """The name of a city from `explore` that can be searched and shown to the user."""
         return await self._places.polish_name(city, country)
+
+    async def where(self, text: str) -> Point | None:
+        """The middle of a city, to measure how far apart the stops of a route are."""
+        place = await self._places.resolve(text)
+        return None if place.latitude is None else (place.latitude, place.longitude)
+
+    async def rides(self, query: RideQuery, quick: bool = False) -> list[RideOffer]:
+        """Ways to get from one stop of a route to the next one, by every means of transport."""
+        return await self._rides.search(query, quick)
 
     async def explore(self, query: FlightQuery, country: str | None) -> list[CityFlight]:
         """The cheapest flight to each city in an area, such as a country or an island.
@@ -248,6 +262,7 @@ class SearchEngine:
         offers, confirmed = await self._trivago.search(query, middle)
         offers.sort(key=lambda o: o.total_price)
         for offer in offers:
+            offer.city = query.destination
             if (here := _where(offer)) and place.latitude is not None:
                 offer.centre_m = nearest(here, [(place.latitude, place.longitude)])
                 offer.location_hint = _location(offer, place)

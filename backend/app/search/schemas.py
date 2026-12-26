@@ -202,6 +202,8 @@ StayType = Literal["hotel", "aparthotel", "apartment", "guesthouse", "hostel", "
 class StayOffer(OfferBase):
     kind: Literal["stay"] = "stay"
     name: str
+    # The place it was looked for in, as in the question. A route has a stay in each of them.
+    city: str | None = None
     # None when the source does not say.
     stay_type: StayType | None = None
     check_in: date
@@ -226,6 +228,71 @@ class StayOffer(OfferBase):
     @property
     def free_cancellation(self) -> bool:
         return "Bezpłatne anulowanie" in self.conditions
+
+
+RideMode = Literal["plane", "train", "bus", "ferry", "car"]
+# About how much a kilometre in a straight line costs one person, in PLN. Only for putting offers
+# in order when a price is missing. Nobody ever sees the result.
+USUAL_PRICE: dict[RideMode, Decimal] = {
+    "plane": Decimal("0.6"),
+    "train": Decimal("0.5"),
+    "bus": Decimal("0.25"),
+    "ferry": Decimal("0.6"),
+    "car": Decimal("0.6"),
+}
+
+
+class RideQuery(BaseModel):
+    """How to get from one stop of a route to the next one on a given day."""
+
+    start: PlaceName
+    end: PlaceName
+    day: date
+    adults: int = Field(1, ge=1, le=8)
+    children: int = Field(0, ge=0, le=7)
+
+    @property
+    def people(self) -> int:
+        return self.adults + self.children
+
+
+class RideOffer(OfferBase):
+    """One way to travel between two stops of a route."""
+
+    kind: Literal["ride"] = "ride"
+    mode: RideMode
+    start: str
+    end: str
+    day: date
+    minutes: int = Field(description="The whole way. A flight includes the time at airports")
+    km: int | None = Field(None, description="In a straight line")
+    # Local times. None when the source knows only how long it takes.
+    departure: datetime | None = None
+    arrival: datetime | None = None
+    from_place: str | None = None
+    to_place: str | None = None
+    changes: int | None = None
+    people: int = 1
+    # Nobody sells every train online. Then total_price is 0 and must never be shown as a price.
+    price_known: bool = True
+
+    @property
+    def likely_price(self) -> Decimal:
+        """To compare offers. Without a real price it is a guess that must not be shown."""
+        if self.price_known:
+            return self.total_price
+        return (self.km or 0) * USUAL_PRICE[self.mode] * self.people
+
+    @property
+    def nights(self) -> int:
+        """Nights on board. The next stay starts later by as many.
+
+        Getting there at 1 a.m. still needs a bed for that night.
+        """
+        if self.departure is None or self.arrival is None:
+            return 0
+        slept = self.arrival - timedelta(hours=EARLY_MORNING)
+        return max(0, (slept.date() - self.departure.date()).days)
 
 
 class TourQuery(BaseModel):

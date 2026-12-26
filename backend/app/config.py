@@ -34,6 +34,14 @@ class Settings(BaseSettings):
     # Prices of direct flights. USE_SKIPLAGGED=false switches it off.
     use_skiplagged: bool = True
     skiplagged_mcp_url: str = "https://mcp.skiplagged.com/mcp"
+    # Ways between the stops of a route. The first one compares trains, buses, ferries and flights,
+    # the others know prices. Each can be switched off, and the rest still works.
+    use_rome2rio: bool = True
+    rome2rio_mcp_url: str = "https://chatgpt-app.rome2rio.com/mcp"
+    use_virail: bool = True
+    virail_mcp_url: str = "https://virail.ai/mcp"
+    use_ferryhopper: bool = True
+    ferryhopper_mcp_url: str = "https://mcp.ferryhopper.com/mcp"
     # Without a key the second flight source is simply switched off.
     serpapi_api_key: str | None = None
     # Photos of places. Without a key they come from Wikimedia Commons.
