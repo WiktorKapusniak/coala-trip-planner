@@ -8,8 +8,8 @@ from app.search.airports import airports_of
 from app.search.places import Place, PlaceResolver
 from app.search.providers.base import ProviderError
 from app.search.providers.ferryhopper import Ferries
+from app.search.providers.google_ways import GoogleWays, Kind, Way, page
 from app.search.providers.kiwi import KiwiFlights
-from app.search.providers.rome2rio import Rome2Rio, Way, page
 from app.search.providers.virail import Virail, distance
 from app.search.schemas import FlightOffer, FlightQuery, RideOffer, RideQuery
 
@@ -35,7 +35,7 @@ class RideSearch:
         self,
         places: PlaceResolver,
         kiwi: KiwiFlights,
-        ways: Rome2Rio | None = None,
+        ways: GoogleWays | None = None,
         tickets: Virail | None = None,
         ferries: Ferries | None = None,
     ) -> None:
@@ -45,32 +45,60 @@ class RideSearch:
         self._tickets = tickets
         self._ferries = ferries
 
-    async def search(self, query: RideQuery, quick: bool = False) -> list[RideOffer]:
-        """The best few of each means of transport, the shortest first.
+    async def search(
+        self, query: RideQuery, quick: bool = False
+    ) -> tuple[list[RideOffer], list[str]]:
+        """The best few of each means of transport, the shortest first, and what could not be
+        checked, in Polish.
 
-        `quick` leaves out the source of bus and train tickets: it is slow and allows only a few
-        questions, so it is not worth asking about routes that are still being compared.
+        `quick` asks the source of bus and train tickets only when nothing else goes over land: it
+        is slow and allows few questions, so it is not for routes that are still being compared.
         """
         start, end = await asyncio.gather(
             self._places.resolve(query.start), self._places.resolve(query.end)
         )
-        ways, flights, tickets, ferries = await asyncio.gather(
-            _or_nothing(self._ways.ways(start, end) if self._ways else None),
-            _or_nothing(self._flights(query, start, end)),
-            _or_nothing(
-                self._tickets.search(query, start, end) if self._tickets and not quick else None
-            ),
-            _or_nothing(self._sailings(query, start, end)),
+        silent: list[str] = []
+
+        async def ask[T](what: str, question: Awaitable[list[T]]) -> list[T]:
+            """One silent source is not the end: the others still show how to travel."""
+            try:
+                return await asyncio.wait_for(question, PATIENCE)
+            except (ProviderError, TimeoutError) as error:
+                log.warning("A source of rides failed: %r", error)
+                silent.append(f"Nie udało się sprawdzić {what}: {query.start} – {query.end}")
+                return []
+
+        async def tickets() -> list[RideOffer]:
+            if self._tickets is None:
+                return []
+            return await ask("autobusów", self._tickets.search(query, start, end))
+
+        async def nothing() -> list[RideOffer]:
+            return []
+
+        by_land, roads, flights, buses, ferries = await asyncio.gather(
+            ask("pociągów", self._over_land(start, end, "public")),
+            ask("dróg", self._over_land(start, end, "car") if query.by_car else nothing()),
+            ask("lotów", self._flights(query, start, end)),
+            nothing() if quick else tickets(),
+            ask("promów", self._sailings(query, start, end)),
         )
-        priced = [*flights, *tickets, *ferries]
+        if quick and not by_land:
+            buses = await tickets()
+        priced = [*flights, *buses, *ferries]
         offers = [o for mode in {o.mode for o in priced} for o in _best(priced, mode)]
         known = {o.mode for o in offers}
-        offers += [_without_price(way, query, start, end) for way in ways if way.mode not in known]
-        # Without the comparison nobody says if there is a road, so then this is only a guess.
-        if not ways and (km := distance(start, end)):
-            way = Way(mode="car", minutes=round(km * ROAD / ROAD_KMH * 60 / 10) * 10)
-            offers.append(_without_price(way, query, start, end))
-        return sorted(offers, key=lambda o: o.minutes)
+        offers += [
+            _without_price(way, query, start, end)
+            for way in (*by_land, *roads)
+            if way.mode not in known
+        ]
+        if not offers or (query.by_car and not roads):
+            offers += _guessed_road(query, start, end)
+        return sorted(offers, key=lambda o: o.minutes), silent
+
+    async def _over_land(self, start: Place, end: Place, kind: Kind) -> list[Way]:
+        return await self._ways.ways(start, end, kind) if self._ways else []
 
     async def _flights(self, query: RideQuery, start: Place, end: Place) -> list[RideOffer]:
         km = distance(start, end)
@@ -97,17 +125,6 @@ class RideSearch:
         if self._ferries is None or (distance(start, end) or 0) > FERRY_WAY:
             return []
         return await self._ferries.search(query, start, end)
-
-
-async def _or_nothing[T](question: Awaitable[list[T]] | None) -> list[T]:
-    """One silent source is worth a line in the log: the others still show how to travel."""
-    if question is None:
-        return []
-    try:
-        return await asyncio.wait_for(question, PATIENCE)
-    except (ProviderError, TimeoutError) as error:
-        log.warning("A source of rides failed: %r", error)
-        return []
 
 
 def _best(offers: list[RideOffer], mode: str) -> list[RideOffer]:
@@ -143,14 +160,22 @@ def _as_ride(flight: FlightOffer, query: RideQuery, km: int | None) -> RideOffer
     )
 
 
+def _guessed_road(query: RideQuery, start: Place, end: Place) -> list[RideOffer]:
+    """Nobody said if there is a road, so it is only for when nothing better is known."""
+    if not (km := distance(start, end)):
+        return []
+    way = Way(mode="car", minutes=round(km * ROAD / ROAD_KMH * 6) * 10)
+    return [_without_price(way, query, start, end).model_copy(update={"provider": "estimate"})]
+
+
 def _without_price(way: Way, query: RideQuery, start: Place, end: Place) -> RideOffer:
     return RideOffer(
-        provider="rome2rio",
+        provider="google_maps",
         seller=", ".join(way.carriers[:3]),
         total_price=0,
         price_known=False,
         currency="PLN",
-        url=page(start, end),
+        url=way.url or page(start, end, car=way.mode == "car"),
         mode=way.mode,
         start=query.start,
         end=query.end,
@@ -158,4 +183,5 @@ def _without_price(way: Way, query: RideQuery, start: Place, end: Place) -> Ride
         people=query.people,
         minutes=way.minutes,
         km=distance(start, end),
+        changes=way.changes,
     )

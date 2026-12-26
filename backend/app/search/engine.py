@@ -97,8 +97,11 @@ class SearchEngine:
         place = await self._places.resolve(text)
         return None if place.latitude is None else (place.latitude, place.longitude)
 
-    async def rides(self, query: RideQuery, quick: bool = False) -> list[RideOffer]:
-        """Ways to get from one stop of a route to the next one, by every means of transport."""
+    async def rides(
+        self, query: RideQuery, quick: bool = False
+    ) -> tuple[list[RideOffer], list[str]]:
+        """Ways to get from one stop of a route to the next one, by every means of transport, and
+        warnings about the sources that did not answer."""
         return await self._rides.search(query, quick)
 
     async def explore(self, query: FlightQuery, country: str | None) -> list[CityFlight]:

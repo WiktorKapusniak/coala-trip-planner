@@ -250,6 +250,8 @@ class RideQuery(BaseModel):
     day: date
     adults: int = Field(1, ge=1, le=8)
     children: int = Field(0, ge=0, le=7)
+    # They want to drive. The time on the road is then worth an exact question.
+    by_car: bool = False
 
     @property
     def people(self) -> int:

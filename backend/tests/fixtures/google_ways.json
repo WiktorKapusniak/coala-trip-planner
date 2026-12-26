@@ -1,0 +1,231 @@
+{
+ "oslo_bergen": [
+  {
+   "travel_mode": "Transit",
+   "duration": 24727,
+   "trips": [
+    {
+     "travel_mode": "Walking",
+     "title": "Walk",
+     "distance": 500,
+     "duration": 437
+    },
+    {
+     "travel_mode": "Transit",
+     "title": "F4 Bergen",
+     "icon": "https://maps.gstatic.com/x/rail2.svg",
+     "duration": 23700,
+     "start_stop": {
+      "name": "Oslo Central Station",
+      "time": "8:25 AM"
+     },
+     "end_stop": {
+      "name": "Bergen Station",
+      "time": "3:00 PM"
+     },
+     "service_run_by": {
+      "name": "Vy",
+      "link": "https://www.vy.no/"
+     }
+    },
+    {
+     "travel_mode": "Walking",
+     "title": "Walk",
+     "distance": 500,
+     "duration": 590
+    }
+   ]
+  },
+  {
+   "travel_mode": "Transit",
+   "duration": 27427,
+   "trips": [
+    {
+     "travel_mode": "Walking",
+     "title": "Walk",
+     "distance": 500,
+     "duration": 437
+    },
+    {
+     "travel_mode": "Transit",
+     "title": "F4 Bergen",
+     "icon": "https://maps.gstatic.com/x/rail2.svg",
+     "duration": 26400,
+     "start_stop": {
+      "name": "Oslo Central Station",
+      "time": "11:03 PM"
+     },
+     "end_stop": {
+      "name": "Bergen Station",
+      "time": "6:23 AM"
+     },
+     "service_run_by": {
+      "name": "Vy",
+      "link": "https://www.vy.no/"
+     }
+    },
+    {
+     "travel_mode": "Walking",
+     "title": "Walk",
+     "distance": 500,
+     "duration": 590
+    }
+   ]
+  }
+ ],
+ "venice_rome": [
+  {
+   "travel_mode": "Transit",
+   "duration": 15244,
+   "trips": [
+    {
+     "travel_mode": "Walking",
+     "title": "Walk",
+     "distance": 500,
+     "duration": 613
+    },
+    {
+     "travel_mode": "Transit",
+     "title": "FR 9405 Napoli Centrale",
+     "icon": "https://maps.gstatic.com/x/rail2.svg",
+     "duration": 7980,
+     "start_stop": {
+      "name": "Venezia Santa Lucia",
+      "time": "7:26 AM"
+     },
+     "end_stop": {
+      "name": "Firenze Santa Maria Novella",
+      "time": "9:39 AM"
+     },
+     "service_run_by": {
+      "name": "Trenitalia",
+      "link": "http://www.trenitalia.com/"
+     }
+    },
+    {
+     "travel_mode": "Transit",
+     "title": "Torino Porta Nuova - Benevento 9917 Benevento",
+     "icon": "https://maps.gstatic.com/x/rail2.svg",
+     "duration": 5640,
+     "start_stop": {
+      "name": "Firenze Santa Maria Novella",
+      "time": "9:43 AM"
+     },
+     "end_stop": {
+      "name": "Roma Termini",
+      "time": "11:17 AM"
+     },
+     "service_run_by": {
+      "name": "ITALO TRENO",
+      "link": "http://goo.gl/5M9i3T"
+     }
+    },
+    {
+     "travel_mode": "Walking",
+     "title": "Walk",
+     "distance": 500,
+     "duration": 771
+    }
+   ]
+  },
+  {
+   "travel_mode": "Transit",
+   "duration": 15403,
+   "trips": [
+    {
+     "travel_mode": "Walking",
+     "title": "Walk",
+     "distance": 500,
+     "duration": 613
+    },
+    {
+     "travel_mode": "Transit",
+     "title": "FR 9405 Napoli Centrale",
+     "icon": "https://maps.gstatic.com/x/rail2.svg",
+     "duration": 14280,
+     "start_stop": {
+      "name": "Venezia Santa Lucia",
+      "time": "7:26 AM"
+     },
+     "end_stop": {
+      "name": "Roma Termini",
+      "time": "11:24 AM"
+     },
+     "service_run_by": {
+      "name": "Trenitalia",
+      "link": "http://www.trenitalia.com/"
+     }
+    },
+    {
+     "travel_mode": "Walking",
+     "title": "Walk",
+     "distance": 500,
+     "duration": 510
+    }
+   ]
+  }
+ ],
+ "copenhagen_stockholm": [
+  {
+   "travel_mode": "Transit",
+   "duration": 22700,
+   "trips": [
+    {
+     "travel_mode": "Walking",
+     "title": "Walk",
+     "distance": 500,
+     "duration": 543
+    },
+    {
+     "travel_mode": "Transit",
+     "title": "1318 Helsingborg",
+     "icon": "https://maps.gstatic.com/x/rail2.svg",
+     "duration": 2400,
+     "start_stop": {
+      "name": "København H",
+      "time": "7:22 AM"
+     },
+     "end_stop": {
+      "name": "Malmö Central",
+      "time": "8:02 AM"
+     },
+     "service_run_by": {
+      "name": "Øresundståg",
+      "link": "http://www.oresundstag.se/"
+     }
+    },
+    {
+     "travel_mode": "Transit",
+     "title": "3940 Stockholm Centralstation",
+     "icon": "https://maps.gstatic.com/x/rail2.svg",
+     "duration": 17940,
+     "start_stop": {
+      "name": "Malmö Central",
+      "time": "8:18 AM"
+     },
+     "end_stop": {
+      "name": "Stockholm C",
+      "time": "1:17 PM"
+     },
+     "service_run_by": {
+      "name": "Snälltåget",
+      "link": "http://www.snalltaget.se/"
+     }
+    },
+    {
+     "travel_mode": "Walking",
+     "title": "Walk",
+     "distance": 500,
+     "duration": 857
+    }
+   ]
+  }
+ ],
+ "drive": [
+  {
+   "travel_mode": "Driving",
+   "via": "Rv7",
+   "duration": 25800
+  }
+ ]
+}

@@ -47,7 +47,7 @@ export function RouteCards({ routes, chosen, busy, onChoose }: Props) {
         <p className="max-w-[60em] text-pretty">
           Ceny orientacyjne, razem dla {plural(people, "osoby", "osób", "osób")}, sprawdzone{" "}
           {checkedAt(cards[0].checked_at)}. Suma to loty, noclegi i przejazdy
-          {unpriced && ", ale bez tych z dopiskiem „cena u przewoźnika”"}. Dokładnie porównam ceny,
+          {unpriced && ", ale bez tych, przy których nie ma kwoty"}. Dokładnie porównam ceny,
           gdy wybierzesz trasę.
         </p>
         <PhotoCredit photos={cards.map((card) => photos[card.number])} />
@@ -94,7 +94,7 @@ function Route({ card, place, chosen, main, busy, onChoose, onPhoto }: RouteProp
         <ol className="flex flex-col">
           {card.stops.map((stop, index) => {
             const ride = card.rides[index - 1];
-            const { text, price } = ride ? roughly(ride.minutes, ride.price) : {};
+            const { text, price } = ride ? roughly(ride.mode, ride.minutes, ride.price) : {};
             return (
               <li key={index}>
                 {ride && (

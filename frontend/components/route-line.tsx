@@ -1,5 +1,5 @@
 import { day, duration, money, nights, cityOf } from "@/lib/format";
-import { hoursOf, MODES, priceOf } from "@/lib/route";
+import { hoursOf, MODES, noPrice, priceOf } from "@/lib/route";
 import { whereabouts } from "@/lib/stay";
 import type { RideMode, RideOffer, StayOffer } from "@/lib/types";
 import { Icon } from "./icon";
@@ -55,7 +55,7 @@ export function Move({ mode, text, price }: MoveProps) {
 }
 
 /** The same line for a rough idea: only how long it takes and what it costs. */
-export const roughly = (minutes: number, price: string | null) => ({
+export const roughly = (mode: RideMode, minutes: number, price: string | null) => ({
   text: `ok. ${duration(minutes)}`,
-  price: price ? `ok. ${money(Math.round(Number(price) / 10) * 10)}` : "cena u przewoźnika",
+  price: price ? `ok. ${money(Math.round(Number(price) / 10) * 10)}` : noPrice(mode),
 });

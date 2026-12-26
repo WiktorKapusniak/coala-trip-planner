@@ -119,12 +119,14 @@ class RouteEngine:
         way = query.start, query.end, query.day
         if query.start == CPH:
             ferry = ride("ferry", *way, 17 * 60, 300, hour=16)
-            return [ferry, ride("plane", *way, 250, 700), ride("train", *way, 420, None)]
-        return [
+            trains = [ride("train", *way, 420, None)]
+            return [ferry, ride("plane", *way, 250, 700), *trains], []
+        found = [
             ride("plane", *way, 235, 600),
             ride("train", *way, 395, None),
             ride("car", *way, 416, None),
         ]
+        return found, ["Nie udało się sprawdzić autobusów: Oslo – Bergen"]
 
     async def stays(self, query, around=None):
         self.stay_queries.append(query)
@@ -349,6 +351,7 @@ async def test_route_from_ideas_to_the_plan(talk):  # noqa: F811
     assert "WITHOUT the price of: train" in answers[2]
     assert "give one ride for each move, in order" in answers[3]
     [proposal] = [e["proposal"] for e in view["entries"] if e["role"] == "proposal"]
+    assert "Nie udało się sprawdzić autobusów: Oslo – Bergen" in proposal["warnings"]
     cheapest = proposal["variants"][0]
     assert Decimal(cheapest["total_price"]) == 1700
     assert [s["city"] for s in (cheapest["stay"], *cheapest["more"])] == [CPH, OSL, BGO]
