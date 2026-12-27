@@ -72,3 +72,6 @@ jobs:
       - run: npm run typecheck
         # A lint error must not hide type errors.
         if: ${{ !cancelled() }}
+      # The development server compiles only the page that somebody opens.
+      - run: npm run build
+        if: ${{ !cancelled() }}
