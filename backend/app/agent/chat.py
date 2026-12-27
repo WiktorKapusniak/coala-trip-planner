@@ -30,6 +30,7 @@ from app.agent.tour_card import TourCard, cost_of, forget_tours, outings_of
 from app.agent.tour_tools import add_to_trip, remove_from_trip
 from app.models import Proposal, Trip
 from app.search.airlines import AirlineLink, airline_links
+from app.search.compare import OtherPrice, other_prices
 from app.search.engine import SearchEngine
 from app.search.providers.base import ProviderError
 from app.search.providers.openfootball import Fixtures
@@ -78,6 +79,8 @@ class Variant(BaseModel):
     # What the user should know before choosing: an early flight, few reviews.
     cautions: list[str] = []
     airline_links: list[AirlineLink] = []
+    # The flights of this variant at the other sites, always with Google Flights.
+    other_prices: list[OtherPrice] = []
 
 
 class ProposalView(BaseModel):
@@ -618,6 +621,9 @@ def _proposal_view(row: Proposal, offers: dict[uuid.UUID, AnyOffer]) -> Proposal
                 gains=gains(pair, cheapest) if pair is not cheapest else [],
                 cautions=cautions(pair),
                 airline_links=airline_links(flight, brief.adults or 1, brief.children_ages)
+                if flight
+                else [],
+                other_prices=other_prices(flight, brief.adults or 1, len(brief.children_ages))
                 if flight
                 else [],
             )

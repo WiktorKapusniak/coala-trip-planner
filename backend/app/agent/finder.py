@@ -406,7 +406,9 @@ async def _flights(engine: SearchEngine, brief: TripBrief) -> Flights:
             if isinstance(answer, FlightResults):
                 offers = [*offers, *answer.offers]
             elif isinstance(answer, ProviderError):
-                warnings = [*warnings, str(answer)]
+                # Said already when the first search had to do without this source.
+                if not any(known.startswith(str(answer)) for known in warnings):
+                    warnings = [*warnings, str(answer)]
             else:
                 raise answer
     start: set[str] = set()

@@ -5,6 +5,7 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
+from app.search import breaker
 from app.search.places import Place
 from app.search.providers import kiwi
 from app.search.providers.base import ProviderError
@@ -52,6 +53,58 @@ async def test_the_same_question_at_the_same_moment_is_asked_once():
     first, *others = await asyncio.gather(*asked)
     assert len(tool.calls) == 1 and len(first[0]) == 3
     assert [len(offers) for offers, _ in others] == [3, 3]
+
+
+async def test_remembers_answers_for_a_few_minutes():
+    tool = FakeTool(load("kiwi_warsaw_barcelona.json"))
+    source = KiwiFlights(tool)
+    (first, _), (again, _) = [await source.search(query(), WARSAW, BARCELONA) for _ in range(2)]
+    assert len(tool.calls) == 1
+    assert again[0].checked_at == first[0].checked_at
+
+
+async def test_never_asks_many_questions_at_once():
+    running = most = 0
+
+    async def tool(*_):
+        nonlocal running, most
+        running += 1
+        most = max(most, running)
+        await asyncio.sleep(0.001)
+        running -= 1
+        return {"itineraries": []}
+
+    source = KiwiFlights(tool)
+    asked = [query(adults=n % 8 + 1, max_stops=n % 4) for n in range(40)]
+    await asyncio.gather(*(source.search(q, WARSAW, BARCELONA) for q in asked))
+    assert most == kiwi.AT_ONCE
+
+
+async def test_leaves_kiwi_alone_after_failures_in_a_row(monkeypatch):
+    now = 1000.0
+    monkeypatch.setattr(breaker.time, "monotonic", lambda: now)
+    tool = FakeTool(*[ProviderError("403")] * 4, load("kiwi_warsaw_barcelona.json"))
+    source = KiwiFlights(tool)
+
+    async def ask() -> int:
+        return len((await source.search(query(), WARSAW, BARCELONA))[0])
+
+    for _ in range(3):
+        with pytest.raises(ProviderError, match="403"):
+            await ask()
+    for _ in range(5):
+        with pytest.raises(ProviderError, match="chwilowo nie odpowiada"):
+            await ask()
+    assert len(tool.calls) == 3
+    now += kiwi.BREAK_SECONDS + 1
+    with pytest.raises(ProviderError, match="403"):
+        await ask()
+    # The next break is longer.
+    now += kiwi.BREAK_SECONDS + 1
+    with pytest.raises(ProviderError, match="chwilowo nie odpowiada"):
+        await ask()
+    now += kiwi.BREAK_SECONDS
+    assert await ask() == 3
 
 
 async def test_reads_a_real_answer():

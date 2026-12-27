@@ -8,29 +8,31 @@ one day it stops working, Google opens the search instead of the flight.
 from base64 import urlsafe_b64encode
 from urllib.parse import urlencode
 
-from app.search.schemas import FlightOffer, FlightQuery, Segment
+from app.search.schemas import Currency, FlightOffer, Segment
 
 ADULT, CHILD = 1, 2
 RETURN, ONE_WAY = 1, 2
 ECONOMY = 1
 
 
-def google_link(flight: FlightOffer, query: FlightQuery) -> str:
+def google_link(
+    flight: FlightOffer, adults: int, children: int = 0, currency: Currency = "PLN"
+) -> str:
     legs = [leg for leg in (flight.outbound, flight.inbound) if leg]
     message = b"".join(
         [
             _number(1, 28),
             _number(2, 2),
             *(_bytes(3, _leg(leg)) for leg in legs),
-            *(_number(8, ADULT) for _ in range(query.adults)),
-            *(_number(8, CHILD) for _ in range(query.children)),
+            *(_number(8, ADULT) for _ in range(adults)),
+            *(_number(8, CHILD) for _ in range(children)),
             _number(9, ECONOMY),
             _number(14, 1),
             _number(19, RETURN if flight.inbound else ONE_WAY),
         ]
     )
     tfs = urlsafe_b64encode(message).decode().rstrip("=")
-    params = {"tfs": tfs, "hl": "pl", "gl": "pl", "curr": query.currency}
+    params = {"tfs": tfs, "hl": "pl", "gl": "pl", "curr": currency}
     return f"https://www.google.com/travel/flights/booking?{urlencode(params)}"
 
 

@@ -19,6 +19,7 @@ import pytest
 from app.config import settings
 from app.search import schemas
 from app.search.places import Place
+from app.search.providers import skiplagged
 
 # Whatever .env says, tests run without accounts. The ones about login build their own.
 settings.supabase_url = settings.supabase_publishable_key = None
@@ -63,6 +64,11 @@ def fixed_today(monkeypatch: pytest.MonkeyPatch) -> None:
             return cls(2026, 12, 23)
 
     monkeypatch.setattr(schemas, "date", FixedDate)
+
+
+@pytest.fixture(autouse=True)
+def no_gap(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(skiplagged, "GAP", 0)
 
 
 @pytest.fixture(scope="session")

@@ -2,11 +2,13 @@ import asyncio
 import json
 import logging
 import random
-from datetime import date
+from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from app.search.airports import is_near
+from app.search.breaker import Breaker
+from app.search.cache import TimedCache
 from app.search.places import Place
 from app.search.providers.base import ProviderError, ToolCaller
 from app.search.schemas import CityFlight, FlightOffer, FlightQuery, Segment, shifted
@@ -16,8 +18,19 @@ NAME = "kiwi"
 CENT = Decimal("0.01")
 # Seconds before the second and the third try.
 PAUSES = (1, 3)
+# 80 questions at the same moment were all refused, and then Kiwi blocked the whole address. With
+# six at once it still refused some.
+AT_ONCE = 3
+KEEP_SECONDS = 10 * 60
+# After this many failures in a row nobody asks for a while.
+FAILURES = 3
+BREAK_SECONDS = 60
+LONGEST_BREAK = 15 * 60
 
 log = logging.getLogger(__name__)
+
+# When it came and what it says.
+type Answer = tuple[datetime, dict[str, Any]]
 
 
 class KiwiFlights:
@@ -26,16 +39,33 @@ class KiwiFlights:
     def __init__(self, call: ToolCaller) -> None:
         self._call = call
         # Routes compared at the same moment often start or end with the same flight.
-        self._running: dict[str, asyncio.Task[dict[str, Any]]] = {}
+        self._running: dict[str, asyncio.Task[Answer]] = {}
+        self._cache = TimedCache(KEEP_SECONDS)
+        self._turns = asyncio.Semaphore(AT_ONCE)
+        self._breaker = Breaker("Kiwi", FAILURES, BREAK_SECONDS, LONGEST_BREAK)
 
-    async def _ask(self, arguments: dict[str, Any]) -> dict[str, Any]:
-        """One question for everybody who asks the same at the same moment."""
+    async def _ask(self, arguments: dict[str, Any]) -> Answer:
+        """One question for everybody who asks the same within a few minutes."""
         key = json.dumps(arguments, sort_keys=True)
+        if saved := self._cache.get(key):
+            return saved
         if key not in self._running:
-            task = self._running[key] = asyncio.create_task(self._ask_again(arguments))
+            task = self._running[key] = asyncio.create_task(self._ask_in_turn(key, arguments))
             task.add_done_callback(lambda _: self._running.pop(key, None))
         # One search that gives up must not take the answer away from the others.
         return await asyncio.shield(self._running[key])
+
+    async def _ask_in_turn(self, key: str, arguments: dict[str, Any]) -> Answer:
+        async with self._turns:
+            # Checked after the wait: the questions before this one may have failed.
+            self._breaker.check()
+            try:
+                data = await self._ask_again(arguments)
+            except ProviderError as error:
+                self._breaker.failed(error)
+                raise
+        self._breaker.worked()
+        return self._cache.put(key, data), data
 
     async def _ask_again(self, arguments: dict[str, Any]) -> dict[str, Any]:
         """Kiwi sometimes refuses a whole series of good questions for a second or two."""
@@ -53,7 +83,7 @@ class KiwiFlights:
     async def search(
         self, query: FlightQuery, origin: Place, destination: Place
     ) -> tuple[list[FlightOffer], list[str]]:
-        data = await self._ask(build_arguments(query, origin, destination))
+        checked_at, data = await self._ask(build_arguments(query, origin, destination))
         items = data.get("itineraries") or []
         right = [i for i in items if goes_between(i, origin, destination)]
         warnings = []
@@ -62,7 +92,7 @@ class KiwiFlights:
                 f"Kiwi pomyliło miasta na trasie {origin.name}–{destination.name}; "
                 f"odrzucone oferty: {len(items) - len(right)}"
             )
-        offers = [parse(item, query) for item in right if comes_back(item)]
+        offers = [parse(item, query, checked_at) for item in right if comes_back(item)]
         return [o for o in offers if _in_time(o, query)], warnings
 
     async def search_separately(
@@ -83,14 +113,14 @@ class KiwiFlights:
         )
         # Home and back between the same two cities, see comes_back.
         ways: dict[tuple[str, str], tuple[list[FlightOffer], list[FlightOffer]]] = {}
-        for way, data in enumerate(answers):
+        for way, (checked_at, data) in enumerate(answers):
             start, end = (destination, origin) if way else (origin, destination)
             for item in data.get("itineraries") or []:
                 if goes_between(item, start, end):
                     segments = item["outbound"]["segments"]
                     cities = segments[0]["fromCity"], segments[-1]["toCity"]
                     key = cities[::-1] if way else cities
-                    ways.setdefault(key, ([], []))[way].append(parse(item, query))
+                    ways.setdefault(key, ([], []))[way].append(parse(item, query, checked_at))
         return [pair for there_and_back in ways.values() for pair in pair_ways(*there_and_back)]
 
     async def explore(self, query: FlightQuery, origin: Place, area: str) -> list[CityFlight]:
@@ -104,7 +134,7 @@ class KiwiFlights:
         items = []
         # Far places have no flights with one stop, so ask again without this condition.
         for limit in [{"max_sector_stopovers": 1}, {}] if query.max_stops is None else [{}]:
-            data = await self._ask(arguments | limit)
+            checked_at, data = await self._ask(arguments | limit)
             if items := [i for i in data.get("itineraries") or [] if comes_back(i)]:
                 break
         flights = []
@@ -114,7 +144,7 @@ class KiwiFlights:
                 city=last["toCity"],
                 country=last["toCountry"],
                 from_country=first["fromCountry"],
-                flight=parse(item, query),
+                flight=parse(item, query, checked_at),
             )
             if _in_time(found.flight, query):
                 flights.append(found)
@@ -180,7 +210,7 @@ def comes_back(item: dict[str, Any]) -> bool:
     return (there[0]["fromCity"], there[-1]["toCity"]) == (back[-1]["toCity"], back[0]["fromCity"])
 
 
-def parse(item: dict[str, Any], query: FlightQuery) -> FlightOffer:
+def parse(item: dict[str, Any], query: FlightQuery, checked_at: datetime) -> FlightOffer:
     bags = item.get("baggage") or {}
     return FlightOffer(
         provider=NAME,
@@ -188,6 +218,7 @@ def parse(item: dict[str, Any], query: FlightQuery) -> FlightOffer:
         total_price=Decimal(str(item["price"])).quantize(CENT, ROUND_HALF_UP),
         currency=query.currency,
         url=item["bookingUrl"],
+        checked_at=checked_at,
         outbound=_segments(item["outbound"]),
         inbound=_segments(item["inbound"]) if item.get("inbound") else [],
         outbound_minutes=_minutes(item["outbound"]),

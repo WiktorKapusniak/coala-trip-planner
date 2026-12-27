@@ -5,7 +5,8 @@ from decimal import Decimal
 import httpx
 import pytest
 
-from app.search.engine import SearchEngine, _location, airbnb_url
+from app.search.compare import other_prices
+from app.search.engine import SearchEngine, _location, airbnb_url, merge_flights
 from app.search.google_link import google_link
 from app.search.providers.base import ProviderError
 from app.search.providers.beaches import distance
@@ -14,6 +15,7 @@ from app.search.providers.serpapi import SerpApiFlights
 from app.search.providers.skiplagged import SkiplaggedFlights
 from app.search.providers.trivago import TrivagoStays
 from app.search.schemas import FlightOffer, FlightQuery, Segment, StayQuery, TripQuery
+from app.search.tickets import pair_tickets
 from tests.conftest import BARCELONA, FakePlaces, FakeTool, load
 from tests.test_agent_parts import stay
 from tests.test_skiplagged import direct
@@ -194,21 +196,150 @@ THERE = {"flights": [direct("FR4083", "WMI", "BCN", "2027-05-08", 631.27)]}
 BACK = {"flights": [direct("FR4084", "BCN", "WMI", "2027-05-15", 585.59)]}
 
 
-async def test_skiplagged_answers_instead_of_google():
-    """The same low-cost flight in both sources, so the monthly limit of SerpApi stays unused."""
+async def test_google_is_asked_also_when_skiplagged_knows_the_flight():
+    asked = []
 
-    def answer(_: httpx.Request) -> httpx.Response:
-        raise AssertionError("Google should not be asked")
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.params)
+        back = request.url.params["departure_id"] == "BCN"
+        return httpx.Response(
+            200, json=load("serpapi_way_back.json" if back else "serpapi_way_there.json")
+        )
 
     kiwi = FakeTool({"itineraries": [itinerary(1309)]})
     results = await engine(kiwi, google=google(answer), skiplagged=FakeTool(THERE, BACK)).flights(
         FLIGHT
     )
-    [offer] = results.offers
+    assert len(asked) == 2
+    offer = results.offers[0]
     assert (offer.provider, offer.total_price) == ("skiplagged", Decimal("1216.86"))
     assert [t.route for t in offer.tickets] == ["WMI–BCN", "BCN–WMI"]
-    assert [(p.provider, p.total_price) for p in offer.other_prices] == [("kiwi", Decimal(1309))]
-    assert results.warnings == []
+    assert {p.provider: p.total_price for p in offer.other_prices} == {
+        "google_flights": 1280,
+        "kiwi": 1309,
+    }
+    # The price of each way, so that the card can compare what is really bought.
+    assert [[p.total_price for p in t.other_prices] for t in offer.tickets] == [[640], [640]]
+
+
+async def test_google_alone_is_enough():
+    """Kiwi blocked us, Skiplagged is off and the dates may move."""
+    asked = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.params)
+        back = request.url.params["departure_id"] == "BCN"
+        return httpx.Response(
+            200, json=load("serpapi_way_back.json" if back else "serpapi_way_there.json")
+        )
+
+    results = await engine(FakeTool(ProviderError("Kiwi milczy")), google=google(answer)).flights(
+        FLIGHT
+    )
+    assert {o.provider for o in results.offers} == {"google_flights"}
+    assert [p["departure_id"] for p in asked] == ["WAW,WMI", "BCN"]
+    assert results.warnings == ["Kiwi milczy. Pokazuję loty z innych źródeł"]
+
+
+async def test_calendar_chooses_the_dates_when_kiwi_is_silent():
+    asked = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.params["outbound_date"])
+        return httpx.Response(200, json={})
+
+    async def skiplagged(tool: str, arguments: dict) -> dict:
+        if tool == "sk_flights_search":
+            return {"flights": []}
+        home = arguments["origin"] == "BCN"
+        prices = {"2027-05-13": 100} if home else {"2027-05-06": 90, "2027-05-07": 50}
+        points = [{"departure": day, "price": price} for day, price in prices.items()]
+        return {"chart": {"points": points}}
+
+    kiwi = FakeTool(*[ProviderError("Kiwi milczy")] * 2)
+    query = FLIGHT.model_copy(update={"flex_days": 3})
+    results = await engine(kiwi, google=google(answer), skiplagged=skiplagged).flights(query)
+    # The seventh is cheaper, but nobody knows a flight home a week later.
+    assert sorted(asked) == ["2027-05-06", "2027-05-13"]
+    assert results.offers == []
+
+
+async def test_silence_of_every_source_is_an_error_that_names_them():
+    kiwi = FakeTool(ProviderError("Kiwi milczy"))
+    with pytest.raises(ProviderError, match="Kiwi milczy; .*limit SerpApi"):
+        await engine(kiwi, google=google(lambda _: httpx.Response(429))).flights(FLIGHT)
+
+
+async def test_google_gets_one_question_each_way_for_all_homes():
+    asked = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append((request.url.params["departure_id"], request.url.params["arrival_id"]))
+        back = request.url.params["departure_id"] == "BCN"
+        return httpx.Response(
+            200, json=load("serpapi_way_back.json" if back else "serpapi_way_there.json")
+        )
+
+    there = FLIGHT.model_copy(update={"return_date": None})
+    back = there.model_copy(
+        update={
+            "origins": ["Barcelona"],
+            "destination": "Warszawa",
+            "departure_date": date(2027, 5, 15),
+        }
+    )
+    found, warnings = await engine(FakeTool(), google=google(answer)).google_ways(
+        there, back, ["Warszawa"]
+    )
+    assert sorted(asked) == [("BCN", "WAW,WMI"), ("WAW,WMI", "BCN")]
+    out, home = found["Warszawa"]
+    assert out and home and not warnings
+    assert {o.outbound[0].from_airport for o in out} <= {"WAW", "WMI"}
+
+
+def test_card_compares_every_ticket_with_google():
+    def way(provider: str, price: int, number: str, start: str, end: str, day: int) -> FlightOffer:
+        return FlightOffer(
+            provider=provider,
+            seller={"kiwi": "Kiwi.com", "google_flights": "Google Flights"}[provider],
+            total_price=price,
+            currency="PLN",
+            url=f"https://{provider}.example/{start}",
+            outbound=[
+                Segment(
+                    carrier="Ryanair",
+                    flight_number=number,
+                    from_airport=start,
+                    to_airport=end,
+                    departure=datetime(2027, 5, day, 10),
+                    arrival=datetime(2027, 5, day, 13),
+                )
+            ],
+        )
+
+    [there] = merge_flights(
+        [
+            way("kiwi", 600, "FR1", "WMI", "BCN", 8),
+            way("google_flights", 640, "FR1", "WMI", "BCN", 8),
+        ]
+    )
+    pair = pair_tickets(there, way("google_flights", 500, "FR2", "BCN", "WMI", 15))
+    assert pair.seller == "Kiwi.com i Google Flights"
+    assert [t.seller for t in pair.tickets] == ["Kiwi.com", "Google Flights"]
+    # Google sells both flights, so its sum is known.
+    assert [(p.provider, p.total_price) for p in pair.other_prices] == [("google_flights", 1140)]
+    [first] = other_prices(pair, 2, 0)
+    assert (first.seller, first.route, first.total_price) == ("Google Flights", "WMI–BCN", 640)
+
+    # Nobody asked Google about these flights, so there is a link without a price.
+    kiwi = pair_tickets(
+        way("kiwi", 6, "FR1", "WMI", "BCN", 8), way("kiwi", 5, "FR2", "BCN", "WMI", 9)
+    )
+    assert [(p.route, p.total_price) for p in other_prices(kiwi, 2, 0)] == [
+        ("WMI–BCN", None),
+        ("BCN–WMI", None),
+    ]
+    assert all(p.url.startswith("https://www.google.com/") for p in other_prices(kiwi, 2, 0))
 
 
 async def test_skiplagged_failure_brings_google_back():
@@ -242,7 +373,7 @@ async def test_bags_are_never_priced_without_them():
         FakeTool({"itineraries": [itinerary(1309)]}), skiplagged=skiplagged
     ).flights(query)
     assert skiplagged.calls == []
-    assert "tylko z Kiwi" in results.warnings[0]
+    assert "bez porównania z Google" in results.warnings[0]
 
 
 async def test_two_one_way_tickets_from_kiwi():
@@ -290,7 +421,7 @@ def test_google_link_opens_the_chosen_flight():
         outbound=[outbound],
         inbound=[inbound],
     )
-    assert google_link(flight, FLIGHT.model_copy(update={"adults": 2})) == (
+    assert google_link(flight, adults=2) == (
         "https://www.google.com/travel/flights/booking?tfs=CBwQAhpAEgoyMDI3LTA1LTA4IiAKA0tUVxIKMjAy"
         "Ny0wNS0wOBoDQUdQKgJGUjIENzAxMmoHCAESA0tUV3IHCAESA0FHUBpAEgoyMDI3LTA1LTE1IiAKA0FHUBIKMjAyNy0w"
         "NS0xNRoDS1RXKgJGUjIENzAxMWoHCAESA0FHUHIHCAESA0tUV0ABQAFIAXABmAEB&hl=pl&gl=pl&curr=PLN"
