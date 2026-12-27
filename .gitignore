@@ -219,5 +219,6 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-# Copies of the online database: private conversations and trips.
+# Copies of the databases: private conversations and trips. Logs of old versions.
 /backups/
+/logs/

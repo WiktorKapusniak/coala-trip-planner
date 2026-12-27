@@ -5,21 +5,25 @@ description: Put the newest main in the Coala app that runs on the owner's compu
 
 # Deploy to the owner's computer
 
-The app the owner uses runs in WSL, in `~/coala-trip-planner`, with `docker compose`. `scripts/deploy.sh`
-does all the steps. This skill says when to run it and what to do when it stops.
+The app the owner uses runs in WSL from its own folder, `~/coala-live`, with
+`docker-compose.live.yml`. The code is inside the images, so work in `~/coala-trip-planner` does not
+touch it. `scripts/deploy.sh` does all the steps. This skill says when to run it and what to do when
+it stops.
 
-1. **Be on the right computer.** The script works only in a session that runs in that folder. A cloud
-   session has no access to it: start a session on the owner's computer first (Remote Control), and
-   give it this skill's name and the number of the merged pull request.
+1. **Be on the right computer.** The script works only in a session on the owner's computer. A cloud
+   session has no access to it: start one there first (Remote Control, folder
+   `~/coala-trip-planner`), and give it this skill's name and the number of the merged pull request.
 2. **Check that main is green.** The jobs `backend` and `frontend` have passed on the newest commit.
 3. **Run it** with a timeout of 10 minutes:
 
    ```bash
-   scripts/deploy.sh
+   ~/coala-live/scripts/deploy.sh
    ```
 
-   It waits until nobody has used the chat for 3 minutes, pulls `main`, rebuilds the containers and
-   checks that the server and the website answer. New migrations run when the backend starts.
+   It pulls `main`, builds it next to the running version and checks that it loads. Then it waits
+   until nobody has used the chat for 3 minutes, copies the database to `~/coala-live/backups/`,
+   changes the containers and checks that the website and the server answer. New migrations run when
+   the backend starts.
 4. **Look at the change itself.** An answer from `/health` proves only that the server started. Open
    what the pull request changed, or call its endpoint. Do not send messages to the agent only to
    test: they cost money.
@@ -30,11 +34,10 @@ does all the steps. This skill says when to run it and what to do when it stops.
 
 | What it says | What to do |
 | --- | --- |
-| `Somebody used the chat` or `Another deployment is running` (code 2) | Nothing was changed. Try again later, with longer and longer breaks. Never use `--now` to get around it: that is only for the owner to ask for. |
-| `This folder is on ...` or `has changes` | Another session is working there. Do not switch the branch, stash or discard anything. Find out whose work it is. |
-| `does not answer` | Read the logs it printed. When the new version is broken, tell the owner, and fix it with a pull request. |
-| The build fails | The old containers still run, but the backend may have loaded the new code from the folder. Fix it soon or tell the owner. Running the script again is safe. |
+| `Somebody used the chat` or `Another deployment is running` (code 2) | The old version still runs. Try again later, with longer and longer breaks. Never use `--now` to get around it: that is only for the owner to ask for. |
+| `is on ...` or `has changes` | Nobody should work in `~/coala-live`. Do not stash or discard anything. Find out whose work it is. |
+| The build fails, or `The new version is broken` | The old version still runs. Fix it with a pull request. |
+| `does not start` or `does not answer` | The app is down. Read the logs it printed and tell the owner. The last version that worked is in `~/coala-live/.git/deployed`; a pull request that reverts the bad one brings it back. A database that a migration broke comes back from the newest `backups/deploy-*.dump`: README, "Keep one running for everyday use". |
 | Docker does not run | Docker Desktop has to be started in Windows. Ask the owner; restarting it stops their other projects too. |
 
-Never run `docker compose down -v`: it deletes the database with all conversations and trips. Leave
-containers of other sessions alone, such as `coala-test-*`.
+Never delete the volume `coala-live-db`: it holds all conversations and trips. Leave containers of other sessions alone, such as `coala-test-*`.

@@ -30,7 +30,7 @@ The same as in `.github/workflows/ci.yml`. Run them before a push:
 
 ```bash
 cd backend && uv sync && uv run ruff check . && uv run ruff format --check . && uv run pytest
-cd frontend && npm ci && npm run lint && npm run typecheck
+cd frontend && npm ci && npm run lint && npm run typecheck && npm run build
 ```
 
 The tests use no internet and no paid model. **Without a database many of them are skipped and the
@@ -60,6 +60,8 @@ rarely, because free sources block an address that asks too much.
 ## Ways of working
 
 - A new source of prices or places: skill `add-source`.
-- Putting `main` on the owner's computer (WSL): skill `deploy-wsl`. Never restart that app by hand.
-  Somebody may be in the middle of a conversation.
+- Putting `main` on the owner's computer (WSL): skill `deploy-wsl`. The app in use lives in
+  `~/coala-live`: never edit files, switch branches or restart containers there. Work in
+  `~/coala-trip-planner` or in a worktree, and start its containers on other ports:
+  `WEB_PORT=3010 API_PORT=8010 docker compose up`.
 - Merge only when the jobs `backend` and `frontend` are green.
