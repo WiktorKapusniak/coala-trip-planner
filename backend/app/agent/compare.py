@@ -115,12 +115,12 @@ def _hire_cautions(hire: HireOffer) -> list[str]:
         found.append("auto elektryczne, koszt ładowania poza sumą")
     if hire.deposit and hire.deposit >= BIG_DEPOSIT:
         found.append(f"kaucja za auto {hire.deposit:.0f} zł na karcie kredytowej")
-    if not DESK_OPEN <= hire.start.time() <= DESK_CLOSED:
+    if hire.desk_open is False:
+        found.append(f"odbiór auta o {hire.start:%H:%M}, a wypożyczalnia działa {hire.desk_hours}")
+    elif hire.desk_open is None and not DESK_OPEN <= hire.start.time() <= DESK_CLOSED:
         found.append(f"odbiór auta o {hire.start:%H:%M}, sprawdź godziny wypożyczalni")
-    if hire.km_limit:
-        found.append(f"auto z limitem {hire.km_limit} km")
-    elif not hire.km_known:
-        found.append("nieznany limit kilometrów auta")
+    if not hire.unlimited_km:
+        found.append("auto z limitem kilometrów, sprawdź go u sprzedawcy")
     return found
 
 

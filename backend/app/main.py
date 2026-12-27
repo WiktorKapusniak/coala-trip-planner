@@ -24,12 +24,12 @@ from app.search.places import PlaceResolver
 from app.search.providers.base import PlaceError, ProviderError
 from app.search.providers.beaches import Beaches
 from app.search.providers.campsites import Campsites
+from app.search.providers.car_rental_brain import CarRentalBrain
 from app.search.providers.ferryhopper import Ferries
 from app.search.providers.google_ways import GoogleWays
 from app.search.providers.kiwi import KiwiFlights
 from app.search.providers.mcp_tools import McpToolCaller
 from app.search.providers.nbp import Rates
-from app.search.providers.octotrip import OctoTrip
 from app.search.providers.openfootball import Fixtures
 from app.search.providers.openvan import OpenVan
 from app.search.providers.serpapi import SerpApiFlights
@@ -59,7 +59,7 @@ async def open_engine(config: Settings, client: httpx.AsyncClient) -> AsyncItera
         McpToolCaller(config.tourradar_mcp_url, timeout) as tourradar,
         McpToolCaller(config.virail_mcp_url, timeout) as virail,
         McpToolCaller(config.ferryhopper_mcp_url, timeout) as ferryhopper,
-        McpToolCaller(config.octotrip_mcp_url, timeout) as octotrip,
+        McpToolCaller(config.car_rental_brain_mcp_url, timeout) as cars,
         McpToolCaller(config.campsites_mcp_url, timeout) as camping,
     ):
         flights = KiwiFlights(kiwi)
@@ -81,7 +81,7 @@ async def open_engine(config: Settings, client: httpx.AsyncClient) -> AsyncItera
                 roads,
             ),
             roads=RoadSearch(places, roads, rates) if roads else None,
-            hire=OctoTrip(octotrip) if config.use_octotrip else None,
+            hire=CarRentalBrain(cars) if config.use_car_rental_brain else None,
             campsites=Campsites(client, rates, camping if config.use_buscatucamping else None),
         )
 

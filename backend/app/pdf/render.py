@@ -106,13 +106,12 @@ def unknown_fees(road: RoadOffer) -> str:
 
 def about_car(hire: HireOffer) -> str:
     """ "Fiat Panda lub podobne, skrzynia manualna, 5 miejsc, bez limitu kilometrów" """
-    limit = f"limit {hire.km_limit} km" if hire.km_limit else "bez limitu kilometrów"
     parts = [
         f"{hire.name} lub podobne",
         "elektryczne" if hire.electric else "",
         "automat" if hire.automatic else "skrzynia manualna",
         plural(hire.seats, "miejsce", "miejsca", "miejsc"),
-        limit if hire.km_known else "limit kilometrów sprawdź u sprzedawcy",
+        "bez limitu kilometrów" if hire.unlimited_km else "limit kilometrów sprawdź u sprzedawcy",
         f"kaucja {money(hire.deposit)} na karcie kredytowej" if hire.deposit else "",
     ]
     return ", ".join(filter(None, parts))

@@ -329,9 +329,8 @@ async def _more_hires(
     fresh = _not_shown("flights", _pairs_of(without, brief, tour), cards)
     if not fresh:
         return []
-    road = next((o for o in pool if isinstance(o, RoadOffer)), None)
     flights = shortlist(fresh, brief).flights
-    hires, _ = await find_hires(runtime.context.engine, brief, flights, road)
+    hires, _ = await find_hires(runtime.context.engine, brief, flights)
     async with runtime.context.sessions() as session:
         search = await save_search(session, "agent", brief, hires, [])
     found["searches"] = [*found.get("searches", []), str(search)]
@@ -938,6 +937,10 @@ def _hire_line(hire: HireOffer) -> str:
         line += f", given back at {hire.dropoff_place}"
     if hire.electric:
         line += ", ELECTRIC, charging not counted"
+    if not hire.unlimited_km:
+        line += ", with a LIMIT of kilometres that the source does not tell"
+    if hire.rating:
+        line += f", company rated {hire.rating}/10"
     if hire.deposit:
         line += f", deposit {hire.deposit:.0f} PLN"
     return line

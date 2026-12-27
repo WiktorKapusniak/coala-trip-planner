@@ -66,17 +66,6 @@ def distance_km(a: tuple[float, float], b: tuple[float, float]) -> float:
     return 2 * 6371 * asin(sqrt(h))
 
 
-def name_of(code: str) -> str | None:
-    """The official name in English, for sources that do not know the codes."""
-    return _names().get(code)
-
-
-@cache
-def _names() -> dict[str, str]:
-    with AIRPORTS.open(encoding="utf-8") as file:
-        return {row["code"]: row["name"] for row in csv.DictReader(file)}
-
-
 @cache
 def _airports() -> dict[str, tuple[float, float]]:
     with AIRPORTS.open(encoding="utf-8") as file:

@@ -309,10 +309,13 @@ when they fly:
 - On a route they drive between all the stops, so OpenVan counts the fuel and the tolls of these
   parts. The vignette of the country where the car comes from is left out, because the car has one. In
   one place nobody knows how far they will drive, so the fuel is not in the sum.
-- The code can take the price from [OctoTrip](https://octotrip.app/) and picks the cheapest car with
-  enough seats and kilometres, not an electric one when there is a choice. This is off: the server
-  answers 403 `ua_blocked` to this app and asks to be contacted. Turn it on with `USE_OCTOTRIP=true`
-  only after its owner agrees.
+- The price comes from [Car Rental Brain](https://carrentalbrain.com/), which compares DiscoverCars
+  for exact hours, without a key and with the fee for giving the car back elsewhere. Its terms let an
+  assistant ask for one person's trip and want its name with a link. `USE_CAR_RENTAL_BRAIN=false`
+  switches it off.
+- Of the 20 cheapest cars with enough seats the code takes the cheapest one whose desk is open when
+  they land, whose company has at least 7 out of 10, that is not electric and has no limit of
+  kilometres. A condition that no car meets is left out, and the card says so.
 - Without a price the card says that the sum leaves the hire out. "Zbij cenę" compares only trips that
   have the same parts in the sum.
 

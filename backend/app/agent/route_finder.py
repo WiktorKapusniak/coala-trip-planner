@@ -83,7 +83,7 @@ async def find_route_offers(engine: SearchEngine, brief: TripBrief, report: Repo
     report(f"Porównuję noclegi{' i ceny wynajmu auta' if brief.rents_car else ' w każdym miejscu'}")
     (stays, problems), (hires, unknown) = await asyncio.gather(
         _stays(engine, trip, _nights_needed(trip, flights, legs)),
-        find_hires(engine, trip, best_flights(flights), road),
+        find_hires(engine, trip, best_flights(flights)),
     )
     warnings += [*problems, *unknown]
     rides = [ride for leg in legs for ride in leg]

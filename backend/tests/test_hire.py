@@ -1,6 +1,5 @@
 """A car hired where they land: which one the code takes, the cards, the plan and the PDF."""
 
-import json
 from datetime import datetime, time
 from decimal import Decimal
 from itertools import pairwise
@@ -16,7 +15,7 @@ from app.agent.hire import NO_CARS, NO_HIRE, hire_query
 from app.agent.route_finder import find_route_offers
 from app.agent.state import BriefChanges, searched_part
 from app.search.providers.base import ProviderError
-from app.search.providers.octotrip import OctoTrip
+from app.search.providers.car_rental_brain import CarRentalBrain
 from app.search.schemas import HireOffer, HireQuery, RoadLeg, RoadOffer, RoadQuery
 from tests.test_agent_parts import BRIEF, END, FLIGHTS, START, STAYS, FakeEngine, flight
 from tests.test_chat import Script, call, talk  # noqa: F401
@@ -37,89 +36,118 @@ QUERY = HireQuery(
 
 def car(price: float, **more) -> dict:
     return {
-        "name": f"Car  {price:.0f}",
-        "vendor": "Hire Company",
-        "category": "Economy",
-        "sipp": "CDMR",
+        "car": f"Car {price:.0f}",
+        "supplier": "Hire Company",
+        "car_class": "medium",
         "transmission": "manual",
-        "passengers": 5,
-        "mileage": "Unlimited",
-        "price": price,
-        "currency": "PLN",
-        "booking_url": f"https://hire.example/{price:.0f}",
+        "seats": 5,
+        "unlimited_mileage": True,
+        "total": price,
+        "book_link": f"https://hire.example/{price:.0f}",
         "deposit": 3000.0,
         "excess": 4500.5,
         "free_cancellation": True,
+        "pickup": "In terminal",
+        "desk_hours_on_pickup_day": "08:00 – 23:00",
+        "rating": 8.4,
+        "reviews": 120,
     } | more
 
 
 class Desk:
-    """Answers as the MCP server does, with JSON in a text."""
+    """Answers as the MCP server does."""
 
     def __init__(self, *cars: dict, **more) -> None:
-        place = "Catania Fontanarossa Airport"
         self.answer = {
-            "pickup_location_resolved": place,
-            "dropoff_location_resolved": place,
-            "rental_days": 7,
-            "results": list(cars),
+            "airport": "Catania-Fontanarossa Airport (CTA)",
+            "currency": "PLN",
+            "days": 7,
+            "offers": list(cars),
         } | more
         self.asked: list[dict] = []
 
     async def __call__(self, tool: str, question: dict) -> dict:
-        assert tool == "search"
+        assert tool == "search_rentals"
         self.asked.append(question)
-        return {"result": json.dumps(self.answer)}
+        return self.answer
 
     async def pick(self, **more) -> HireOffer | None:
-        return await OctoTrip(self).search(QUERY.model_copy(update=more))
+        return await CarRentalBrain(self).search(QUERY.model_copy(update=more))
 
 
 async def test_cheapest_car_and_other_classes():
     desk = Desk(
         car(700),
-        car(500, mileage="350 Km"),
+        car(500, unlimited_mileage=False),
+        car(540, rating=5.9),
         car(620),
-        car(900, category="SUV"),
-        car(1100, category="SUV"),
-        car(400, currency="EUR"),
+        car(900, car_class="suv"),
+        car(1100, car_class="suv"),
     )
-    source = OctoTrip(desk)
+    source = CarRentalBrain(desk)
     found = await source.search(QUERY)
-    # The cheapest one has too few kilometres for a week of trips.
     assert (found.name, found.total_price, found.days) == ("Car 620", Decimal("620.00"), 7)
-    assert (found.km_limit, found.km_known, found.excess) == (None, True, Decimal("4500.50"))
-    assert [(o.category, o.total_price) for o in found.others] == [("SUV", 900)]
-    # The code of an airport means a town elsewhere to this source, so it gets the name.
-    assert "Catania" in desk.asked[0]["location"] and "dropoff_location" not in desk.asked[0]
-    assert (desk.asked[0]["pickup_time"], desk.asked[0]["dropoff_time"]) == ("11:00", "07:00")
-    await source.search(QUERY.model_copy(update={"people": 5}))
+    assert (found.unlimited_km, found.excess) == (True, Decimal("4500.50"))
+    assert found.pickup_place == "Catania-Fontanarossa Airport (CTA), w terminalu"
+    assert [(o.category, o.total_price) for o in found.others] == [("suv", 900)]
+    asked = desk.asked[0]
+    assert (asked["airport"], asked["pickup_time"], asked["dropoff_time"]) == (
+        "CTA",
+        "11:00",
+        "07:00",
+    )
+    assert "dropoff_airport" not in asked and "automatic" not in asked
+    # Flights at the same hours do not cost the source another search.
+    await source.search(QUERY)
     assert len(desk.asked) == 1
 
 
 async def test_car_that_suits_them():
-    small, electric = car(300, sipp="MDMR"), car(350, sipp="CDAE", transmission="automatic")
-    desk = Desk(
-        small, electric, car(600), car(800, transmission="automatic"), car(950, passengers=9)
-    )
+    small, electric = car(300, car_class="small"), car(350, fuel_type="electric")
+    desk = Desk(small, electric, car(600), car(800, transmission="automatic"), car(950, seats=9))
     assert (await desk.pick()).total_price == 300
     assert (await desk.pick(people=4)).total_price == 600
     assert (await desk.pick(people=7)).total_price == 950
     assert (await desk.pick(automatic=True)).total_price == 800
     assert await desk.pick(people=12) is None
-    # An electric one is better than none, and a limit is said when there is nothing without it.
-    only = await Desk(electric | {"mileage": "350 Km"}).pick()
-    assert (only.electric, only.km_limit) == (True, 350)
-    assert (await Desk(car(300, mileage="0 None")).pick()).km_known is False
+    # An electric one is better than none, and so is one with a limit.
+    only = await Desk(electric | {"unlimited_mileage": False}).pick()
+    assert (only.electric, only.unlimited_km) == (True, False)
+
+
+@pytest.mark.parametrize(
+    ("hours", "hour", "is_open"),
+    [
+        ("08:00 – 20:00", 23, False),
+        ("06:00 – 01:00", 23, True),
+        ("00:00 – 02:00, 05:00 – 23:59", 1, True),
+        ("00:00 – 02:00, 05:00 – 23:59", 3, False),
+        (None, 23, None),
+    ],
+)
+async def test_desk_that_is_open_when_they_land(hours, hour, is_open):
+    late = datetime.combine(START, time(hour))
+    closed = car(400, desk_hours_on_pickup_day=hours)
+    assert (await Desk(closed).pick(start=late)).desk_open is is_open
+    always = car(500, desk_hours_on_pickup_day="00:00 – 23:59")
+    taken = await Desk(closed, always).pick(start=late)
+    assert taken.total_price == (500 if is_open is False else 400)
+
+
+async def test_car_given_back_elsewhere():
+    desk = Desk(car(1600), dropoff_location="Palermo Airport (PMO)")
+    found = await desk.pick(dropoff="PMO")
+    assert found.dropoff_place == "Palermo Airport (PMO)"
+    assert desk.asked[0]["dropoff_airport"] == "PMO"
 
 
 async def test_no_price_from_a_wrong_place_or_from_an_error():
-    assert await Desk(car(300), pickup_location_resolved="Catania Street, Chicago").pick() is None
-    assert await Desk(error="no_results").pick() is None
-    with pytest.raises(ProviderError):
-        await Desk(error="rate_limited").pick()
-    with pytest.raises(ProviderError):
-        await Desk(car(300)).pick(pickup="XXX")
+    assert await Desk(car(300), airport="Catania Street, Chicago").pick() is None
+    assert await Desk().pick() is None
+    assert await Desk(offers=None, not_found=True, error="no figures").pick() is None
+    for broken in (Desk(offers=None, error="too many searches"), Desk({"seats": 5})):
+        with pytest.raises(ProviderError):
+            await broken.pick()
 
 
 class Cars:
@@ -134,7 +162,7 @@ class Cars:
         if self.price is None:
             return None
         return HireOffer(
-            provider="octotrip",
+            provider="car_rental_brain",
             seller="Hire Company",
             total_price=self.price + 900 * (query.pickup != query.dropoff),
             currency="PLN",
@@ -157,7 +185,7 @@ class Cars:
 
 class Silent(Cars):
     async def hire(self, query: HireQuery) -> HireOffer | None:
-        raise ProviderError("OctoTrip nie odpowiada")
+        raise ProviderError("Car Rental Brain nie odpowiada")
 
 
 def test_hours_between_the_flights():
@@ -207,12 +235,19 @@ async def test_what_to_know_about_the_car():
     engine = FakeEngine([], [])
     late = QUERY.model_copy(update={"start": datetime.combine(START, time(23))})
     told = cautions(
-        Pair(flight(600), STAYS[1], hire=await Cars(engine, electric=True, km_limit=900).hire(late))
+        Pair(
+            flight(600),
+            STAYS[1],
+            hire=await Cars(engine, electric=True, unlimited_km=False).hire(late),
+        )
     )
     assert "kaucja za auto 6000 zł na karcie kredytowej" in told
     assert "auto elektryczne, koszt ładowania poza sumą" in told
     assert "odbiór auta o 23:00, sprawdź godziny wypożyczalni" in told
-    assert "auto z limitem 900 km" in told
+    assert "auto z limitem kilometrów, sprawdź go u sprzedawcy" in told
+    shut = Cars(engine, desk_open=False, desk_hours="08:00 – 20:00")
+    told = cautions(Pair(flight(600), STAYS[1], hire=await shut.hire(late)))
+    assert "odbiór auta o 23:00, a wypożyczalnia działa 08:00 – 20:00" in told
 
 
 async def test_road_between_the_stops_without_the_way_from_home():
@@ -254,10 +289,9 @@ async def test_route_in_a_hired_car():
     assert cheapest.road.from_home is False and cheapest.unpriced == []
     parts = cheapest.flight, cheapest.hire, cheapest.road, *cheapest.stays
     assert cheapest.total == sum(part.total_price for part in parts)
-    # Given back in the town they fly home from, with kilometres for trips around the stops.
+    # Given back in the town they fly home from.
     query = cars.asked[0]
     assert (query.pickup, query.dropoff) == ("CPH", "BGO") and cheapest.hire.total_price == 1600
-    assert query.km == 600 + 50 * ((query.end - query.start).days + 1)
 
 
 async def test_ideas_and_savings_count_the_car():

@@ -392,7 +392,6 @@ class HireQuery(BaseModel):
     end: datetime
     people: int = Field(2, ge=1, le=15)
     automatic: bool = False
-    km: int | None = Field(None, description="How much they are going to drive at least")
 
 
 class CarClass(BaseModel):
@@ -423,9 +422,14 @@ class HireOffer(OfferBase):
     start: datetime
     end: datetime
     days: int = Field(description="Paid ones: every started 24 hours")
-    # For the whole time. Nothing without a limit, unless km_known is False.
-    km_limit: int | None = None
-    km_known: bool = True
+    # With a limit the source does not say how many kilometres.
+    unlimited_km: bool = True
+    # On the day of the pick-up, and whether that covers the hour. None when nobody knows.
+    desk_hours: str | None = None
+    desk_open: bool | None = None
+    # Of the hire company at this airport, from 0 to 10.
+    rating: float | None = None
+    reviews: int | None = None
     # Blocked on the card of the driver, and the most they pay for a damage.
     deposit: Decimal | None = None
     excess: Decimal | None = None

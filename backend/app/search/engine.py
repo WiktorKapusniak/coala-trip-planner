@@ -12,8 +12,8 @@ from app.search.places import Place, PlaceResolver, country_key
 from app.search.providers.base import ProviderError
 from app.search.providers.beaches import Beaches, Point, distance, nearest
 from app.search.providers.campsites import Campsites
+from app.search.providers.car_rental_brain import CarRentalBrain
 from app.search.providers.kiwi import KiwiFlights, around
-from app.search.providers.octotrip import OctoTrip
 from app.search.providers.serpapi import SerpApiFlights, only_low_cost
 from app.search.providers.sights import Sight, Sights
 from app.search.providers.skiplagged import SkiplaggedFlights
@@ -99,7 +99,7 @@ class SearchEngine:
         sights: Sights | None = None,
         rides: RideSearch | None = None,
         roads: RoadSearch | None = None,
-        hire: OctoTrip | None = None,
+        hire: CarRentalBrain | None = None,
         campsites: Campsites | None = None,
     ) -> None:
         self._places = places

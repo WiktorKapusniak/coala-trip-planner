@@ -133,9 +133,12 @@ export type HireOffer = Offer & {
   start: string;
   end: string;
   days: number;
-  /** For the whole time. Null means no limit, unless `km_known` is false. */
-  km_limit: number | null;
-  km_known: boolean;
+  /** With a limit the source does not say how many kilometres. */
+  unlimited_km: boolean;
+  desk_hours: string | null;
+  /** Of the hire company at this airport, from 0 to 10. */
+  rating: number | null;
+  reviews: number | null;
   /** Blocked on the card of the driver, and the most they pay for a damage. */
   deposit: string | null;
   excess: string | null;
