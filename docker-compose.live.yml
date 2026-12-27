@@ -1,0 +1,77 @@
+# The Coala that people use on this computer. The code is inside the images, so changed files do
+# nothing until scripts/deploy.sh builds them. README, "Keep one running for everyday use".
+# Never point it at the volume of docker-compose.yml: two databases on the same files break them.
+name: coala-live
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: coala
+      POSTGRES_PASSWORD: coala
+      POSTGRES_DB: coala
+    # No port: only the containers below can reach it.
+    volumes:
+      - live-db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h localhost -U coala"]
+      interval: 3s
+      retries: 20
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    # A restart waits until the agent finishes the answer it is writing.
+    stop_grace_period: 120s
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://coala:coala@db:5432/coala
+      # Ignored when SUPABASE_URL is in .env. Never copy this line to a public server.
+      LOCAL_WITHOUT_LOGIN: "true"
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request as r; r.urlopen("http://localhost:8000/health", timeout=3)
+      interval: 30s
+      start_period: 60s
+      start_interval: 2s
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      target: live
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+    depends_on:
+      - backend
+
+  # A copy of the database every day in backups/.
+  backup:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      SOURCE_URL: postgresql://coala:coala@db:5432/coala
+    volumes:
+      - ./scripts:/scripts:ro
+      - ./backups:/backups
+    entrypoint: ["sh", "/scripts/dump.sh"]
+    command: ["every-day"]
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  # Made by scripts/deploy.sh. Compose never deletes an external volume, not even with "down -v".
+  live-db:
+    external: true
+    name: coala-live-db

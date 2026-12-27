@@ -46,8 +46,40 @@ Open <http://localhost:3000> for the chat. The server's own test page is at
 <http://localhost:8000/docs>. Saving a file reloads the running app. After changing packages or
 migrations run the command again. `-V` refreshes the installed packages; your trips stay.
 
-`scripts/deploy.sh` does this for a new version of `main`: it waits until nobody is using the chat, pulls
-the code, rebuilds what changed and checks that the app answers.
+### Keep one running for everyday use
+
+The command above runs the code as it is in the folder, so a changed file or another branch changes
+the app at once. For everyday use there is a second set of containers,
+[`docker-compose.live.yml`](docker-compose.live.yml): the code is inside the images, the website is
+the finished build, and the database is separate. It has its own folder, always on `main`:
+
+```bash
+git clone https://github.com/WiktorKapusniak/coala-trip-planner.git ~/coala-live
+ln -s ~/coala-trip-planner/.env ~/coala-live/.env      # one file with the keys for both
+~/coala-live/scripts/deploy.sh                         # again for every new version
+```
+
+`deploy.sh` builds the new version next to the running one, waits until nobody has used the chat for
+three minutes, copies the database, changes the containers and checks that the app answers. After a
+change in `.env` run it as well. The containers start again together with Docker.
+
+Both use the ports 3000 and 8000. To run the code from your folder at the same time:
+
+```bash
+WEB_PORT=3010 API_PORT=8010 docker compose up --build -V
+```
+
+**Copies.** The container `backup` copies the everyday database once a day to `~/coala-live/backups/`,
+and `deploy.sh` does it before every new version. The last 14 of each kind stay. Logs of earlier
+versions are in `logs/`. This puts a copy back in place of what is there now:
+
+```bash
+cd ~/coala-live
+docker compose -f docker-compose.live.yml stop backend
+docker compose -f docker-compose.live.yml exec -T db pg_restore -U coala -d coala \
+  --clean --if-exists --no-owner --single-transaction < backups/FILE.dump
+docker compose -f docker-compose.live.yml start backend
+```
 
 ## Connect a language model
 
