@@ -3,7 +3,7 @@
 import asyncio
 import json
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 import httpx
@@ -24,7 +24,7 @@ from app.agent.stand_in import StandInModel
 from app.api.chat import get_chat, get_user_key
 from app.config import Settings
 from app.main import app
-from app.models import ModelCall
+from app.models import ModelCall, Proposal
 from app.search.providers.openfootball import Match
 from app.search.schemas import TourOffer
 from tests.test_agent_parts import FLIGHTS, STAYS, FakeEngine, stay
@@ -673,3 +673,33 @@ async def test_long_tour_gives_two_stays_and_a_new_date_removes_it(talk):
     view = (await chat.say("wracamy dzień później"))[-1]["view"]
     assert view["brief"]["tour"] is None
     assert "The tours are gone" in model.seen[-1][-1].text
+
+
+async def test_change_of_people_asks_about_the_budget(talk):
+    lonely = NOTE | {"budget": 6000}
+    lines = [call("update_trip_brief", changes=lonely)]
+    lines += [call("update_trip_brief", changes={"adults": 4})]
+    lines += [call("update_trip_brief", changes={"adults": 3, "budget": 9000})]
+    lines += [call("update_trip_brief", changes={"destination": "Kreta"}), AIMessage("Już")]
+    model = Script(lines=lines)
+    await talk(model, monthly_limit_per_user_usd=100, monthly_limit_usd=100).say("hej")
+    answers = [m.text for m in model.seen[-1] if isinstance(m, ToolMessage)]
+    assert "was given for 2. Ask what it is for 4" in answers[1]
+    assert "was given for" not in answers[0] + answers[2]
+    assert "choose the best base there yourself" in answers[3]
+
+
+async def test_old_prices_are_told_with_the_choice(talk):
+    model = Script(lines=[*CARDS, AIMessage("Zapisane"), AIMessage("Zapisane")])
+    chat = talk(model, monthly_limit_per_user_usd=100, monthly_limit_usd=100)
+    await chat.say("hej")
+    await chat.say("Wybieram", choice="sensible")
+    assert "prices were checked" not in model.seen[-1][-1].text
+    async with db.SessionFactory() as session:
+        proposal = await session.scalar(
+            select(Proposal).where(Proposal.conversation_id == uuid.UUID(chat.id))
+        )
+        proposal.created_at -= timedelta(hours=6)
+        await session.commit()
+    await chat.say("Wybieram", choice="sensible")
+    assert "The prices were checked 6 hours ago" in model.seen[-1][-1].text

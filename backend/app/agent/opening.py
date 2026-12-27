@@ -2,6 +2,7 @@
 Mondays, and once it planned two such museums for one Monday."""
 
 import asyncio
+import re
 from collections.abc import Awaitable, Callable, Iterable
 from datetime import date, datetime, time, timedelta
 from typing import Any
@@ -15,6 +16,9 @@ MAX_SIGHTS = 12
 PATIENCE = 15
 CLOSED = "Closed then"
 SOURCE = "według OpenStreetMap"
+NO_SEASON = "OpenStreetMap nie podaje godzin na tę porę roku, sprawdź przed wyjściem"
+# "Mo off" and "Dec 25 closed": somebody wrote that it is closed, so it is not a gap.
+SAYS_CLOSED = re.compile(r"\b(off|closed)\b", re.IGNORECASE)
 
 Visit = tuple[date, str, str]  # day, hour, place
 Find = Callable[[str, str], Awaitable[Sight]]
@@ -50,6 +54,13 @@ def open_hours(sight: Sight, day: date) -> list[tuple[time, time]] | None:
     return found
 
 
+def is_season_unknown(sight: Sight, day: date) -> bool:
+    """Whether the map just says nothing about this part of the year. A park open all year had
+    hours only until August and from the end of October, and looked closed between them."""
+    week = [open_hours(sight, day + timedelta(days=n)) for n in range(-3, 4)]
+    return not any(week) and not SAYS_CLOSED.search(sight.hours or "")
+
+
 def is_open(hours: list[tuple[time, time]], at: time) -> bool:
     return any(start <= at < end for start, end in hours)
 
@@ -59,8 +70,12 @@ def said(hours: list[tuple[time, time]]) -> str:
         return "zamknięte cały dzień"
     if hours == [(time(), time.max)]:
         return "otwarte całą dobę"
+    return f"otwarte {ranges(hours)}"
+
+
+def ranges(hours: list[tuple[time, time]]) -> str:
     ends = (f"{a:%H:%M}–{'24:00' if b == time.max else f'{b:%H:%M}'}" for a, b in hours)
-    return f"otwarte {', '.join(ends)}"
+    return ", ".join(ends)
 
 
 def add_notes(plan: dict[str, Any], notes: dict[Visit, str]) -> None:

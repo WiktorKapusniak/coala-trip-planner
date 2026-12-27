@@ -102,7 +102,12 @@ async def update_trip_brief(changes: BriefChanges, runtime: Runtime) -> Command:
     try:
         places = await _read_places(runtime.context.engine, before, after)
     except PlaceError as error:
-        return answer(runtime, f"Not saved: {error}. Ask the user which city they mean.")
+        advice = (
+            "The note needs a town. For a region, an island group or a country choose the best "
+            "base there yourself, such as Svolvær for Lofoten, and say which one you took, or "
+            "offer a route. Ask only when you do not know what they mean."
+        )
+        return answer(runtime, f"Not saved: {error}. {advice}")
     async with runtime.context.sessions() as session:
         await note_rejected(session, runtime.context.user_key, before, after)
     update: dict[str, Any] = {"brief": after.model_dump(mode="json")}
@@ -118,6 +123,13 @@ async def update_trip_brief(changes: BriefChanges, runtime: Runtime) -> Command:
             places.append(
                 "Their prices are for the old note. Call recheck_destinations before you look for "
                 "new places: some of them may be cheaper now."
+            )
+    people = [note.adults and note.adults + len(note.children_ages) for note in (before, after)]
+    if people[0] and people[0] != people[1] and after.budget and not after.budget_per_person:
+        if "budget" not in changes.model_fields_set:
+            places.append(
+                f"The budget of {after.budget} PLN is for all of them and was given for "
+                f"{people[0]}. Ask what it is for {people[1]}."
             )
     if update.get("routes") == {} and runtime.state.get("routes"):
         places.append("The routes on the screen have old prices. Call propose_routes again.")
@@ -445,7 +457,9 @@ Nothing about the price or budget.
         await session.commit()
     text = " ".join(["The cards are on the screen.", *filter(None, budget_notes)])
     text += "\nWhat is on them. Say nothing else about these flights and stays:\n"
-    text += "\n".join(_card_line(v["kind"], pair) for v, pair in zip(variants, taken, strict=True))
+    people = (brief.adults or 1) + len(brief.children_ages)
+    cards = zip(variants, taken, strict=True)
+    text += "\n".join(_card_line(v["kind"], pair, people) for v, pair in cards)
     if other_dates := found.get("other_dates"):
         text += "\nCheaper on other dates. Tell the user and ask if the trip can move:\n"
         text += "\n".join(other_dates)
@@ -634,7 +648,7 @@ async def _read_places(engine: SearchEngine, before: TripBrief, after: TripBrief
     return lines
 
 
-def _card_line(kind: str, pair: Pair) -> str:
+def _card_line(kind: str, pair: Pair, people: int) -> str:
     """The model once praised a direct flight of an offer that was not on the card."""
     parts = [_flight_line(pair.flight)] if pair.flight else []
     parts += [_stay_line(pair.stay)]
@@ -642,7 +656,7 @@ def _card_line(kind: str, pair: Pair) -> str:
         parts += [_ride_line(ride), f"{stay.city}: {_stay_line(stay)}"]
     parts += [_stay_line(pair.after)] if pair.after else []
     line = f"{kind}: {' + '.join(parts)}"
-    if warned := cautions(pair):
+    if warned := cautions(pair, people):
         line += f" | the card warns: {'; '.join(warned)}"
     return line
 
@@ -689,6 +703,13 @@ def describe_route(found: Found, numbers: dict[str, str], brief: TripBrief) -> s
         lines.append(f"The cheapest days for the flights: {found.dates[0]} to {found.dates[1]}.")
     lines += ["== Flights there and home =="]
     lines += [f"{numbers[str(f.id)]} | {_flight_line(f)}" for f in found.flights]
+    late = [f for f in found.flights if f.dates[0] > trip.departure_date]
+    if late:
+        first = trip.route[0]
+        lines.append(
+            f"{', '.join(numbers[str(f.id)] for f in late)}: landing on a later day, so fewer than "
+            f"{first.nights} nights are left in {first.city}. Tell the user when a variant has it."
+        )
     days = [*ride_days(trip.route, trip.departure_date), None]
     for index, stop in enumerate(trip.route):
         lines.append(f"== Stays in {stop.city} ==")

@@ -202,7 +202,8 @@ export type RouteCard = {
   number: string;
   name: string;
   why: string;
-  stops: (Stop & { see: string })[];
+  /** Fewer nights than planned are left after a night on the way there, else null. */
+  stops: (Stop & { see: string; nights_there: number | null })[];
   /** A price is null when nobody gives it online. The total leaves it out then. */
   rides: { mode: RideMode; minutes: number; seller: string; price: string | null }[];
   departure: string;

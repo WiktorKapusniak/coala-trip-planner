@@ -154,8 +154,8 @@ docker run --rm -i -e CLOUD_DATABASE_URL postgres:18 sh -c 'pg_restore --clean -
    airport, dates or people `recheck_destinations` prices the places from the cards again.
    For a trip through several places `propose_routes` prices two or three whole routes: the flight to
    the first town, the rides between the towns, a stay in each and the flight home from the last one.
-   The model names the towns, the nights and what is worth seeing there. The code refuses a route
-   that zigzags and gives it back in a shorter order. This takes 20–40 seconds.
+   The model names the towns, the nights and what is worth seeing there. The code puts the
+   towns of a route that zigzags in a shorter order. This takes 20–40 seconds.
 3. `search_offers` runs the search engine once the note has a destination, and gives every offer a
    short number. Stays are searched on the three cheapest pairs of dates and on up to two more: the
    cheapest with at most one stop, from the city named first, or direct.
@@ -182,7 +182,9 @@ docker run --rm -i -e CLOUD_DATABASE_URL postgres:18 sh -c 'pg_restore --clean -
    landing to the flight home and repeats no place by accident, adds the days of the flights when
    they were left out, the flights and matches with their real hours, and makes the
    map links. Museums and other places with closing days are checked on OpenStreetMap: a plan with
-   a closed one goes back to the model once, and the hours are shown under each item.
+   a closed one goes back to the model, twice at most, and the hours are shown under each item. The
+   model hears everything that is wrong at once and then sends only the days that change: the last
+   version of all days is kept in the state of the conversation (`draft`).
 
 9. The model may end a question with two to four ready answers. Code cuts them out of the text, drops
    those with a price and sends them to the screen in a separate field, for buttons.

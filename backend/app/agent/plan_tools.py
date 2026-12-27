@@ -1,8 +1,8 @@
 """Tools for what comes after the offers: matches, the user's choice and the plan of the days."""
 
 import re
-from collections.abc import Container, Mapping
-from datetime import date, datetime, time, timedelta
+from collections.abc import Container, Iterator, Mapping
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from types import MappingProxyType
 from typing import Annotated, Any, Literal
@@ -16,14 +16,17 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.context import AgentContext, Runtime, answer
-from app.agent.finder import Pair, offer_ids
+from app.agent.finder import Dates, Pair, offer_ids
 from app.agent.opening import (
     CLOSED,
+    NO_SEASON,
     SOURCE,
     Visit,
     add_notes,
     is_open,
+    is_season_unknown,
     open_hours,
+    ranges,
     said,
     sights_of,
 )
@@ -41,6 +44,7 @@ from app.models import Proposal, Trip
 from app.search.places import plain
 from app.search.providers.base import ProviderError
 from app.search.providers.openfootball import League, Match
+from app.search.providers.sights import Sight
 from app.search.repository import load_offers
 from app.search.schemas import FlightOffer, RideOffer
 
@@ -51,6 +55,10 @@ AIRPORT_TIME = timedelta(hours=2)
 MAX_RANGE = timedelta(days=62)
 # None of the leagues we know plays between these days, whatever the year.
 BREAK = ((6, 10), (7, 28))
+# Each time the model may add another closed place, but it cannot go on like that.
+MAX_REFUSALS = 2
+# Prices of flights change during the day.
+OLD_PRICES = timedelta(hours=3)
 MATCH_WORD = re.compile(r"\b(mecz|match)", re.IGNORECASE)
 AIRPORT_WORD = re.compile(r"lotnisk|airport|a[eé]rop(or|uer)t|flughafen", re.IGNORECASE)
 MEALS = {"breakfast": "śniadanie", "lunch": "obiad", "dinner": "kolacja"}
@@ -93,8 +101,9 @@ class PlanDay(BaseModel):
     sight: str | None = Field(
         None,
         max_length=60,
-        description="The best known sight of the day, for its photo: the English name as in "
-        "Wikipedia, such as Mount Etna. A different one each day. Leave out if there is none",
+        description="The best known of the places in items of this day, for its photo: the English "
+        "name as in Wikipedia, such as Mount Etna. A different one each day. Leave out if there is "
+        "none, never give a place from another day",
     )
     items: Annotated[list[PlanItem], Field(max_length=8)] = Field(
         description="Without the flights: code adds the landing and the flight home itself"
@@ -211,6 +220,11 @@ async def save_choice(context: AgentContext, brief: TripBrief, kind: Kind) -> tu
         )
     if chosen.flight:
         lines.append(f"They land {first:%Y-%m-%d %H:%M} and fly home {last:%Y-%m-%d %H:%M}.")
+    if (age := datetime.now(UTC) - proposal.created_at) > OLD_PRICES:
+        lines.append(
+            f"The prices were checked {age // timedelta(hours=1)} hours ago and may be different "
+            "now. Say so in a few words and offer to check them again."
+        )
     start, end = chosen.note_dates
     dates = {"departure_date": start, "return_date": end, "flex_days": 0}
     return "\n".join(lines), brief.model_copy(update=dates)
@@ -218,7 +232,12 @@ async def save_choice(context: AgentContext, brief: TripBrief, kind: Kind) -> tu
 
 @tool
 async def save_day_plan(days: list[PlanDay], runtime: Runtime) -> Command:
-    """Show and save the plan of all days, from arrival to departure. Replaces the old plan."""
+    """Show and save the plan of the days, from arrival to departure.
+
+    Args:
+        days: The first time all of them. To correct a plan that was not saved or to change a \
+saved one, send only the days that change, each of them whole: the others stay as they are.
+    """
     context = runtime.context
     async with context.sessions() as session:
         trip = await session.get(Trip, context.conversation_id)
@@ -234,17 +253,32 @@ async def save_day_plan(days: list[PlanDay], runtime: Runtime) -> Command:
         first, last = _time_there(chosen)
         brief = brief_of(runtime.state)
         away = tour_days(chosen, brief.tour.name if brief.tour else "")
+        choice = f"{proposal.id} {trip.kind}"
+        days = _with_draft(runtime.state.get("draft"), choice, days, (first.date(), last.date()))
+        draft = {"choice": choice, "days": [day.model_dump(mode="json") for day in days]}
+        if chosen.flight:
+            days = without_airports(days)
+            first, last = first + LANDING_TIME, last - AIRPORT_TIME
+        # The organiser decides about the days of a longer tour, so code writes them.
+        days = with_both_ends([d for d in days if d.day not in away], first, last)
+        # Everything that is wrong at once, so that one correction is enough.
+        problems, notes, unsure = [], {}, []
         try:
-            if chosen.flight:
-                days = without_airports(days)
-                first, last = first + LANDING_TIME, last - AIRPORT_TIME
-            # The organiser decides about the days of a longer tour, so code writes them.
-            days = with_both_ends([d for d in days if d.day not in away], first, last)
             check_days(days, first, last, matches, outings, away)
-            days = with_towns(days, chosen)
-            notes = await _check_hours(runtime, days, brief.destination or "")
         except ValueError as error:
-            return answer(runtime, f"Not saved. {error}")
+            problems.append(str(error))
+        try:
+            days = with_towns(days, chosen)
+            notes, closed, unsure = await _check_hours(runtime, days, brief.destination or "")
+            problems += closed
+        except ValueError as error:
+            problems.append(str(error))
+        if problems:
+            text = (
+                f"Not saved. {'. '.join(problems)}. Send only the days you change, the others are "
+                "kept"
+            )
+            return answer(runtime, text, draft=draft)
         plan = build_plan(
             days, matches, brief.destination or "", chosen.flight, outings, away, rides_of(chosen)
         )
@@ -252,45 +286,74 @@ async def save_day_plan(days: list[PlanDay], runtime: Runtime) -> Command:
         add_notes(plan, notes)
         trip.plan = plan
         await session.commit()
-    return answer(runtime, "Saved. The plan is on the screen.", artifact={"plan": plan})
+    lines = ["Saved. The plan is on the screen.", *unsure]
+    return answer(runtime, "\n".join(lines), artifact={"plan": plan}, draft=draft)
 
 
-async def _check_hours(runtime: Runtime, days: list[PlanDay], city: str) -> dict[Visit, str]:
-    """Notes about the opening hours. Raises ValueError once, when something is closed: the map
-    may be wrong, so a second plan is saved with a warning instead."""
+def _with_draft(
+    draft: dict[str, Any] | None, choice: str, days: list[PlanDay], dates: Dates
+) -> list[PlanDay]:
+    """The days the model has just sent, and from its last plan those it did not send."""
+    kept = draft["days"] if draft and draft["choice"] == choice else []
+    known = {day.day: day for day in (*map(PlanDay.model_validate, kept), *days)}
+    return [known[day] for day in sorted(known) if dates[0] <= day <= dates[1]]
+
+
+async def _check_hours(
+    runtime: Runtime, days: list[PlanDay], city: str
+) -> tuple[dict[Visit, str], list[str], list[str]]:
+    """Notes about the opening hours, what has to change because it is closed, and what the model
+    should say. The map may be wrong, so what it has heard already is saved with a warning."""
     visits = [
         (day.day, item) for day in days for item in day.items if item.can_close and not item.tour
     ]
     if not visits:
-        return {}
+        return {}, [], []
     runtime.stream_writer({"status": "Sprawdzam godziny otwarcia"})
     places = ((item.place, item.town or city) for _, item in visits)
     sights = await sights_of(places, runtime.context.engine.sight)
-    notes, closed = {}, []
+    told = _told_closed(runtime.state["messages"])
+    notes, closed, unsure = {}, [], []
     for day, item in visits:
         sight = sights.get((item.place, item.town or city))
         hours = open_hours(sight, day) if sight else None
         if hours is None:
             continue
+        if not hours and is_season_unknown(sight, day):
+            notes[day, item.hour, item.place] = NO_SEASON
+            unsure.append(
+                f"The map has no hours of {item.place} for that time of the year ({sight.hours}). "
+                "It may be closed for the season: tell the user to check."
+            )
+            continue
         notes[day, item.hour, item.place] = f"{said(hours).capitalize()} {SOURCE}"
         if not is_open(hours, time.fromisoformat(item.hour)):
             notes[day, item.hour, item.place] += ", sprawdź przed wyjściem"
-            closed.append(f"{item.place} on {day:%A} {day} at {item.hour} ({sight.hours})")
-    if closed and not _was_told(runtime.state["messages"]):
-        raise ValueError(
-            f"{CLOSED}: {'; '.join(closed)}. Swap the days or the hours so that they are open, or "
-            "put something else there. Keep the rest as it is"
-        )
-    return notes
+            wrong = f"{item.place} on {day:%A} {day} at {item.hour} ({sight.hours})"
+            if not any(wrong in text for text in told):
+                closed.append(f"{wrong}, {_when_open(sight, [d.day for d in days])}")
+    if not closed or len(told) >= MAX_REFUSALS:
+        return notes, [], unsure
+    advice = "Move them to a day and an hour when they are open, or put something else there"
+    return notes, [f"{CLOSED}: {'; '.join(closed)}. {advice}"], unsure
 
 
-def _was_told(messages: list[AnyMessage]) -> bool:
+def _when_open(sight: Sight, days: list[date]) -> str:
+    """The model cannot always read the notation of the map, so it gets the days of this trip."""
+    hours = {day: open_hours(sight, day) for day in days}
+    known = [f"{day} {ranges(found)}" for day, found in hours.items() if found]
+    return f"open {', '.join(known)}" if known else "closed on every day of this trip"
+
+
+def _told_closed(messages: list[AnyMessage]) -> list[str]:
+    """What the model has heard about closed places since the last message of the user."""
+    told = []
     for message in reversed(messages):
         if isinstance(message, HumanMessage):
             break
         if CLOSED in message.text:
-            return True
-    return False
+            told.append(message.text)
+    return told
 
 
 PLAN_TOOLS = [find_matches, choose_variant, save_day_plan]
@@ -373,8 +436,7 @@ def with_both_ends(days: list[PlanDay], first: datetime, last: datetime) -> list
     return sorted([*days, *missing], key=lambda d: d.day)
 
 
-def _check_repeats(days: list[PlanDay]) -> None:
-    """All of them at once, so that one correction is enough."""
+def _repeats(days: list[PlanDay]) -> Iterator[str]:
     seen: dict[str, tuple[str, list[date]]] = {}
     for day in days:
         # Twice on one day is a walk back, not a repeat.
@@ -383,7 +445,7 @@ def _check_repeats(days: list[PlanDay]) -> None:
                 seen.setdefault(place, (item.place, []))[1].append(day.day)
     repeated = [f"{name} on {', '.join(map(str, d))}" for name, d in seen.values() if len(d) > 1]
     if repeated:
-        raise ValueError(
+        yield (
             f"Repeated: {'; '.join(repeated)}. Put something else there, or again: true if they "
             "really come back"
         )
@@ -397,55 +459,74 @@ def check_days(
     outings: dict[str, TourCard],
     away: Container[date] = (),
 ) -> None:
-    """The model writes the plan, so its dates and hours are checked against the tickets."""
+    """The model writes the plan, so its dates and hours are checked against the tickets.
+
+    Raises ValueError with everything that is wrong: with one problem at a time the model wrote
+    the whole plan three times.
+    """
     count = (last.date() - first.date()).days + 1
     dates = [first.date() + timedelta(days=i) for i in range(count)]
     wanted = [day for day in dates if day not in away]
-    if [d.day for d in days] != wanted:
+    known = [d.day for d in days]
+    if missing := [day for day in wanted if day not in known]:
+        raise ValueError(f"These days are missing: {', '.join(map(str, missing))}")
+    if known != wanted:
         raise ValueError(f"Write exactly these days, in order: {', '.join(map(str, wanted))}")
-    for day in days:
-        if not day.items and day.day not in (first.date(), last.date()):
-            raise ValueError(f"{day.day} is empty")
-        hours = [item.hour for item in day.items]
-        if hours != sorted(hours):
-            raise ValueError(f"Put the items of {day.day} in order of hours")
-        for item in day.items:
-            match = matches.get(item.match) if item.match else None
-            on_this_day = [n for n, m in matches.items() if m["day"] == day.day.isoformat()]
-            if match is None and on_this_day and MATCH_WORD.search(item.what):
-                raise ValueError(f"'{item.what}' needs match: one of {', '.join(on_this_day)}")
-            if item.match and match is None:
-                raise ValueError(f"There is no match {item.match}. Call find_matches first")
-            if match and match["day"] != day.day.isoformat():
-                raise ValueError(f"{item.match} is on {match['day']}, not on {day.day}")
-            hour = (match and match["hour"]) or item.hour
-            moment = datetime.combine(day.day, time.fromisoformat(hour))
-            if not first <= moment <= last:
-                raise ValueError(
-                    f"'{item.what}' at {day.day} {hour} does not fit: they are free from "
-                    f"{first:%Y-%m-%d %H:%M} to {last:%Y-%m-%d %H:%M}, counting time at the airport"
-                )
-        _check_outings(day, last, outings)
-    _check_repeats(days)
+    problems = [
+        *(problem for day in days for problem in _day_problems(day, first, last, matches)),
+        *(problem for day in days for problem in _outing_problems(day, last, outings)),
+        *_repeats(days),
+    ]
     planned = [item.tour for day in days for item in day.items if item.tour]
-    for number, card in outings.items():
-        if planned.count(number) != 1:
-            raise ValueError(f"{number}, {card.name}, has to be in the plan exactly once")
+    problems += [
+        f"{number}, {card.name}, has to be in the plan exactly once"
+        for number, card in outings.items()
+        if planned.count(number) != 1
+    ]
+    if problems:
+        raise ValueError(". ".join(problems))
 
 
-def _check_outings(day: PlanDay, last: datetime, outings: dict[str, TourCard]) -> None:
+def _day_problems(
+    day: PlanDay, first: datetime, last: datetime, matches: dict[str, Any]
+) -> Iterator[str]:
+    if not day.items and day.day not in (first.date(), last.date()):
+        yield f"{day.day} is empty"
+    hours = [item.hour for item in day.items]
+    if hours != sorted(hours):
+        yield f"Put the items of {day.day} in order of hours"
+    on_this_day = [n for n, m in matches.items() if m["day"] == day.day.isoformat()]
+    for item in day.items:
+        match = matches.get(item.match) if item.match else None
+        if match is None and on_this_day and MATCH_WORD.search(item.what):
+            yield f"'{item.what}' needs match: one of {', '.join(on_this_day)}"
+        if item.match and match is None:
+            yield f"There is no match {item.match}. Call find_matches first"
+        if match and match["day"] != day.day.isoformat():
+            yield f"{item.match} is on {match['day']}, not on {day.day}"
+        hour = (match and match["hour"]) or item.hour
+        moment = datetime.combine(day.day, time.fromisoformat(hour))
+        if not first <= moment <= last:
+            yield (
+                f"'{item.what}' at {day.day} {hour} does not fit: they are free from "
+                f"{first:%Y-%m-%d %H:%M} to {last:%Y-%m-%d %H:%M}, counting time at the airport"
+            )
+
+
+def _outing_problems(day: PlanDay, last: datetime, outings: dict[str, TourCard]) -> Iterator[str]:
     for place, item in enumerate(day.items):
         if item.tour is None:
             continue
         if (card := outings.get(item.tour)) is None:
-            raise ValueError(f"{item.tour} is not in the trip. The user has to add it first")
+            yield f"{item.tour} is not in the trip. The user has to add it first"
+            continue
         start = datetime.combine(day.day, time.fromisoformat(item.hour))
         end = start + timedelta(minutes=card.minutes or 0)
         if end > last:
-            raise ValueError(f"{item.tour} would end {end:%Y-%m-%d %H:%M}, but they leave earlier")
+            yield f"{item.tour} would end {end:%Y-%m-%d %H:%M}, but they leave earlier"
         for later in day.items[place + 1 :]:
             if datetime.combine(day.day, time.fromisoformat(later.hour)) < end:
-                raise ValueError(
+                yield (
                     f"{item.tour} takes until {end:%H:%M} on {day.day}, so '{later.what}' at "
                     f"{later.hour} does not fit"
                 )

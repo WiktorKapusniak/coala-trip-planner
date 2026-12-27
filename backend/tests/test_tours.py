@@ -322,7 +322,7 @@ def test_missing_days_of_the_flights_are_added_and_repeats_found():
     assert [(d.day.day, len(d.items)) for d in days] == [(8, 0), (9, 1), (10, 0)]
     check_days(days, FIRST, LAST, {}, {})
     late = datetime(2027, 5, 11, 20)
-    with pytest.raises(ValueError, match="exactly these days"):
+    with pytest.raises(ValueError, match="days are missing: 2027-05-10"):
         check_days(with_both_ends([day(9, DINNER)], FIRST, late), FIRST, late, {}, {})
     twice = with_both_ends([day(9, DINNER), day(10, DINNER)], FIRST, late)
     with pytest.raises(ValueError, match="Repeated: .* on 2027-05-09, 2027-05-10"):

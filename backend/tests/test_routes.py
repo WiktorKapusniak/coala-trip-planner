@@ -12,8 +12,10 @@ from app.agent.plan_tools import PlanDay
 from app.agent.route import nights_of, pick_rides, shorter_order, usable_rides
 from app.agent.route_finder import find_route_offers, route_flights
 from app.agent.route_plan import with_towns
+from app.agent.route_tools import RouteStop, _in_order
 from app.agent.state import BriefChanges, Rejected, Stop, TripBrief
-from app.search.providers.base import ProviderError
+from app.agent.tools import describe_route
+from app.search.providers.base import PlaceError, ProviderError
 from app.search.schemas import (
     FlightOffer,
     FlightResults,
@@ -242,6 +244,39 @@ def test_going_back_and_forth_is_noticed():
     assert shorter_order([WHERE[CPH], WHERE[OSL], WHERE[BGO]]) is None
     order, saved = shorter_order([WHERE[CPH], WHERE[BGO], WHERE[OSL]])
     assert order in ([0, 2, 1], [1, 2, 0]) and saved > 100
+    # Where they land and fly home from stays, when the order of the middle is enough.
+    points = [(41.0, x) for x in (2.0, 8.0, 5.0, 12.0)]
+    assert shorter_order(points)[0] == [0, 2, 1, 3]
+
+
+async def test_stops_are_put_in_order_instead_of_refused():
+    stops = [
+        RouteStop(city=CPH, nights=2, see="Nyhavn"),
+        RouteStop(city=BGO, nights=3, see="Fløyen"),
+        RouteStop(city=OSL, nights=1, see="Opera", by="train"),
+    ]
+    ordered, [note] = await _in_order(RouteEngine(), stops)
+    if ordered[0].city != CPH:
+        ordered = ordered[::-1]
+    assert [(s.city, s.nights) for s in ordered] == [(CPH, 2), (OSL, 1), (BGO, 3)]
+    # The train was between Bergen and Oslo, whichever way they go.
+    assert {s.by for s in ordered} == {"train", None}
+    assert "km shorter" in note
+    fine = [stops[0], stops[2], stops[1]]
+    assert await _in_order(RouteEngine(), fine) == (fine, [])
+
+
+async def test_night_flight_is_told_with_the_offers():
+    found = await find_route_offers(RouteEngine(), BRIEF, print)
+    numbers = {
+        str(o.id): f"{o.kind}{n}"
+        for n, o in enumerate([*found.flights, *found.stays, *found.rides], 1)
+    }
+    assert "landing on a later day" not in describe_route(found, numbers, BRIEF)
+    late = found.flights[0]
+    late.outbound[-1].arrival += DAY
+    text = describe_route(found, numbers, BRIEF)
+    assert f"fewer than 2 nights are left in {CPH}" in text
 
 
 async def test_whole_route_is_found_and_priced():
@@ -406,11 +441,13 @@ async def test_route_from_ideas_to_the_plan(talk):  # noqa: F811
     chat.service._engine = RouteEngine()
     view = (await chat.say("objazdówka po Skandynawii"))[-1]["view"]
     told = model.seen[2][-1].text
-    assert "NOT SHOWN Tam i z powrotem: it goes back and forth" in told
+    assert "NOT SHOWN Tam i z powrotem: in a good order it is the same as Stolice i fiordy" in told
+    assert f"a night on the way there leaves 1 of the 2 nights in {OSL}" in told
     assert "train 6h35, PRICE UNKNOWN" in told and "NOT in the sum" in told
     [routes] = [e["routes"] for e in view["entries"] if e["role"] == "routes"]
     [card] = routes["cards"]
     assert [s["city"] for s in card["stops"]] == [CPH, OSL, BGO]
+    assert [s["nights_there"] for s in card["stops"]] == [None, 1, None]
     assert [(r["mode"], r["price"]) for r in card["rides"]] == [("ferry", "300"), ("train", None)]
     assert (card["lands_at"], card["leaves_from"], card["departure"]) == (
         "CPH",
@@ -515,3 +552,19 @@ def test_pair_is_read_back_from_the_database():
     offers = {o.id: o for o in (*pair.stays, *pair.rides)}
     assert Pair.of(pair.ids, offers) == pair
     assert pair.total == 290
+
+
+async def test_unknown_town_is_not_called_a_silent_source(talk):  # noqa: F811
+    class Lost(RouteEngine):
+        async def polish_name(self, city, country):
+            raise PlaceError("Nieznane miejsce: Lofoty")
+
+    note = {"origins": ["Warszawa"], "adults": 2, "departure_date": str(START)}
+    note["return_date"] = str(START + 7 * DAY)
+    lines = [call("update_trip_brief", changes=note), call("propose_routes", routes=IDEAS)]
+    model = Script(lines=[*lines, AIMessage("Jeszcze raz")])
+    chat = talk(model, monthly_limit_per_user_usd=100, monthly_limit_usd=100)
+    chat.service._engine = Lost()
+    await chat.say("Lofoty")
+    told = model.seen[-1][-1].text
+    assert "Nieznane miejsce: Lofoty" in told and told.endswith("Correct it.")

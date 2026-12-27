@@ -347,7 +347,11 @@ class BriefChanges(BaseModel):
         None,
         description="true only if the user agrees to a night at an airport or to changing airports",
     )
-    min_rating: Rating | None = Field(None, description="Lowest guest rating of the stay")
+    min_rating: Rating | None = Field(
+        None,
+        description="Lowest guest rating of the stay. 8.0 when they only say that it has to be "
+        "nice or good",
+    )
     min_stars: int | None = Field(None, ge=1, le=5, description="Lowest hotel standard")
     near: list[Near] | None = Field(
         None,
@@ -386,6 +390,9 @@ class CoalaState(AgentState):
     # Tours found so far, by number (T1), and the numbers of the day tours the user added.
     tours: NotRequired[dict[str, Any]]
     outings: NotRequired[list[str]]
+    # The days of the plan as the model wrote them, also when they were not saved, and which choice
+    # they are for. A correction or a change then sends only the days that differ.
+    draft: NotRequired[dict[str, Any]]
     # A variant is chosen, so what is left is the plan of the days.
     chosen: NotRequired[bool]
 
