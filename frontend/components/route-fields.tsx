@@ -93,8 +93,10 @@ export function RouteFields({ brief, onChange }: Props) {
       {several && (
         <p className="text-small text-pretty text-soft">
           Razem {plural(total, "noc", "noce", "nocy")}
-          {start && `, powrót ${day(shift(start, total))}`}. Przylot do pierwszego miasta, powrót z
-          ostatniego.
+          {start && `, powrót ${day(shift(start, total))}`}.{" "}
+          {brief.transport === "car"
+            ? "Drogę liczę z domu do pierwszego miasta i z ostatniego do domu."
+            : "Przylot do pierwszego miasta, powrót z ostatniego."}
         </p>
       )}
       {stops.length < MAX_STOPS && (

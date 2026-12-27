@@ -17,6 +17,7 @@ from app.search.providers.sights import Sight, Sights
 from app.search.providers.skiplagged import SkiplaggedFlights
 from app.search.providers.trivago import TrivagoStays
 from app.search.rides import RideSearch
+from app.search.roads import RoadSearch
 from app.search.schemas import (
     CityFlight,
     FlightOffer,
@@ -25,6 +26,8 @@ from app.search.schemas import (
     PriceSource,
     RideOffer,
     RideQuery,
+    RoadOffer,
+    RoadQuery,
     StayOffer,
     StayQuery,
     StayResults,
@@ -91,6 +94,7 @@ class SearchEngine:
         tours: TourSearch | None = None,
         sights: Sights | None = None,
         rides: RideSearch | None = None,
+        roads: RoadSearch | None = None,
     ) -> None:
         self._places = places
         self._kiwi = kiwi
@@ -101,6 +105,7 @@ class SearchEngine:
         self._tours = tours
         self._sights = sights
         self._rides = rides or RideSearch(places, kiwi)
+        self._roads = roads
 
     async def sight(self, name: str, town: str) -> Sight:
         """When a museum or another sight is open. Empty when nobody knows."""
@@ -126,6 +131,12 @@ class SearchEngine:
         """Ways to get from one stop of a route to the next one, by every means of transport, and
         warnings about the sources that did not answer."""
         return await self._rides.search(query, quick)
+
+    async def road(self, query: RoadQuery) -> RoadOffer:
+        """The whole trip in their own car, with the fuel and the tolls."""
+        if self._roads is None:
+            raise ProviderError("Koszt drogi autem jest wyłączony")
+        return await self._roads.search(query)
 
     async def explore(self, query: FlightQuery, country: str | None) -> list[CityFlight]:
         """The cheapest flight to each city in an area, such as a country or an island.

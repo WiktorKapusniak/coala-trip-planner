@@ -26,7 +26,17 @@ from app.agent.profile import load_profile
 from app.agent.route_tools import RouteCard, saved_route, with_route
 from app.agent.savings import Savings, with_saving
 from app.agent.savings_tools import pressed_saving
-from app.agent.state import Age, BriefChanges, Near, Rating, Stop, TripBrief, brief_of
+from app.agent.state import (
+    Age,
+    BriefChanges,
+    Car,
+    Near,
+    Rating,
+    Stop,
+    Transport,
+    TripBrief,
+    brief_of,
+)
 from app.agent.tools import out_of_date
 from app.agent.tour_card import TourCard, cost_of, forget_tours, outings_of
 from app.agent.tour_tools import add_to_trip, remove_from_trip
@@ -37,7 +47,14 @@ from app.search.engine import SearchEngine
 from app.search.providers.base import ProviderError
 from app.search.providers.openfootball import Fixtures
 from app.search.repository import AnyOffer, load_offers
-from app.search.schemas import FlightOffer, PlaceName, RideMode, RideOffer, StayOffer
+from app.search.schemas import (
+    FlightOffer,
+    PlaceName,
+    RideMode,
+    RideOffer,
+    RoadOffer,
+    StayOffer,
+)
 
 log = logging.getLogger(__name__)
 
@@ -73,6 +90,8 @@ class Variant(BaseModel):
     # Only on a route: the stays at the next stops and the way to each of them.
     more: list[StayOffer] = []
     rides: list[RideOffer] = []
+    # Only by their own car: the way from home and back, the same in every variant.
+    road: RoadOffer | None = None
     total_price: Decimal
     currency: str
     over_budget: Decimal | None = None
@@ -188,6 +207,8 @@ class NoteEdit(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    transport: Transport | None = None
+    car: Car | None = None
     origins: Annotated[list[PlaceName], Field(min_length=1, max_length=3)] | None = None
     destination: PlaceName | None = None
     route: Annotated[list[Stop], Field(max_length=8)] | None = None
@@ -620,7 +641,8 @@ def _proposal_view(row: Proposal, offers: dict[uuid.UUID, AnyOffer]) -> Proposal
     for saved in row.variants:
         pair = pairs[saved["kind"]]
         flight = pair.flight
-        checked += [o.checked_at for o in (flight, *pair.stays, *pair.rides, pair.tour) if o]
+        parts = flight, *pair.stays, *pair.rides, pair.tour, pair.road
+        checked += [offer.checked_at for offer in parts if offer]
         variants.append(
             Variant(
                 kind=saved["kind"],
@@ -631,6 +653,7 @@ def _proposal_view(row: Proposal, offers: dict[uuid.UUID, AnyOffer]) -> Proposal
                 tour=_long_tour(pair, brief),
                 more=list(pair.more),
                 rides=list(pair.rides),
+                road=pair.road,
                 total_price=pair.total,
                 currency=pair.stay.currency,
                 over_budget=_over(brief, pair.total),

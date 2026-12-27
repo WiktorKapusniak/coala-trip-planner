@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.context import Runtime, answer
 from app.agent.plan_tools import was_said
-from app.agent.state import Age, Rejected, TripBrief
+from app.agent.state import Age, Car, Rejected, TripBrief
 from app.models import Conversation, Profile, Proposal
 from app.search.places import plain
 from app.search.schemas import PlaceName
@@ -31,6 +31,8 @@ class Usual(BaseModel):
     children_ages: Annotated[list[Age], Field(max_length=7)] = []
     cabin_bags: int = Field(0, ge=0, le=8)
     checked_bags: int = Field(0, ge=0, le=16)
+    # What they drive, for the trips by car.
+    car: Car | None = None
 
 
 class UsualChanges(BaseModel):
@@ -43,6 +45,7 @@ class UsualChanges(BaseModel):
     children_ages: Annotated[list[Age], Field(max_length=7)] | None = None
     cabin_bags: int | None = Field(None, ge=0, le=8, description="For the whole group")
     checked_bags: int | None = Field(None, ge=0, le=16, description="For the whole group")
+    car: Car | None = Field(None, description="What their car burns. Always the whole of it")
 
 
 class ProfileData(BaseModel):

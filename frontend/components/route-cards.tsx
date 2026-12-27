@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { checkedAt, cityOf, days, plural, roughMoney, routeOf } from "@/lib/format";
+import { checkedAt, cityOf, days, duration, plural, roughMoney, routeOf } from "@/lib/format";
 import { MODES } from "@/lib/route";
 import type { Photo as PhotoData, RouteCard, Routes } from "@/lib/types";
 import { usePhoto } from "@/lib/use-photo";
 import { Button } from "./button";
 import { Icon } from "./icon";
 import { Photo, PhotoCredit } from "./photo";
+import { RoadSource } from "./road";
 import { Move, roughly } from "./route-line";
 
 type Props = {
@@ -25,7 +26,8 @@ export function RouteCards({ routes, chosen, busy, onChoose }: Props) {
   const { cards, people } = routes;
   const [photos, setPhotos] = useState<Record<string, PhotoData>>({});
   const places = photoPlaces(cards);
-  const unpriced = cards.some((card) => card.rides.some((ride) => !ride.price));
+  const byCar = cards.some((card) => card.road_price);
+  const unpriced = cards.some((card) => card.rides.some((ride) => !ride.price && !ride.in_road));
   return (
     <section aria-label="Pomysły na trasę" className="flex flex-col gap-4 lg:gap-3">
       <ul className="grid gap-4 lg:gap-3 @2xl:grid-cols-2 @4xl:grid-cols-[repeat(3,minmax(0,37rem))]">
@@ -46,9 +48,10 @@ export function RouteCards({ routes, chosen, busy, onChoose }: Props) {
       <div className="flex flex-col gap-1 px-1 text-note text-muted">
         <p className="max-w-[60em] text-pretty">
           Ceny orientacyjne, razem dla {plural(people, "osoby", "osób", "osób")}, sprawdzone{" "}
-          {checkedAt(cards[0].checked_at)}. Suma to loty, noclegi i przejazdy
+          {checkedAt(cards[0].checked_at)}. Suma to{" "}
+          {byCar ? "droga autem z domu i z powrotem oraz noclegi" : "loty, noclegi i przejazdy"}
           {unpriced && ", ale bez tych, przy których nie ma kwoty"}. Dokładnie porównam ceny,
-          gdy wybierzesz trasę.
+          gdy wybierzesz trasę. {byCar && <RoadSource />}
         </p>
         <PhotoCredit photos={cards.map((card) => photos[card.number])} />
       </div>
@@ -91,11 +94,17 @@ function Route({ card, place, chosen, main, busy, onChoose, onPhoto }: RouteProp
             Przylot do {card.lands_at}, powrót z {card.leaves_from}
           </p>
         )}
+        {card.way_there && card.way_home && (
+          <p className="mb-3 text-small text-pretty text-soft lg:mb-2">
+            Autem z: {cityOf(card.way_there.start)}, ok. {duration(card.way_there.minutes)} na
+            początek i ok. {duration(card.way_home.minutes)} do domu, razem {card.road_km} km
+          </p>
+        )}
         <ol className="flex flex-col">
           {card.stops.map((stop, index) => {
             const ride = card.rides[index - 1];
             const left = stop.nights_there ?? stop.nights;
-            const { text, price } = ride ? roughly(ride.mode, ride.minutes, ride.price) : {};
+            const { text, price } = ride ? roughly(ride) : {};
             return (
               <li key={index}>
                 {ride && (
@@ -130,7 +139,8 @@ function Route({ card, place, chosen, main, busy, onChoose, onPhoto }: RouteProp
         <p className="text-head font-semibold tabular-nums">ok. {roughMoney(card.total_price)}</p>
         <p className="text-small text-pretty text-soft tabular-nums">
           {days(card.departure, card.back)}
-          {card.flight_price && `, loty ${roughMoney(card.flight_price)}`}, noclegi{" "}
+          {card.flight_price && `, loty ${roughMoney(card.flight_price)}`}
+          {card.road_price && `, paliwo i opłaty ${roughMoney(card.road_price)}`}, noclegi{" "}
           {roughMoney(card.stay_price)}
         </p>
         {card.over_budget && (

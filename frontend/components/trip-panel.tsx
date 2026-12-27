@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { placeOf, samePlaces, summary } from "@/lib/brief";
-import { isChoice, stagesOf, titleOf } from "@/lib/cards";
+import { isChoice, nameOfStage, stagesOf, titleOf } from "@/lib/cards";
 import { cityOf, days, money, plural, roughMoney } from "@/lib/format";
 import { nextSteps, searchAgain } from "@/lib/next-steps";
 import { photoOfTheDay } from "@/lib/start-photos";
@@ -58,6 +58,7 @@ export function TripPanel({ chat, view, cards, index, onPick, onTalk, className 
     <TripTabs
       stages={stagesOf(entries, making)}
       current={stage}
+      transport={view?.brief.transport}
       onPick={onPick}
       glass={!plain}
     />
@@ -294,7 +295,7 @@ function headingOf(
     : place && cityOf(place);
   // The note already holds what the user wants now, not what these cards were made for.
   if (entry?.proposal && brief && !isForNote(entry.proposal, brief))
-    return { title: city ?? "Loty i noclegi", text: "Wcześniejsze wyszukiwanie" };
+    return { title: city ?? nameOfStage("proposal", brief.transport), text: "Wcześniejsze wyszukiwanie" };
   return { title: city ?? (stage === "plan" ? "Plan dni" : "Twoja podróż"), text: known };
 }
 

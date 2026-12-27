@@ -1,7 +1,7 @@
 import { countPlaces, money, plural, roughMoney } from "./format";
-import type { Entry, Stage } from "./types";
+import type { Entry, Stage, Transport } from "./types";
 
-export const STAGE_NAMES: Record<Stage, string> = {
+const STAGE_NAMES: Record<Stage, string> = {
   ideas: "Kierunki",
   routes: "Trasy",
   proposal: "Loty i noclegi",
@@ -9,6 +9,16 @@ export const STAGE_NAMES: Record<Stage, string> = {
   tours: "Wycieczki",
   plan: "Plan dni",
 };
+
+const VARIANTS: Record<Transport, string> = {
+  plane: STAGE_NAMES.proposal,
+  car: "Droga i noclegi",
+  own: "Noclegi",
+};
+
+/** The variants are named after what they hold, and a trip by car has no flights. */
+export const nameOfStage = (stage: Stage, transport: Transport = "plane") =>
+  stage === "proposal" ? VARIANTS[transport] : STAGE_NAMES[stage];
 
 /** In the order of planning a trip. */
 export const STAGES = Object.keys(STAGE_NAMES) as Stage[];

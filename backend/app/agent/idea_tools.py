@@ -17,6 +17,8 @@ from app.search.providers.base import ProviderError
 
 # A mark on a place whose price was checked for another note.
 OLD = "old"
+# What the rough prices hold besides the stay.
+WAY = {"plane": "flight and ", "car": "fuel, tolls and ", "own": ""}
 # Prices move by a few złoty all the time.
 SAME_PRICE = 30
 
@@ -48,7 +50,7 @@ asked for cheap.
         nights: Only if the note does not say how long: a likely number, such as 7.
     """
     brief = brief_of(runtime.state)
-    if brief.transport == "plane" and not brief.origins:
+    if brief.needs_home and not brief.origins:
         return answer(runtime, "Not checked. Ask which city they can start from.")
     changes = {"destination": None, "adults": brief.adults or 2}
     guessed = []
@@ -88,7 +90,7 @@ asked for cheap.
     seen = places_shown(runtime.state)
     async with runtime.context.sessions() as session:
         known = await load_profile(session, runtime.context.user_key)
-    lines = [f"Rough prices for {_people(trip)}, flight and a stay rated 8.0 or more:"]
+    lines = [f"Rough prices for {_people(trip)}, {WAY[trip.transport]}a stay rated 8.0 or more:"]
     for idea in found:
         number = f"D{len(ideas) + 1}"
         ideas[number] = idea.model_dump(mode="json")
@@ -116,7 +118,7 @@ async def recheck_destinations(runtime: Runtime) -> Command:
     old = to_recheck(known, places_shown(runtime.state), brief)
     if not old:
         return answer(runtime, "Nothing to price again. Call check_destinations.")
-    if brief.transport == "plane" and not brief.origins:
+    if brief.needs_home and not brief.origins:
         return answer(runtime, "Not checked. Ask which city they can start from.")
     # A note without dates takes those of the cards.
     changes = {"destination": None, "adults": brief.adults or 2}
@@ -251,6 +253,12 @@ def _line(idea: Idea, trip: TripBrief) -> str:
     if idea.flight_price is not None:
         stops = "direct" if idea.stops == 0 else f"{idea.stops} stops"
         parts.append(f"flight {idea.flight_price:.0f} PLN from {idea.from_airport}, {stops}")
+    if idea.road_price is not None:
+        hours = f"{idea.road_minutes // 60}h{idea.road_minutes % 60:02}"
+        parts.append(
+            f"by car {idea.road_km} km and {hours} one way, fuel and tolls there and back "
+            f"{idea.road_price:.0f} PLN"
+        )
     parts += [f"stay {idea.stay_price:.0f} PLN", f"together {idea.total_price:.0f} PLN"]
     if (budget := trip.total_budget()) and idea.total_price > budget:
         parts.append("OVER budget")

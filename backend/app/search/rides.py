@@ -8,10 +8,18 @@ from app.search.airports import airports_of
 from app.search.places import Place, PlaceResolver
 from app.search.providers.base import ProviderError
 from app.search.providers.ferryhopper import Ferries
-from app.search.providers.google_ways import GoogleWays, Kind, Way, page
+from app.search.providers.google_ways import GoogleWays, Way, page
 from app.search.providers.kiwi import KiwiFlights
+from app.search.providers.openvan import NAME as ROADS
+from app.search.providers.openvan import OpenVan
 from app.search.providers.virail import Virail, distance
-from app.search.schemas import FlightOffer, FlightQuery, RideOffer, RideQuery
+from app.search.schemas import (
+    USUAL_CONSUMPTION,
+    FlightOffer,
+    FlightQuery,
+    RideOffer,
+    RideQuery,
+)
 
 # Nobody flies shorter, and Kiwi then offers a flight through another country.
 SHORTEST_FLIGHT = 150
@@ -38,12 +46,14 @@ class RideSearch:
         ways: GoogleWays | None = None,
         tickets: Virail | None = None,
         ferries: Ferries | None = None,
+        roads: OpenVan | None = None,
     ) -> None:
         self._places = places
         self._kiwi = kiwi
         self._ways = ways
         self._tickets = tickets
         self._ferries = ferries
+        self._roads = roads
 
     async def search(
         self, query: RideQuery, quick: bool = False
@@ -77,8 +87,8 @@ class RideSearch:
             return []
 
         by_land, roads, flights, buses, ferries = await asyncio.gather(
-            ask("pociągów", self._over_land(start, end, "public")),
-            ask("dróg", self._over_land(start, end, "car") if query.by_car else nothing()),
+            ask("pociągów", self._over_land(start, end)),
+            ask("dróg", self._drive(start, end) if query.by_car else nothing()),
             ask("lotów", self._flights(query, start, end)),
             nothing() if quick else tickets(),
             ask("promów", self._sailings(query, start, end)),
@@ -97,8 +107,15 @@ class RideSearch:
             offers += _guessed_road(query, start, end)
         return sorted(offers, key=lambda o: o.minutes), silent
 
-    async def _over_land(self, start: Place, end: Place, kind: Kind) -> list[Way]:
-        return await self._ways.ways(start, end, kind) if self._ways else []
+    async def _over_land(self, start: Place, end: Place) -> list[Way]:
+        return await self._ways.ways(start, end) if self._ways else []
+
+    async def _drive(self, start: Place, end: Place) -> list[Way]:
+        if self._roads is None:
+            return []
+        # The time is the same for every car.
+        drive = await self._roads.drive(start, end, "petrol", USUAL_CONSUMPTION)
+        return [Way(mode="car", minutes=drive.minutes)]
 
     async def _flights(self, query: RideQuery, start: Place, end: Place) -> list[RideOffer]:
         km = distance(start, end)
@@ -170,7 +187,7 @@ def _guessed_road(query: RideQuery, start: Place, end: Place) -> list[RideOffer]
 
 def _without_price(way: Way, query: RideQuery, start: Place, end: Place) -> RideOffer:
     return RideOffer(
-        provider="google_maps",
+        provider=ROADS if way.mode == "car" else "google_maps",
         seller=", ".join(way.carriers[:3]),
         total_price=0,
         price_known=False,

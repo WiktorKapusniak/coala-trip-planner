@@ -5,7 +5,7 @@ from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 from app.agent.finder import Pair
-from app.search.schemas import RideMode, RideOffer
+from app.search.schemas import RideMode, RideOffer, RoadLeg
 
 if TYPE_CHECKING:
     from app.agent.plan_tools import PlanDay
@@ -111,6 +111,8 @@ def ride_item(ride: RideOffer, hour: str) -> dict[str, Any]:
     if ride.arrival:
         morning = " następnego dnia" if ride.nights else ""
         about = [ride.seller, f"na miejscu o {ride.arrival:%H:%M}{morning}"]
+    elif ride.road_km:
+        about = [_drive(ride.road_km, ride.minutes)]
     else:
         about.append("godzinę sprawdź u przewoźnika")
     if ride.from_place:
@@ -123,6 +125,14 @@ def ride_item(ride: RideOffer, hour: str) -> dict[str, Any]:
         "map_url": None,
         "ride": ride.mode,
     }
+
+
+def road_note(leg: RoadLeg) -> str:
+    return _drive(leg.km, leg.minutes)
+
+
+def _drive(km: int, minutes: int) -> str:
+    return f"{km} km, około {duration(minutes)} jazdy bez postojów"
 
 
 def add_towns(plan: dict[str, Any], chosen: Pair) -> None:

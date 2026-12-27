@@ -77,6 +77,30 @@ export type RideOffer = Offer & {
   changes: number | null;
   /** When false, `total_price` is 0 and means nothing. */
   price_known: boolean;
+  /** By their own car: the cost is in the road of the variant. Missing in older offers. */
+  in_road?: boolean;
+  road_km?: number | null;
+};
+
+export type Fuel = "petrol" | "diesel" | "lpg";
+
+export type RoadLeg = { start: string; end: string; day: string; km: number; minutes: number };
+
+/** The whole way in their own car, from home and back. */
+export type RoadOffer = Offer & {
+  legs: RoadLeg[];
+  km: number;
+  minutes: number;
+  fuel: Fuel;
+  consumption: number;
+  litres: number;
+  fuel_price: string;
+  /** Vignettes, motorways, bridges and ferries. */
+  fees: { name: string; total_price: string; url: string | null }[];
+  fees_price: string;
+  /** Something could not be checked, in these countries when the source names them. */
+  fees_missing: boolean;
+  unchecked: string[];
 };
 
 /** One place of a trip through several of them. */
@@ -118,6 +142,8 @@ export type Variant = {
   /** Only on a route: the stays at the next stops and the way to each of them. */
   more: StayOffer[];
   rides: RideOffer[];
+  /** Only by their own car. */
+  road: RoadOffer | null;
   total_price: string;
   currency: string;
   over_budget: string | null;
@@ -187,6 +213,10 @@ export type Idea = {
   from_airport: string | null;
   stops: number | null;
   flight_price: string | null;
+  /** There and back by their own car, with the tolls. The way itself is one way only. */
+  road_price?: string | null;
+  road_km?: number | null;
+  road_minutes?: number | null;
   stay_price: string;
   total_price: string;
   /** For the same place before the last change of the note. */
@@ -205,13 +235,24 @@ export type RouteCard = {
   /** Fewer nights than planned are left after a night on the way there, else null. */
   stops: (Stop & { see: string; nights_there: number | null })[];
   /** A price is null when nobody gives it online. The total leaves it out then. */
-  rides: { mode: RideMode; minutes: number; seller: string; price: string | null }[];
+  rides: {
+    mode: RideMode;
+    minutes: number;
+    seller: string;
+    price: string | null;
+    in_road?: boolean;
+  }[];
   departure: string;
   back: string;
   from_airport: string | null;
   lands_at: string | null;
   leaves_from: string | null;
   flight_price: string | null;
+  /** The whole way in their own car. Missing in older cards. */
+  road_price?: string | null;
+  road_km?: number | null;
+  way_there?: RoadLeg | null;
+  way_home?: RoadLeg | null;
   stay_price: string;
   total_price: string;
   over_budget: boolean;
@@ -277,8 +318,18 @@ export type Entry = {
   plan: Plan | null;
 };
 
+/** "own" is a train or a coach they arrange themselves, so only the stays are looked for. */
+export type Transport = "plane" | "car" | "own";
+
+export type Car = {
+  fuel: Fuel;
+  /** Litres for 100 km. Null means the usual one for this fuel. */
+  consumption: number | null;
+};
+
 export type Brief = {
-  transport: "plane" | "own";
+  transport: Transport;
+  car: Car | null;
   origins: string[];
   destination: string | null;
   /** The stops of a trip through several places. The first one is the destination too. */
@@ -323,6 +374,7 @@ export type ChatView = {
 export type NoteEdit = Partial<
   Pick<
     Brief,
+    | "transport"
     | "origins"
     | "destination"
     | "route"
@@ -333,7 +385,7 @@ export type NoteEdit = Partial<
     | "budget"
     | "budget_per_person"
   >
-> & { forget?: "budget"[] };
+> & { car?: Car; forget?: "budget"[] };
 
 /** The cards that have their own place next to the conversation. */
 export type Stage = "ideas" | "routes" | "proposal" | "savings" | "tours" | "plan";
@@ -363,6 +415,7 @@ export type Usual = {
   children_ages: number[];
   cabin_bags: number;
   checked_bags: number;
+  car: Car | null;
 };
 
 export type Profile = {

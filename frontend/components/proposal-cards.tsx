@@ -9,6 +9,7 @@ import { Button } from "./button";
 import { Icon } from "./icon";
 import { Legs } from "./legs";
 import { PdfButton } from "./pdf-button";
+import { RoadLine, RoadSource } from "./road";
 import { RouteStays } from "./route-line";
 import { VariantDetails } from "./variant-details";
 import { ExtraMoney, Facts, NAMES, Rating, Warnings } from "./variant-parts";
@@ -102,9 +103,10 @@ export function ProposalCards(props: Props) {
               <p className="mt-1.5 text-small text-pretty text-soft">{variant.why}</p>
               <ExtraMoney variant={variant} />
             </header>
-            {/* Stays empty without a flight, so that the rows below still match. */}
-            <div className={variant.flight ? "border-t border-line py-3" : ""}>
+            {/* Stays empty when nobody knows how they travel, so that the rows below still match. */}
+            <div className={variant.flight || variant.road ? "border-t border-line py-3" : ""}>
               {variant.flight && <Legs flight={variant.flight} />}
+              {variant.road && <RoadLine road={variant.road} />}
             </div>
             <Stays variant={variant} />
             <div className="flex flex-col justify-between">
@@ -166,7 +168,8 @@ export function ProposalCards(props: Props) {
         <p>
           Ceny za wszystkich razem, sprawdzone {checkedAt(proposal.checked_at)}. U sprzedawcy mogą
           się zmienić.{" "}
-          {proposal.warnings.map((warning) => `${warning}.`).join(" ")}
+          {proposal.warnings.map((warning) => `${warning}.`).join(" ")}{" "}
+          {variants.some((variant) => variant.road) && <RoadSource />}
         </p>
         {airbnb && (
           <a
@@ -248,13 +251,16 @@ function Stays({ variant }: { variant: Variant }) {
 }
 
 /** "Bez przesiadek, 300 m od centrum" or, on a route, "Prom Kopenhaga – Oslo, pociąg Oslo – Bergen" */
-function inShort({ flight, stay, more, rides }: Variant): string {
-  if (more.length) return sentence(rides.map(nameOf));
+function inShort({ flight, stay, more, rides, road }: Variant): string {
+  const drive = road && `autem ${road.km} km w obie strony`;
+  if (more.length) return drive ? upper(drive) : sentence(rides.map(nameOf));
   const stops = flight && Math.max(flight.outbound.length, flight.inbound.length) - 1;
   const way = stops ? plural(stops, "przesiadka", "przesiadki", "przesiadek") : "bez przesiadek";
-  const text = [flight && way, whereabouts(stay)].filter(Boolean).join(", ");
-  return text.charAt(0).toUpperCase() + text.slice(1);
+  const text = [flight && way, drive, whereabouts(stay)].filter(Boolean).join(", ");
+  return upper(text);
 }
+
+const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 type ToursProps = { chosen: NonNullable<ChatView["chosen"]>; currency: string };
 

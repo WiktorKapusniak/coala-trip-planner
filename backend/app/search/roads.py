@@ -1,0 +1,179 @@
+"""What a whole trip by car costs: the fuel, the motorways and the vignettes, from home and back."""
+
+import asyncio
+import re
+from collections import Counter
+from collections.abc import Iterable, Sequence
+from datetime import date, timedelta
+from decimal import Decimal
+from itertools import pairwise
+
+from app.search.places import Place, PlaceResolver
+from app.search.providers.base import ProviderError
+from app.search.providers.nbp import Rates
+from app.search.providers.openvan import NAME, PAGE, SELLER, OpenVan, Toll, Tolls, Vignette
+from app.search.schemas import RoadFee, RoadLeg, RoadOffer, RoadQuery
+
+COUNTRIES = {
+    "AD": "Andora",
+    "AL": "Albania",
+    "AT": "Austria",
+    "BA": "Bośnia i Hercegowina",
+    "BE": "Belgia",
+    "BG": "Bułgaria",
+    "BY": "Białoruś",
+    "CH": "Szwajcaria",
+    "CY": "Cypr",
+    "CZ": "Czechy",
+    "DE": "Niemcy",
+    "DK": "Dania",
+    "EE": "Estonia",
+    "ES": "Hiszpania",
+    "FI": "Finlandia",
+    "FR": "Francja",
+    "GB": "Wielka Brytania",
+    "GR": "Grecja",
+    "HR": "Chorwacja",
+    "HU": "Węgry",
+    "IE": "Irlandia",
+    "IS": "Islandia",
+    "IT": "Włochy",
+    "LI": "Liechtenstein",
+    "LT": "Litwa",
+    "LU": "Luksemburg",
+    "LV": "Łotwa",
+    "MC": "Monako",
+    "MD": "Mołdawia",
+    "ME": "Czarnogóra",
+    "MK": "Macedonia Północna",
+    "MT": "Malta",
+    "NL": "Holandia",
+    "NO": "Norwegia",
+    "PL": "Polska",
+    "PT": "Portugalia",
+    "RO": "Rumunia",
+    "RS": "Serbia",
+    "SE": "Szwecja",
+    "SI": "Słowenia",
+    "SK": "Słowacja",
+    "SM": "San Marino",
+    "TR": "Turcja",
+    "UA": "Ukraina",
+    "XK": "Kosowo",
+}
+GROSZ = Decimal("0.01")
+# Minutes of driving that are enough for one day.
+LONG_DAY = 9 * 60
+
+
+class RoadSearch:
+    def __init__(self, places: PlaceResolver, source: OpenVan, rates: Rates) -> None:
+        self._places, self._source, self._rates = places, source, rates
+
+    async def search(self, query: RoadQuery) -> RoadOffer:
+        """Raises ProviderError when the way itself is not known. Without the tolls the offer says
+        that they could not be checked."""
+        towns = [query.home, *query.stops, query.home]
+        places = [await self._places.resolve(town) for town in towns]
+        ends = list(pairwise(places))
+        drives, tolls = await asyncio.gather(
+            asyncio.gather(
+                *(self._source.drive(a, b, query.fuel, query.consumption) for a, b in ends)
+            ),
+            asyncio.gather(*(self._tolls(a, b) for a, b in ends)),
+        )
+        rate = await self._rates.in_pln("EUR") if any(t.items for t in tolls) else Decimal(1)
+        # A longer drive goes on the next day, and nobody knows in which country.
+        days = [
+            [day, day + timedelta(days=1)] if drive.minutes > LONG_DAY else [day]
+            for day, drive in zip(query.days, drives, strict=True)
+        ]
+        fees = add_fees(tolls, days, rate)
+        legs = [
+            RoadLeg(start=a, end=b, day=day, km=drive.km, minutes=drive.minutes)
+            for (a, b), day, drive in zip(pairwise(towns), query.days, drives, strict=True)
+        ]
+        fuel = sum((drive.fuel_price for drive in drives), Decimal()).quantize(GROSZ)
+        return RoadOffer(
+            provider=NAME,
+            seller=SELLER,
+            total_price=fuel + sum((fee.total_price for fee in fees), Decimal()),
+            currency="PLN",
+            url=PAGE,
+            legs=legs,
+            fuel=query.fuel,
+            consumption=query.consumption,
+            litres=round(sum(drive.litres for drive in drives)),
+            fuel_price=fuel,
+            fees=fees,
+            countries=_names(code for drive in drives for code in drive.countries),
+            fees_missing=any(t.partial for t in tolls),
+            unchecked=_names(code for t in tolls for code in t.unchecked),
+        )
+
+    async def _tolls(self, start: Place, end: Place) -> Tolls:
+        try:
+            return await self._source.tolls(start, end)
+        except ProviderError:
+            return Tolls(items=[], partial=True)
+
+
+def add_fees(tolls: Sequence[Tolls], days: Sequence[list[date]], rate: Decimal) -> list[RoadFee]:
+    """One line for each kind of fee on the whole trip. A vignette lasts for some days, so the way
+    back often needs no second one."""
+    sums: dict[tuple[str, str], RoadFee] = {}
+    entered: dict[str, set[date]] = {}
+    offers: dict[str, Toll] = {}
+    for found, dates in zip(tolls, days, strict=True):
+        for toll in found.items:
+            if toll.vignettes:
+                entered.setdefault(toll.country, set()).update(dates)
+                offers[toll.country] = toll
+                continue
+            country = _name(toll.country)
+            # Some objects have a name only in Russian.
+            named = toll.name if toll.name and not re.search(r"[а-яё]", toll.name, re.I) else None
+            name = named or (
+                f"Autostrady, {country}" if toll.name is None else f"Opłata, {country}"
+            )
+            fee = sums.setdefault(
+                (toll.country, name), RoadFee(name=name, total_price=Decimal(), url=toll.url)
+            )
+            fee.total_price += toll.price * rate
+    fees = []
+    for code, dates in entered.items():
+        picked = cheapest_vignettes(dates, offers[code].vignettes)
+        lengths = " + ".join(
+            (f"{count} × " if count > 1 else "") + (f"{length} dni" if length > 1 else "1 dzień")
+            for length, count in Counter(v.days for v in picked).items()
+        )
+        price = sum((v.price for v in picked), Decimal()) * rate
+        name = f"Winieta, {_name(code)}, {lengths}"
+        fees.append(RoadFee(name=name, total_price=price, url=offers[code].url))
+    fees += sums.values()
+    for fee in fees:
+        fee.total_price = fee.total_price.quantize(GROSZ)
+    return sorted((f for f in fees if f.total_price >= 1), key=lambda f: -f.total_price)
+
+
+def cheapest_vignettes(days: Iterable[date], offers: Sequence[Vignette]) -> list[Vignette]:
+    """The cheapest set that holds on every day they drive there."""
+    left = sorted(days)
+    best: dict[int, tuple[Decimal, list[Vignette]]] = {len(left): (Decimal(), [])}
+    for first in reversed(range(len(left))):
+        options = []
+        for offer in offers:
+            end = left[first] + timedelta(days=offer.days)
+            after = next((i for i in range(first, len(left)) if left[i] >= end), len(left))
+            price, rest = best[after]
+            options.append((offer.price + price, [offer, *rest]))
+        best[first] = min(options, key=lambda option: (option[0], len(option[1])))
+    return best[0][1]
+
+
+def _names(codes: Iterable[str]) -> list[str]:
+    return list(dict.fromkeys(map(_name, codes)))
+
+
+def _name(code: str) -> str:
+    return COUNTRIES.get(code, code)

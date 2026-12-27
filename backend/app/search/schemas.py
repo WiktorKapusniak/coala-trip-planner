@@ -272,6 +272,7 @@ class RideOffer(OfferBase):
     day: date
     minutes: int = Field(description="The whole way. A flight includes the time at airports")
     km: int | None = Field(None, description="In a straight line")
+    road_km: int | None = None
     # Local times. None when the source knows only how long it takes.
     departure: datetime | None = None
     arrival: datetime | None = None
@@ -281,6 +282,8 @@ class RideOffer(OfferBase):
     people: int = 1
     # Nobody sells every train online. Then total_price is 0 and must never be shown as a price.
     price_known: bool = True
+    # A part of the way in their own car. The RoadOffer of the trip has its cost, and here it is 0.
+    in_road: bool = False
 
     @property
     def likely_price(self) -> Decimal:
@@ -299,6 +302,69 @@ class RideOffer(OfferBase):
             return 0
         slept = self.arrival - timedelta(hours=EARLY_MORNING)
         return max(0, (slept.date() - self.departure.date()).days)
+
+
+Fuel = Literal["petrol", "diesel", "lpg"]
+# Litres for 100 km of a family car, when nobody says what theirs burns.
+USUAL_CONSUMPTION = 6.5
+
+
+class RoadQuery(BaseModel):
+    """A trip in their own car: from home through all the stops and back home."""
+
+    home: PlaceName
+    stops: Annotated[list[PlaceName], Field(min_length=1)]
+    # When they drive to each stop, and home.
+    days: list[date]
+    fuel: Fuel = "petrol"
+    consumption: float = Field(USUAL_CONSUMPTION, gt=0, le=40, description="Litres for 100 km")
+
+
+class RoadLeg(BaseModel):
+    start: str
+    end: str
+    day: date
+    km: int
+    minutes: int = Field(description="Only the driving, without stops")
+
+
+class RoadFee(BaseModel):
+    """A vignette, a motorway, a bridge or a ferry, for the whole trip."""
+
+    name: str
+    total_price: Decimal
+    url: str | None = None
+
+
+class RoadOffer(OfferBase):
+    """What the car costs on the whole trip. The total is the fuel and the fees together."""
+
+    kind: Literal["road"] = "road"
+    legs: list[RoadLeg]
+    fuel: Fuel
+    consumption: float
+    litres: int
+    fuel_price: Decimal
+    fees: list[RoadFee] = []
+    countries: list[str] = []  # in Polish
+    # The source could not check everything, in these countries when it says which.
+    fees_missing: bool = False
+    unchecked: list[str] = []
+
+    @computed_field
+    @property
+    def km(self) -> int:
+        return sum(leg.km for leg in self.legs)
+
+    @computed_field
+    @property
+    def minutes(self) -> int:
+        return sum(leg.minutes for leg in self.legs)
+
+    @computed_field
+    @property
+    def fees_price(self) -> Decimal:
+        return sum((fee.total_price for fee in self.fees), Decimal())
 
 
 class TourQuery(BaseModel):

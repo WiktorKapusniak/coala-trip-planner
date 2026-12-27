@@ -200,7 +200,7 @@ function LoadingTrips() {
 function facts(trip: TripSummary): string {
   const { departure_date: start, return_date: end, people } = trip;
   const when = start && end ? days(start, end) : start ? `od ${day(start)}` : "Bez dat";
-  return [when, people && plural(people, "osoba", "osoby", "osób"), trip.chosen && "wybrane loty i nocleg"]
+  return [when, people && plural(people, "osoba", "osoby", "osób"), trip.chosen && "wybrany wariant"]
     .filter(Boolean)
     .join(", ");
 }

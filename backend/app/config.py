@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     virail_mcp_url: str = "https://virail.ai/mcp"
     use_ferryhopper: bool = True
     ferryhopper_mcp_url: str = "https://mcp.ferryhopper.com/mcp"
+    # Kilometres, fuel and tolls of a trip by car. USE_OPENVAN=false switches it off.
+    use_openvan: bool = True
     # Without a key there are no second prices of flights and fewer trains between the stops.
     serpapi_api_key: str | None = None
     # Photos of places. Without a key they come from Wikimedia Commons.

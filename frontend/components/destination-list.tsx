@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { checkedAt, cityOf, days, nights, plural, roughMoney } from "@/lib/format";
+import { checkedAt, cityOf, days, duration, nights, plural, roughMoney } from "@/lib/format";
 import type { Idea, Ideas, Photo as PhotoData } from "@/lib/types";
 import { usePhoto } from "@/lib/use-photo";
 import { Button, IconButton } from "./button";
 import { Icon } from "./icon";
 import { Photo, PhotoCredit } from "./photo";
+import { RoadSource } from "./road";
 
 type Props = {
   ideas: Ideas;
@@ -77,7 +78,7 @@ export function DestinationList({ ideas, chosen, busy, onChoose, onSend }: Props
         <p className="max-w-[60em] text-pretty">
           Ceny orientacyjne, razem dla {plural(ideas.people, "osoby", "osób", "osób")}, sprawdzone{" "}
           {checkedAt(cards[0].checked_at)}. Nocleg to najtańszy z oceną co najmniej 8. Dokładnie
-          porównam ceny, gdy wybierzesz miejsce.
+          porównam ceny, gdy wybierzesz miejsce. {cards.some((idea) => idea.road_price) && <RoadSource />}
         </p>
         <PhotoCredit photos={cards.map((idea) => photos[idea.name])} />
       </div>
@@ -184,6 +185,7 @@ function Details({ idea, chosen, busy, onChoose }: Pick<CardProps, "idea" | "cho
     <>
       <p className="mt-1.5 text-small">
         {days(idea.departure, idea.back)}, {nights(idea.departure, idea.back)}
+        {idea.road_minutes && `, autem ok. ${duration(idea.road_minutes)} w jedną stronę`}
         {idea.from_airport && `, z ${idea.from_airport} ${stops(idea.stops ?? 0)}`}
       </p>
       <div className="mt-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
@@ -193,6 +195,7 @@ function Details({ idea, chosen, busy, onChoose }: Pick<CardProps, "idea" | "cho
           </p>
           <p className="text-small tabular-nums">
             {idea.flight_price && `lot ${roughMoney(idea.flight_price)}, `}
+            {idea.road_price && `paliwo i opłaty ${roughMoney(idea.road_price)}, `}
             nocleg {roughMoney(idea.stay_price)}
           </p>
         </div>
@@ -207,7 +210,11 @@ function Details({ idea, chosen, busy, onChoose }: Pick<CardProps, "idea" | "cho
               onClick={() => onChoose(idea.name)}
               className="text-ink outline-white disabled:bg-white/80 max-sm:w-full"
             >
-              {idea.flight_price ? "Pokaż loty i noclegi" : "Pokaż noclegi"}
+              {idea.flight_price
+                ? "Pokaż loty i noclegi"
+                : idea.road_price
+                  ? "Pokaż drogę i noclegi"
+                  : "Pokaż noclegi"}
             </Button>
           )
         )}

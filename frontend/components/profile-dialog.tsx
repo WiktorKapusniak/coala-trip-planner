@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { readProfile, saveProfile } from "@/lib/api";
 import type { Profile, Usual } from "@/lib/types";
 import { Button, IconButton } from "./button";
+import { CarFields } from "./car-fields";
 import { Dialog } from "./dialog";
 import { citiesOf, Field, PeopleFields, Stepper } from "./fields";
 
@@ -101,6 +102,13 @@ function ProfileForm({ profile, onSaved }: { profile: Profile; onSaved: () => vo
             max={16}
             onChange={(checked_bags) => change({ checked_bags })}
           />
+        </section>
+        <section aria-label="Twoje auto">
+          <h3 className="text-small font-medium">Twoje auto</h3>
+          <p className="mt-1 mb-3 text-small text-pretty text-soft">
+            Z tego liczę paliwo, gdy jedziesz autem.
+          </p>
+          <CarFields car={usual.car} onChange={(car) => change({ car })} />
         </section>
         <section aria-label="Miejsca nie dla Ciebie">
           <h3 className="text-small font-medium">Miejsca nie dla Ciebie</h3>

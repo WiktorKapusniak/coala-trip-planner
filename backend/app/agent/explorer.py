@@ -5,13 +5,15 @@ from collections.abc import Awaitable, Callable, Iterable
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from itertools import chain, zip_longest
+from typing import Any
 
 from pydantic import BaseModel, Field, computed_field
 
+from app.agent.road import find_road
 from app.agent.state import TripBrief
 from app.search.engine import SearchEngine
 from app.search.providers.base import ProviderError
-from app.search.schemas import CityFlight, StayOffer
+from app.search.schemas import CityFlight, RoadOffer, StayOffer
 
 # Pricing the stays in one city takes about ten seconds, all cities at the same time.
 MAX_CITIES = 8
@@ -48,6 +50,11 @@ class Idea(BaseModel):
     from_airport: str | None = None
     stops: int | None = None
     flight_price: Decimal | None = None
+    # There and back in their own car: the fuel and the tolls.
+    road_price: Decimal | None = None
+    road_km: int | None = None
+    # Only one way.
+    road_minutes: int | None = None
     stay_price: Decimal
     # What the card showed before the trip note changed.
     old_price: Decimal | None = None
@@ -56,7 +63,7 @@ class Idea(BaseModel):
     @computed_field
     @property
     def total_price(self) -> Decimal:
-        return self.stay_price + (self.flight_price or 0)
+        return self.stay_price + (self.flight_price or 0) + (self.road_price or 0)
 
 
 async def explore(
@@ -103,7 +110,9 @@ async def explore(
         elif not here & with_name:
             missing[area.name] = "turned down before or not known as a city"
         elif not here & with_price:
-            missing[area.name] = "no well rated stay with a price on these dates"
+            missing[area.name] = "no well rated stay with a price on these dates" + (
+                " or no way by car" if trip.transport == "car" else ""
+            )
     return sorted(ideas, key=lambda idea: idea.total_price), missing
 
 
@@ -138,12 +147,23 @@ async def _with_stay(
     flight = place.flight
     check_in, check_out = flight.dates if flight else (trip.departure_date, trip.return_date)
     query = trip.model_copy(update={"destination": name}).stay_query(check_in, check_out, RATING)
-    stay = typical((await engine.stays(query)).offers)
-    if stay is None:
+    here = trip.model_copy(
+        update={
+            "destination": name,
+            "route": [],
+            "departure_date": check_in,
+            "return_date": check_out,
+        }
+    )
+    found, (road, _) = await asyncio.gather(engine.stays(query), find_road(engine, here))
+    stay = typical(found.offers)
+    # A place that nobody can reach by car, or not today.
+    if stay is None or (trip.transport == "car" and road is None):
         return None
     known = {"name": name, "city": place.city, "country": place.country}
     if flight is None:
-        return Idea(**known, departure=check_in, back=check_out, stay_price=stay.total_price)
+        days = {"departure": check_in, "back": check_out}
+        return Idea(**known, **days, **_by_car(road), stay_price=stay.total_price)
     return Idea(
         **known,
         departure=flight.outbound[0].departure.date(),
@@ -153,6 +173,13 @@ async def _with_stay(
         flight_price=flight.total_price,
         stay_price=stay.total_price,
     )
+
+
+def _by_car(road: RoadOffer | None) -> dict[str, Any]:
+    if road is None:
+        return {}
+    there = road.legs[0]
+    return {"road_price": road.total_price, "road_km": there.km, "road_minutes": there.minutes}
 
 
 def typical(stays: list[StayOffer]) -> StayOffer | None:

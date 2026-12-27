@@ -33,6 +33,38 @@ export function Field({ label, hint, ...props }: FieldProps) {
   );
 }
 
+type ChoiceProps<T extends string> = {
+  label: string;
+  options: Record<T, string>;
+  value: T;
+  onChange: (value: T) => void;
+};
+
+/** A few short options side by side, one of them marked. */
+export function Choice<T extends string>({ label, options, value, onChange }: ChoiceProps<T>) {
+  const name = useId();
+  return (
+    <fieldset className="flex gap-1 rounded-full bg-fill p-1">
+      <legend className="sr-only">{label}</legend>
+      {(Object.keys(options) as T[]).map((option) => (
+        <label
+          key={option}
+          className="flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-full px-1 text-center text-small font-medium has-checked:bg-ink has-checked:text-white has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
+        >
+          <input
+            type="radio"
+            name={name}
+            checked={value === option}
+            onChange={() => onChange(option)}
+            className="sr-only"
+          />
+          {options[option]}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
 type StepperProps = {
   label: string;
   value: number;

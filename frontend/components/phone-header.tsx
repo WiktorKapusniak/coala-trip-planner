@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import { placeOf, summary, when } from "@/lib/brief";
-import { isChoice, STAGE_NAMES, stagesOf } from "@/lib/cards";
+import { isChoice, nameOfStage, stagesOf } from "@/lib/cards";
 import type { ChatView, Stage } from "@/lib/types";
 import type { useChat } from "@/lib/use-chat";
 import { IconButton } from "./button";
@@ -74,7 +74,7 @@ export function PhoneHeader(props: Props) {
             current={trip && stage === cards.stage}
             onClick={() => choose(() => onPick(stage))}
           >
-            {STAGE_NAMES[stage]}
+            {nameOfStage(stage, brief?.transport)}
           </MenuItem>
         ))}
         {brief && (

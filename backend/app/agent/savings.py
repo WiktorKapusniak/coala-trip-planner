@@ -20,12 +20,13 @@ from pydantic import BaseModel, Field
 from app.agent.explorer import RATING, typical
 from app.agent.finder import Dates, Report, without_tiring
 from app.agent.period import weekend_starts
+from app.agent.road import find_road, rides_on
 from app.agent.route import nights_of, pick_rides, ride_days
-from app.agent.route_finder import dates_from, find_rides, route_flights
+from app.agent.route_finder import dates_from, find_rides, find_way, route_flights
 from app.agent.state import BriefChanges, Stop, TripBrief, with_nights
 from app.search.engine import NearbyFare, SearchEngine
 from app.search.providers.base import ProviderError
-from app.search.schemas import USUAL_PRICE, FlightOffer, RideOffer, StayOffer
+from app.search.schemas import USUAL_PRICE, FlightOffer, RideOffer, RoadOffer, StayOffer
 from app.search.tickets import pair_tickets
 
 Kind = Literal["when", "airport", "shorter"]
@@ -97,6 +98,7 @@ class Priced:
     flight: FlightOffer | None
     stays: tuple[StayOffer, ...]
     rides: tuple[RideOffer, ...]
+    road: RoadOffer | None = None
 
     @property
     def stay_price(self) -> Decimal:
@@ -104,8 +106,8 @@ class Priced:
 
     @property
     def total(self) -> Decimal:
-        flight = self.flight.total_price if self.flight else Decimal()
-        return self.stay_price + flight + sum((r.total_price for r in self.rides), Decimal())
+        ways = [offer for offer in (self.flight, self.road, *self.rides) if offer]
+        return self.stay_price + sum((offer.total_price for offer in ways), Decimal())
 
 
 @dataclass(frozen=True)
@@ -146,7 +148,7 @@ async def find_savings(
     if budget and len(best) > 1 and all(card.over_budget for card in cards):
         report("Liczę te zmiany razem")
         together = await _in_time(search.together(best))
-        for change in together or []:
+        for change in _comparable(now, together):
             card = _saving(now, change, budget)
             if card.saved >= max(c.saved for c in cards) + WORTH:
                 cards.append(card)
@@ -187,12 +189,14 @@ class _Search:
         """Finds the flight and the rides of the trip as it is, and goes on with its price, by the
         same measure as the changes. False when there is nothing to compare with."""
         if self.trip.route:
-            legs, _ = await find_rides(self.engine, self.trip, quick=True)
+            _, legs, _ = await find_way(self.engine, self.trip, quick=True)
             if not all(legs):
                 return False
             self.rides = pick_rides("sensible", legs, self.trip)
         self._prepare_beds(self.trip, self.rides)
-        homes = self.trip.origins if self.trip.transport == "plane" else [""]
+        homes = {"plane": self.trip.origins, "car": self.trip.origins[:1], "own": [""]}[
+            self.trip.transport
+        ]
         found = await asyncio.gather(
             *(self._flight(self._from(home)) for home in homes), return_exceptions=True
         )
@@ -203,7 +207,7 @@ class _Search:
                     raise flight
                 if len(homes) == 1:
                     raise flight
-            elif flight or not home:
+            elif flight or self.trip.transport != "plane":
                 flights[home] = flight
         if not flights:
             return False
@@ -386,10 +390,11 @@ class _Search:
         blocks = nights_of(stops, start, flight.dates[0] if flight else start, rides)
         if blocks is None:
             return None
-        stays = await asyncio.gather(
-            *(self._bed(trip, s.city, dates) for s, dates in zip(stops, blocks, strict=True))
+        (road, _), *stays = await asyncio.gather(
+            find_road(self.engine, trip),
+            *(self._bed(trip, s.city, dates) for s, dates in zip(stops, blocks, strict=True)),
         )
-        return Priced(trip, flight, tuple(stays), tuple(rides)) if all(stays) else None
+        return Priced(trip, flight, tuple(stays), tuple(rides), road) if all(stays) else None
 
     def _prepare_beds(self, trip: TripBrief, rides: Sequence[RideOffer]) -> None:
         """Asks about the stays before the flight is known: Trivago needs eight seconds, and most
@@ -414,6 +419,10 @@ class _Search:
 
     async def _rides(self, trip: TripBrief) -> list[RideOffer] | None:
         """The rides they have now, and a question only about two towns that are new neighbours."""
+        if trip.transport == "car" and trip.route:
+            road, _ = await find_road(self.engine, trip)
+            if road:
+                return [ride for [ride] in rides_on(road)]
         known = {(ride.start, ride.end): ride for ride in self.rides}
         rides = []
         days = ride_days(trip.route, trip.departure_date)
@@ -468,8 +477,13 @@ def _best(now: Priced, changes: Iterable[Change] | None) -> Change | None:
         way = _cost_of_way(change.fare, people) if change.fare else 0
         return now.total - _total(now, change.priced)[0] - way
 
-    best = max(changes or [], key=saved, default=None)
+    best = max(_comparable(now, changes), key=saved, default=None)
     return best if best and saved(best) >= least else None
+
+
+def _comparable(now: Priced, changes: Iterable[Change] | None) -> list[Change]:
+    """A sum without the way by car says nothing next to one that has it."""
+    return [c for c in changes or [] if bool(c.priced.road) == bool(now.road)]
 
 
 def _cost_of_way(fare: NearbyFare, people: int) -> Decimal:

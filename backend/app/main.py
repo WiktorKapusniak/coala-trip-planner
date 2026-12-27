@@ -29,6 +29,7 @@ from app.search.providers.kiwi import KiwiFlights
 from app.search.providers.mcp_tools import McpToolCaller
 from app.search.providers.nbp import Rates
 from app.search.providers.openfootball import Fixtures
+from app.search.providers.openvan import OpenVan
 from app.search.providers.serpapi import SerpApiFlights
 from app.search.providers.sights import Sights
 from app.search.providers.skiplagged import SkiplaggedFlights
@@ -37,6 +38,7 @@ from app.search.providers.trivago import TrivagoStays
 from app.search.providers.viator import ViatorTours
 from app.search.providers.virail import Virail
 from app.search.rides import RideSearch
+from app.search.roads import RoadSearch
 from app.search.tours import TourSearch
 
 
@@ -46,6 +48,7 @@ async def open_engine(config: Settings, client: httpx.AsyncClient) -> AsyncItera
     key = config.serpapi_api_key
     google = SerpApiFlights(client, key) if key else None
     places, rates = PlaceResolver(client), Rates(client)
+    roads = OpenVan(client) if config.use_openvan else None
     async with (
         McpToolCaller(config.kiwi_mcp_url, timeout) as kiwi,
         McpToolCaller(config.trivago_mcp_url, timeout) as trivago,
@@ -71,7 +74,9 @@ async def open_engine(config: Settings, client: httpx.AsyncClient) -> AsyncItera
                 GoogleWays(client, key, SessionFactory) if key else None,
                 Virail(virail, rates) if config.use_virail else None,
                 Ferries(ferryhopper, rates) if config.use_ferryhopper else None,
+                roads,
             ),
+            roads=RoadSearch(places, roads, rates) if roads else None,
         )
 
 

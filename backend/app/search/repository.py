@@ -6,9 +6,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Offer, SearchRun
-from app.search.schemas import FlightOffer, RideOffer, StayOffer, TourOffer
+from app.search.schemas import FlightOffer, RideOffer, RoadOffer, StayOffer, TourOffer
 
-AnyOffer = FlightOffer | StayOffer | TourOffer | RideOffer
+AnyOffer = FlightOffer | StayOffer | TourOffer | RideOffer | RoadOffer
 
 
 async def save_search(
@@ -52,5 +52,11 @@ async def load_searches(session: AsyncSession, ids: Iterable[uuid.UUID]) -> list
 
 
 def _read(row: Offer) -> AnyOffer:
-    models = {"flight": FlightOffer, "stay": StayOffer, "tour": TourOffer, "ride": RideOffer}
+    models = {
+        "flight": FlightOffer,
+        "stay": StayOffer,
+        "tour": TourOffer,
+        "ride": RideOffer,
+        "road": RoadOffer,
+    }
     return models[row.kind].model_validate(row.details)

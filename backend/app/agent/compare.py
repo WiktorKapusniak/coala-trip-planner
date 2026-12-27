@@ -15,7 +15,7 @@ from app.agent.finder import (
     ride_gains,
 )
 from app.agent.route import EARLY, LATE, LONG_DAY
-from app.search.schemas import RideOffer, StayOffer
+from app.search.schemas import RideOffer, RoadLeg, StayOffer
 
 # A smaller difference between guest ratings means nothing.
 RATING_STEP = 0.3
@@ -25,6 +25,7 @@ LOW_RATING = 7
 ONE_BED = 40
 # They have to be at the airport two hours earlier, and there is hardly any transport before six.
 EARLY_RETURN = time(8)
+SEATS = 5
 IN_TOWN = 3000  # more than this is another part of the city or another town
 
 
@@ -83,12 +84,25 @@ def cautions(pair: Pair, people: int = 1) -> list[str]:
                 found.append(f"powrót o {back:%H:%M}, na lotnisku trzeba być 2 h wcześniej")
             if not time(6) <= (home := flight.inbound[-1].arrival).time() <= LATEST:
                 found.append(f"lądowanie w domu o {home:%H:%M}")
+    if pair.road:
+        if people > SEATS:
+            found.append(f"koszt drogi dla jednego auta, a jedzie {people} osób")
+        # The way back is mostly the same, and one line about it is enough.
+        found += dict.fromkeys(_long_drive(leg) for leg in pair.road.legs if leg.minutes > LONG_DAY)
     if pair.more:
-        found += [text for ride in pair.rides for text in _ride_cautions(ride)]
+        rides = [ride for ride in pair.rides if not ride.in_road]
+        found += [text for ride in rides for text in _ride_cautions(ride)]
         stays = ((_town(s.city or s.name), _stay_cautions(s, people)) for s in pair.stays)
-        return found + [f"{town}: {', '.join(told)}" for town, told in stays if told]
+        # A loop sleeps in the same town twice, often in the same hotel.
+        told = (f"{town}: {', '.join(told)}" for town, told in stays if told)
+        return found + list(dict.fromkeys(told))
     told = (c for stay in pair.stays for c in _stay_cautions(stay, people))
     return found + list(dict.fromkeys(told))
+
+
+def _long_drive(leg: RoadLeg) -> str:
+    ends = " – ".join(sorted((_town(leg.start), _town(leg.end))))
+    return f"{ends}: {leg.minutes // 60} h jazdy, przyda się nocleg po drodze"
 
 
 def _ride_cautions(ride: RideOffer) -> list[str]:

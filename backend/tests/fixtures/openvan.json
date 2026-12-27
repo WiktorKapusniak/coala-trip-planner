@@ -1,0 +1,746 @@
+{
+ "warsaw_vienna": {
+  "cost": {
+   "distance_km": 671,
+   "duration_sec": 25921,
+   "liters": 43.6,
+   "fuel": "gasoline",
+   "cons": 6.5,
+   "tank": null,
+   "fuel_cost": 276.99,
+   "currency": "PLN",
+   "per_country": [
+    {
+     "cc": "AT",
+     "name": "Austria",
+     "km": 84,
+     "cost": 39.88
+    },
+    {
+     "cc": "CZ",
+     "name": "Czech Republic",
+     "km": 230,
+     "cost": 100.9
+    },
+    {
+     "cc": "PL",
+     "name": "Poland",
+     "km": 357,
+     "cost": 136.21
+    }
+   ],
+   "waypoints": [
+    "48.208,16.371",
+    "52.230,21.012"
+   ],
+   "degraded": false
+  },
+  "tolls": {
+   "waypoints": [
+    "Innere Stadt",
+    "Warsaw"
+   ],
+   "distance_km": 671,
+   "vehicle_class": "car",
+   "route_countries": [
+    "AT",
+    "CZ",
+    "PL"
+   ],
+   "total_eur": 18.99,
+   "range_eur": {
+    "min": 18.99,
+    "max": 18.99
+   },
+   "partial": false,
+   "unknown_countries": [],
+   "unchecked_countries": [],
+   "items": [
+    {
+     "type": "vignette",
+     "country": "AT",
+     "amount_local": 9.6,
+     "currency": "EUR",
+     "amount_eur": 9.6,
+     "meta": {
+      "period": "day",
+      "valid_days": 1,
+      "buy_url": "https://shop.asfinag.at/en/",
+      "options": [
+       {
+        "period": "day",
+        "valid_days": 1,
+        "amount_local": 9.6,
+        "currency": "EUR",
+        "amount_eur": 9.6
+       },
+       {
+        "period": "10d",
+        "valid_days": 10,
+        "amount_local": 12.8,
+        "currency": "EUR",
+        "amount_eur": 12.8
+       },
+       {
+        "period": "2m",
+        "valid_days": 60,
+        "amount_local": 32,
+        "currency": "EUR",
+        "amount_eur": 32
+       },
+       {
+        "period": "year",
+        "valid_days": 365,
+        "amount_local": 106.8,
+        "currency": "EUR",
+        "amount_eur": 106.8
+       }
+      ]
+     },
+     "verified_at": "2026-12-05",
+     "source_url": "https://www.asfinag.at/en/toll/vignette/"
+    },
+    {
+     "type": "vignette",
+     "country": "CZ",
+     "amount_local": 230,
+     "currency": "CZK",
+     "amount_eur": 9.39,
+     "meta": {
+      "period": "day",
+      "valid_days": 1,
+      "buy_url": "https://edalnice.gov.cz/",
+      "options": [
+       {
+        "period": "day",
+        "valid_days": 1,
+        "amount_local": 230,
+        "currency": "CZK",
+        "amount_eur": 9.39
+       },
+       {
+        "period": "10d",
+        "valid_days": 10,
+        "amount_local": 300,
+        "currency": "CZK",
+        "amount_eur": 12.24
+       },
+       {
+        "period": "month",
+        "valid_days": 30,
+        "amount_local": 480,
+        "currency": "CZK",
+        "amount_eur": 19.59
+       },
+       {
+        "period": "year",
+        "valid_days": 365,
+        "amount_local": 2570,
+        "currency": "CZK",
+        "amount_eur": 104.87
+       }
+      ]
+     },
+     "verified_at": "2026-12-05",
+     "source_url": "https://edalnice.gov.cz/en/price-list"
+    }
+   ]
+  },
+  "back": {
+   "waypoints": [
+    "Warsaw",
+    "Innere Stadt"
+   ],
+   "distance_km": 670,
+   "vehicle_class": "car",
+   "route_countries": [
+    "PL",
+    "CZ",
+    "AT"
+   ],
+   "total_eur": 18.99,
+   "range_eur": {
+    "min": 18.99,
+    "max": 18.99
+   },
+   "partial": true,
+   "unknown_countries": [],
+   "unchecked_countries": [
+    "PL"
+   ],
+   "items": [
+    {
+     "type": "vignette",
+     "country": "CZ",
+     "amount_local": 230,
+     "currency": "CZK",
+     "amount_eur": 9.39,
+     "meta": {
+      "period": "day",
+      "valid_days": 1,
+      "buy_url": "https://edalnice.gov.cz/",
+      "options": [
+       {
+        "period": "day",
+        "valid_days": 1,
+        "amount_local": 230,
+        "currency": "CZK",
+        "amount_eur": 9.39
+       },
+       {
+        "period": "10d",
+        "valid_days": 10,
+        "amount_local": 300,
+        "currency": "CZK",
+        "amount_eur": 12.24
+       },
+       {
+        "period": "month",
+        "valid_days": 30,
+        "amount_local": 480,
+        "currency": "CZK",
+        "amount_eur": 19.59
+       },
+       {
+        "period": "year",
+        "valid_days": 365,
+        "amount_local": 2570,
+        "currency": "CZK",
+        "amount_eur": 104.87
+       }
+      ]
+     },
+     "verified_at": "2026-12-05",
+     "source_url": "https://edalnice.gov.cz/en/price-list"
+    },
+    {
+     "type": "vignette",
+     "country": "AT",
+     "amount_local": 9.6,
+     "currency": "EUR",
+     "amount_eur": 9.6,
+     "meta": {
+      "period": "day",
+      "valid_days": 1,
+      "buy_url": "https://shop.asfinag.at/en/",
+      "options": [
+       {
+        "period": "day",
+        "valid_days": 1,
+        "amount_local": 9.6,
+        "currency": "EUR",
+        "amount_eur": 9.6
+       },
+       {
+        "period": "10d",
+        "valid_days": 10,
+        "amount_local": 12.8,
+        "currency": "EUR",
+        "amount_eur": 12.8
+       },
+       {
+        "period": "2m",
+        "valid_days": 60,
+        "amount_local": 32,
+        "currency": "EUR",
+        "amount_eur": 32
+       },
+       {
+        "period": "year",
+        "valid_days": 365,
+        "amount_local": 106.8,
+        "currency": "EUR",
+        "amount_eur": 106.8
+       }
+      ]
+     },
+     "verified_at": "2026-12-05",
+     "source_url": "https://www.asfinag.at/en/toll/vignette/"
+    }
+   ]
+  }
+ },
+ "vienna_venice": {
+  "cost": {
+   "distance_km": 579,
+   "duration_sec": 23781,
+   "liters": 37.6,
+   "fuel": "gasoline",
+   "cons": 6.5,
+   "tank": null,
+   "fuel_cost": 288.27,
+   "currency": "PLN",
+   "per_country": [
+    {
+     "cc": "IT",
+     "name": "Italy",
+     "km": 227,
+     "cost": 122.07
+    },
+    {
+     "cc": "AT",
+     "name": "Austria",
+     "km": 352,
+     "cost": 166.2
+    }
+   ],
+   "waypoints": [
+    "45.437,12.335",
+    "48.208,16.371"
+   ],
+   "degraded": false
+  },
+  "tolls": {
+   "waypoints": [
+    "Venice",
+    "Innere Stadt"
+   ],
+   "distance_km": 579,
+   "vehicle_class": "car",
+   "route_countries": [
+    "IT",
+    "AT"
+   ],
+   "total_eur": 26.65,
+   "range_eur": {
+    "min": 24.09,
+    "max": 30.91
+   },
+   "partial": false,
+   "unknown_countries": [],
+   "unchecked_countries": [],
+   "items": [
+    {
+     "type": "vignette",
+     "country": "AT",
+     "amount_local": 9.6,
+     "currency": "EUR",
+     "amount_eur": 9.6,
+     "meta": {
+      "period": "day",
+      "valid_days": 1,
+      "buy_url": "https://shop.asfinag.at/en/",
+      "options": [
+       {
+        "period": "day",
+        "valid_days": 1,
+        "amount_local": 9.6,
+        "currency": "EUR",
+        "amount_eur": 9.6
+       },
+       {
+        "period": "10d",
+        "valid_days": 10,
+        "amount_local": 12.8,
+        "currency": "EUR",
+        "amount_eur": 12.8
+       },
+       {
+        "period": "2m",
+        "valid_days": 60,
+        "amount_local": 32,
+        "currency": "EUR",
+        "amount_eur": 32
+       },
+       {
+        "period": "year",
+        "valid_days": 365,
+        "amount_local": 106.8,
+        "currency": "EUR",
+        "amount_eur": 106.8
+       }
+      ]
+     },
+     "verified_at": "2026-12-05",
+     "source_url": "https://www.asfinag.at/en/toll/vignette/"
+    },
+    {
+     "type": "per_km",
+     "country": "IT",
+     "amount_local": 17.04,
+     "currency": "EUR",
+     "amount_eur": 17.04,
+     "meta": {
+      "km": 189.4,
+      "rate_per_km": 0.09,
+      "system": "closed"
+     },
+     "verified_at": "2026-10-16",
+     "source_url": "https://www.autostrade.it/en/servizi-al-cliente/pedaggio/come-si-calcola-il-pedaggio"
+    },
+    {
+     "type": "per_km",
+     "country": "IT",
+     "amount_local": 0.01,
+     "currency": "EUR",
+     "amount_eur": 0.01,
+     "meta": {
+      "km": 0.1,
+      "rate_per_km": 0.09,
+      "system": "closed"
+     },
+     "verified_at": "2026-10-16",
+     "source_url": "https://www.autostrade.it/en/servizi-al-cliente/pedaggio/come-si-calcola-il-pedaggio"
+    }
+   ]
+  },
+  "back": {
+   "waypoints": [
+    "Innere Stadt",
+    "Venice"
+   ],
+   "distance_km": 579,
+   "vehicle_class": "car",
+   "route_countries": [
+    "AT",
+    "IT"
+   ],
+   "total_eur": 9.6,
+   "range_eur": {
+    "min": 9.6,
+    "max": 9.6
+   },
+   "partial": true,
+   "unknown_countries": [],
+   "unchecked_countries": [
+    "IT"
+   ],
+   "items": [
+    {
+     "type": "vignette",
+     "country": "AT",
+     "amount_local": 9.6,
+     "currency": "EUR",
+     "amount_eur": 9.6,
+     "meta": {
+      "period": "day",
+      "valid_days": 1,
+      "buy_url": "https://shop.asfinag.at/en/",
+      "options": [
+       {
+        "period": "day",
+        "valid_days": 1,
+        "amount_local": 9.6,
+        "currency": "EUR",
+        "amount_eur": 9.6
+       },
+       {
+        "period": "10d",
+        "valid_days": 10,
+        "amount_local": 12.8,
+        "currency": "EUR",
+        "amount_eur": 12.8
+       },
+       {
+        "period": "2m",
+        "valid_days": 60,
+        "amount_local": 32,
+        "currency": "EUR",
+        "amount_eur": 32
+       },
+       {
+        "period": "year",
+        "valid_days": 365,
+        "amount_local": 106.8,
+        "currency": "EUR",
+        "amount_eur": 106.8
+       }
+      ]
+     },
+     "verified_at": "2026-12-05",
+     "source_url": "https://www.asfinag.at/en/toll/vignette/"
+    }
+   ]
+  }
+ },
+ "gdansk_oslo": {
+  "cost": {
+   "distance_km": 1592,
+   "duration_sec": 58049,
+   "liters": 103.5,
+   "fuel": "gasoline",
+   "cons": 6.5,
+   "tank": null,
+   "fuel_cost": 761.63,
+   "currency": "PLN",
+   "per_country": [
+    {
+     "cc": "PL",
+     "name": "Poland",
+     "km": 377,
+     "cost": 143.63
+    },
+    {
+     "cc": "DE",
+     "name": "Germany",
+     "km": 439,
+     "cost": 231.1
+    },
+    {
+     "cc": "DK",
+     "name": "Denmark",
+     "km": 193,
+     "cost": 100.97
+    },
+    {
+     "cc": "SE",
+     "name": "Sweden",
+     "km": 467,
+     "cost": 219.76
+    },
+    {
+     "cc": "NO",
+     "name": "Norway",
+     "km": 116,
+     "cost": 66.17
+    }
+   ],
+   "waypoints": [
+    "54.352,18.649",
+    "59.913,10.739"
+   ],
+   "degraded": false
+  },
+  "tolls": {
+   "waypoints": [
+    "Gdańsk",
+    "Oslo"
+   ],
+   "distance_km": 1592,
+   "vehicle_class": "car",
+   "route_countries": [
+    "PL",
+    "DE",
+    "DK",
+    "SE",
+    "NO"
+   ],
+   "total_eur": 179.47,
+   "range_eur": {
+    "min": 179.32,
+    "max": 179.72
+   },
+   "partial": false,
+   "unknown_countries": [],
+   "unchecked_countries": [],
+   "items": [
+    {
+     "type": "object",
+     "country": "DE",
+     "amount_local": 111,
+     "currency": "EUR",
+     "amount_eur": 111,
+     "meta": {
+      "name": "Puttgarden — Rødby ferry (Scandlines)",
+      "kind": "ferry",
+      "slug": "de-puttgarden-rodby-ferry",
+      "lng": 11.2808,
+      "lat": 54.58421
+     },
+     "verified_at": "2026-09-30",
+     "source_url": "https://puttgardenrodby.com/prices/"
+    },
+    {
+     "type": "object",
+     "country": "SE",
+     "amount_local": 470,
+     "currency": "DKK",
+     "amount_eur": 62.75,
+     "meta": {
+      "name": "Øresund Bridge",
+      "kind": "bridge",
+      "slug": "oresund-bridge",
+      "lng": 12.8758,
+      "lat": 55.5668
+     },
+     "verified_at": "2026-12-05",
+     "source_url": "https://www.oresundsbron.com/en/prices"
+    },
+    {
+     "type": "object",
+     "country": "SE",
+     "amount_local": 9,
+     "currency": "SEK",
+     "amount_eur": 0.8,
+     "meta": {
+      "name": "Gothenburg congestion tax",
+      "kind": "gate",
+      "slug": "se-goteborg-trangselskatt",
+      "lng": 11.972,
+      "lat": 57.712
+     },
+     "verified_at": "2026-12-05",
+     "source_url": "https://www.transportstyrelsen.se/sv/vagtrafik/fordon/skatter-och-avgifter/trangselskatt/trangselskatt-i-goteborg/"
+    },
+    {
+     "type": "object",
+     "country": "NO",
+     "amount_local": 42,
+     "currency": "NOK",
+     "amount_eur": 3.93,
+     "meta": {
+      "name": "Платное кольцо Осло (Fjellinjen)",
+      "kind": "gate",
+      "slug": "no-oslo-bomring",
+      "lng": 10.7526,
+      "lat": 59.9139
+     },
+     "verified_at": "2026-12-15",
+     "source_url": "https://www.fjellinjen.no/privat/priser-og-betalingsregler/"
+    },
+    {
+     "type": "section",
+     "country": "NO",
+     "amount_local": 10.61,
+     "currency": "NOK",
+     "amount_eur": 0.99,
+     "meta": {
+      "km": 14.8,
+      "rate_per_km": 0.719,
+      "name": "E16 Oslo — Bergen",
+      "slug": "no-e16-oslo-bergen"
+     },
+     "verified_at": "2026-12-05",
+     "source_url": "https://bomkalk.no/bompenger/oslo-bergen/"
+    }
+   ]
+  },
+  "back": {
+   "waypoints": [
+    "Oslo",
+    "Gdańsk"
+   ],
+   "distance_km": 1438,
+   "vehicle_class": "car",
+   "route_countries": [
+    "NO",
+    "SE",
+    "DK",
+    "DE",
+    "PL"
+   ],
+   "total_eur": 149.53,
+   "range_eur": {
+    "min": 149.22,
+    "max": 150.04
+   },
+   "partial": true,
+   "unknown_countries": [],
+   "unchecked_countries": [
+    "NO",
+    "PL"
+   ],
+   "items": [
+    {
+     "type": "object",
+     "country": "DE",
+     "amount_local": 80,
+     "currency": "EUR",
+     "amount_eur": 80,
+     "meta": {
+      "name": "Rostock — Gedser ferry (Scandlines)",
+      "kind": "ferry",
+      "slug": "de-rostock-gedser-ferry",
+      "lng": 12.00026,
+      "lat": 54.36757
+     },
+     "verified_at": "2026-10-01",
+     "source_url": "https://www.scandlines.com/tickets/lowprice/rostock-gedser/"
+    },
+    {
+     "type": "object",
+     "country": "SE",
+     "amount_local": 470,
+     "currency": "DKK",
+     "amount_eur": 62.75,
+     "meta": {
+      "name": "Øresund Bridge",
+      "kind": "bridge",
+      "slug": "oresund-bridge",
+      "lng": 12.8758,
+      "lat": 55.5668
+     },
+     "verified_at": "2026-12-05",
+     "source_url": "https://www.oresundsbron.com/en/prices"
+    },
+    {
+     "type": "object",
+     "country": "SE",
+     "amount_local": 9,
+     "currency": "SEK",
+     "amount_eur": 0.8,
+     "meta": {
+      "name": "Gothenburg congestion tax",
+      "kind": "gate",
+      "slug": "se-goteborg-trangselskatt",
+      "lng": 11.972,
+      "lat": 57.712
+     },
+     "verified_at": "2026-12-05",
+     "source_url": "https://www.transportstyrelsen.se/sv/vagtrafik/fordon/skatter-och-avgifter/trangselskatt/trangselskatt-i-goteborg/"
+    },
+    {
+     "type": "object",
+     "country": "NO",
+     "amount_local": 42,
+     "currency": "NOK",
+     "amount_eur": 3.93,
+     "meta": {
+      "name": "Платное кольцо Осло (Fjellinjen)",
+      "kind": "gate",
+      "slug": "no-oslo-bomring",
+      "lng": 10.7526,
+      "lat": 59.9139
+     },
+     "verified_at": "2026-12-15",
+     "source_url": "https://www.fjellinjen.no/privat/priser-og-betalingsregler/"
+    },
+    {
+     "type": "section",
+     "country": "NO",
+     "amount_local": 11.31,
+     "currency": "NOK",
+     "amount_eur": 1.06,
+     "meta": {
+      "km": 15.7,
+      "rate_per_km": 0.719,
+      "name": "E16 Oslo — Bergen",
+      "slug": "no-e16-oslo-bergen"
+     },
+     "verified_at": "2026-12-05",
+     "source_url": "https://bomkalk.no/bompenger/oslo-bergen/"
+    },
+    {
+     "type": "section",
+     "country": "PL",
+     "amount_local": 3.85,
+     "currency": "PLN",
+     "amount_eur": 0.87,
+     "meta": {
+      "km": 19.6,
+      "rate_per_km": 0.197,
+      "name": "A1 Gdańsk — Toruń (GTC)",
+      "slug": "pl-a1-gtc"
+     },
+     "verified_at": "2026-10-16",
+     "source_url": "https://rankomat.pl/samochod/czy-autostrada-a1-jest-platna"
+    },
+    {
+     "type": "section",
+     "country": "NO",
+     "amount_local": 1.32,
+     "currency": "NOK",
+     "amount_eur": 0.12,
+     "meta": {
+      "km": 1.9,
+      "rate_per_km": 0.6815,
+      "name": "E18 Oslo — Kristiansand",
+      "slug": "no-e18-oslo-kristiansand"
+     },
+     "verified_at": "2026-12-05",
+     "source_url": "https://bomkalk.no/bompenger/oslo-kristiansand/"
+    }
+   ]
+  }
+ }
+}
