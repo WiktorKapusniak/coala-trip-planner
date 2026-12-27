@@ -129,7 +129,13 @@ Their nights have to fit the trip note.
         cards.append(known[card.number])
         lines += [_line(card, brief), *notes]
     if not cards:
-        return answer(runtime, "\n".join(["Nothing on the screen.", *lines, "Correct it."]))
+        advice = "Correct it."
+        if all(isinstance(found, ProviderError | TimeoutError) for found in answers):
+            advice = (
+                "The sources of prices do not answer, so other routes will not help now. Say so "
+                "and offer to try again in a few minutes. Do NOT say that there are no flights."
+            )
+        return answer(runtime, "\n".join(["Nothing on the screen.", *lines, advice]))
     people = (brief.adults or 2) + len(brief.children_ages)
     if brief.adults is None:
         lines.append("Two people are assumed. Ask how many will go.")
@@ -237,10 +243,21 @@ async def _cheaper_way(
     if not fixed:
         back = trip.route[::-1]
         ways.append(trip.model_copy(update={"route": back, "destination": back[0].city}))
-    answers = await asyncio.gather(*(route_flights(engine, way, compare=False) for way in ways))
+    # Google's free questions are few, so without Kiwi only the way they proposed gets them.
+    answers = await asyncio.gather(
+        *(route_flights(engine, way, compare=False, rescue=way is trip) for way in ways),
+        return_exceptions=True,
+    )
+    for found in answers:
+        if isinstance(found, BaseException) and not isinstance(found, ProviderError):
+            raise found
+    if all(isinstance(found, ProviderError) for found in answers):
+        raise answers[0]
     options = [
         (flights, way.model_copy(update=dates_from(start, way.route)), way is not trip)
-        for way, (flights, start, _) in zip(ways, answers, strict=True)
+        for way, found in zip(ways, answers, strict=True)
+        if not isinstance(found, ProviderError)
+        for flights, start, _ in [found]
     ]
     first, *others = options
     for other in others:

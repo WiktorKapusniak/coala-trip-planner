@@ -69,7 +69,7 @@
   <table>
     {% if flight and flight.tickets %}
     {% for t in flight.tickets %}
-    {{ price_row("Bilet " ~ t.route, flight.seller, t.total_price, flight.currency, t.url) }}
+    {{ price_row("Bilet " ~ t.route, t.seller or flight.seller, t.total_price, flight.currency, t.url) }}
     {% endfor %}
     {% elif flight %}
     {{ price_row("Loty", flight.seller, flight.total_price, flight.currency, flight.url) }}

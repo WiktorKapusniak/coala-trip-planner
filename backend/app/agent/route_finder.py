@@ -3,6 +3,7 @@ the last one, the rides between them and a stay in each. Plain code, no language
 
 import asyncio
 from collections.abc import Iterable
+from dataclasses import dataclass
 from datetime import date, timedelta
 from itertools import pairwise
 
@@ -31,8 +32,9 @@ from app.agent.route import (
     total_nights,
 )
 from app.agent.state import Stop, TripBrief
-from app.search.engine import SearchEngine, is_direct, measure_beach
+from app.search.engine import SearchEngine, is_direct, measure_beach, merge_flights
 from app.search.providers.base import ProviderError
+from app.search.providers.serpapi import NAME as GOOGLE
 from app.search.schemas import FlightOffer, FlightQuery, RideOffer, RideQuery, StayOffer
 from app.search.tickets import pair_tickets
 
@@ -41,6 +43,8 @@ DATE_OPTIONS = 3
 # From each side, so at most a hundred pairs.
 WAYS_KEPT = 8
 DIRECT_KEPT = 2
+# So that its prices are there to choose from, even when eight others are a bit cheaper.
+GOOGLE_KEPT = 2
 
 
 async def find_route_offers(engine: SearchEngine, brief: TripBrief, report: Report) -> Found:
@@ -83,36 +87,31 @@ def dates_from(start: date, route: list[Stop]) -> dict[str, date | int]:
 
 
 async def route_flights(
-    engine: SearchEngine, brief: TripBrief, compare: bool = True
+    engine: SearchEngine, brief: TripBrief, compare: bool = True, rescue: bool = True
 ) -> tuple[list[FlightOffer], date, list[str]]:
     """Trips made of a flight to the first stop and one home from the last stop, all on the best
     day to start, and that day.
 
-    With compare=False only Kiwi is asked, which is enough for a rough price.
+    With compare=False only Kiwi is asked, which is enough for a rough price. When it is silent,
+    `rescue` lets Google answer instead. Raises ProviderError when nobody answers.
     """
     start = brief.departure_date
     if brief.flex_days:
-        start = await _best_day(engine, brief)
+        start = await _best_day(engine, brief, 1 if not compare else DATE_OPTIONS)
     exact = brief.model_copy(update=dates_from(start, brief.route))
-    answers = await asyncio.gather(
-        # Only the first city, usually home, gets the comparison that has a monthly limit.
-        *(
-            _there_and_back(engine, exact, home, compare and not number)
-            for number, home in enumerate(brief.origins)
-        ),
-        return_exceptions=True,
-    )
+    google = asyncio.create_task(_ask_google(engine, exact)) if compare else None
+    ways = await asyncio.gather(*(_ways(engine, exact, home, compare) for home in brief.origins))
+    failed = all(way.failed for way in ways)
+    if google is None and failed and rescue:
+        google = asyncio.create_task(_ask_google(engine, exact))
+    second, warnings = await google if google else ({}, [])
     flights: list[FlightOffer] = []
-    warnings: list[str] = []
-    for answer in answers:
-        if isinstance(answer, tuple):
-            flights += answer[0]
-            warnings += answer[1]
-        elif isinstance(answer, ProviderError):
-            warnings.append(str(answer))
-        else:
-            raise answer
-    if not flights and len(warnings) >= len(answers) and compare:
+    for way in ways:
+        there, back = second.get(way.home, ([], []))
+        found, missing = _pairs(way, there, back, exact)
+        flights += found
+        warnings += [*way.failed, *missing]
+    if not flights and failed:
         raise ProviderError("; ".join(dict.fromkeys(warnings)))
     # A night flight must leave at least one night at the first stop.
     leaving = start + timedelta(days=brief.route[0].nights)
@@ -124,11 +123,12 @@ async def route_flights(
     return flights, start, list(dict.fromkeys(warnings))
 
 
-async def _best_day(engine: SearchEngine, brief: TripBrief) -> date:
+async def _best_day(engine: SearchEngine, brief: TripBrief, options: int) -> date:
     """The start of the cheapest pair of flights when the dates may move.
 
     A question about many days brings only the few cheapest flights, so the best days from each
-    side are asked about once more, one by one.
+    side are asked about once more, one by one. A single option is for a rough price: then the
+    first answer is enough when it has both ways.
     """
     nights = timedelta(days=total_nights(brief.route))
 
@@ -142,11 +142,36 @@ async def _best_day(engine: SearchEngine, brief: TripBrief) -> date:
 
     there, back = await look(None)
     whole = _sums(there, back)
+    if options == 1 and whole:
+        return _cheapest(whole)[0]
     half = {day: price for day, price in (there | back).items() if day not in whole}
-    days = [*_cheapest(whole)[:DATE_OPTIONS], *_cheapest(half)[:DATE_OPTIONS]]
+    days = [*_cheapest(whole), *_cheapest(half)][:options]
     exact = await asyncio.gather(*(look(day) for day in days if _fits(day, brief)))
     sums = {day: price for ways in exact for day, price in _sums(*ways).items()}
-    return _cheapest(sums)[0] if sums else brief.departure_date
+    # A calendar is less exact, but it knows more than the middle of the month.
+    best = _cheapest(sums or whole or await _calendar(engine, brief))
+    return best[0] if best else brief.departure_date
+
+
+async def _calendar(engine: SearchEngine, brief: TripBrief) -> dict[date, float]:
+    """Rough sums of the fares there and home, by the day of the start."""
+    nights = timedelta(days=total_nights(brief.route))
+    reach = timedelta(days=brief.flex_days)
+    first, last = brief.departure_date - reach, brief.departure_date + reach
+    there, back = await asyncio.gather(
+        engine.cheapest_days(
+            _one_way(brief, brief.origins, first, False), brief.origins, False, first, last
+        ),
+        engine.cheapest_days(
+            _one_way(brief, brief.origins, first + nights, True),
+            brief.origins,
+            True,
+            first + nights,
+            last + nights,
+        ),
+    )
+    sums = _sums(there, {day - nights: price for day, price in back.items()})
+    return {day: price for day, price in sums.items() if _fits(day, brief)}
 
 
 def _sums(there: dict[date, float], back: dict[date, float]) -> dict[date, float]:
@@ -217,39 +242,88 @@ def _one_way(
     )
 
 
-async def _there_and_back(
-    engine: SearchEngine, brief: TripBrief, home: str, compare: bool
-) -> tuple[list[FlightOffer], list[str]]:
-    """Two one-way tickets. When the route ends where it started, also an ordinary return one."""
-    start, end = brief.departure_date, brief.return_date
-    ways = [_one_way(brief, [home], start, False), _one_way(brief, [home], end, True)]
+@dataclass
+class _Ways:
+    """One-way flights from one home and back, and ordinary return ones for a circle."""
+
+    home: str
+    there: list[FlightOffer]
+    back: list[FlightOffer]
+    returns: list[FlightOffer]
+    warnings: list[str]
+    # Why there is no answer at all about some of them.
+    failed: list[str]
+
+
+async def _ways(engine: SearchEngine, brief: TripBrief, home: str, compare: bool) -> _Ways:
+    """When the route ends where it started, an ordinary return ticket is possible too."""
+    ways = [
+        _one_way(brief, [home], brief.departure_date, False),
+        _one_way(brief, [home], brief.return_date, True),
+    ]
     circle = brief.route[0].city == brief.route[-1].city
     returns = brief.flight_query().model_copy(update={"origins": [home]})
-    (there, some), (back, other), *more = await asyncio.gather(
+    answers = await asyncio.gather(
         *(_with_direct(engine, way, compare) for way in ways),
         *([_with_direct(engine, returns, False)] if circle else []),
+        return_exceptions=True,
     )
+    found: list[list[FlightOffer]] = []
+    warnings: list[str] = []
+    failed: list[str] = []
+    for answer in answers:
+        if isinstance(answer, ProviderError):
+            failed.append(str(answer))
+            found.append([])
+        elif isinstance(answer, BaseException):
+            raise answer
+        else:
+            found.append(answer[0])
+            warnings += answer[1]
+    there, back, *more = found
+    return _Ways(home, there, back, more[0] if more else [], warnings, failed)
+
+
+async def _ask_google(
+    engine: SearchEngine, brief: TripBrief
+) -> tuple[dict[str, tuple[list[FlightOffer], list[FlightOffer]]], list[str]]:
+    homes = brief.origins
+    return await engine.google_ways(
+        _one_way(brief, homes, brief.departure_date, False),
+        _one_way(brief, homes, brief.return_date, True),
+        homes,
+    )
+
+
+def _pairs(
+    ways: _Ways, more_there: list[FlightOffer], more_back: list[FlightOffer], brief: TripBrief
+) -> tuple[list[FlightOffer], list[str]]:
+    """Two one-way tickets for each trip, and the ordinary return ones."""
+    there = merge_flights([*ways.there, *more_there])
+    back = merge_flights([*ways.back, *more_back])
     pairs = [
         pair_tickets(a, b)
         for a in _worth_pairing(there)
         for b in _worth_pairing(back)
         if a.outbound[-1].arrival < b.outbound[0].departure
     ]
-    warnings = [*some, *other]
-    if not there:
-        warnings.append(f"Brak lotów {home} – {brief.route[0].city} w dniu {start}")
-    if not back:
-        warnings.append(f"Brak lotów {brief.route[-1].city} – {home} w dniu {end}")
-    return [*pairs, *(offer for offers, _ in more for offer in offers)], warnings
+    warnings = list(ways.warnings)
+    first, last = brief.route[0].city, brief.route[-1].city
+    if not (there or ways.failed):
+        warnings.append(f"Brak lotów {ways.home} – {first} w dniu {brief.departure_date}")
+    if not (back or ways.failed):
+        warnings.append(f"Brak lotów {last} – {ways.home} w dniu {brief.return_date}")
+    return [*pairs, *ways.returns], warnings
 
 
 async def _with_direct(
     engine: SearchEngine, query: FlightQuery, compare: bool
 ) -> tuple[list[FlightOffer], list[str]]:
     """The answer holds only the cheapest flights, and a direct one may be missing among them."""
-    found = await engine.flights(query, compare=compare)
+    # Google gets one question for all homes instead, see route_flights.
+    found = await engine.flights(query, compare=compare, google=False)
     offers = found.offers
-    if offers and query.max_stops is None and not any(map(is_direct, offers)):
+    if compare and offers and query.max_stops is None and not any(map(is_direct, offers)):
         try:
             direct = await engine.flights(query.model_copy(update={"max_stops": 0}), compare=False)
         except ProviderError:
@@ -261,7 +335,9 @@ async def _with_direct(
 def _worth_pairing(offers: Iterable[FlightOffer]) -> list[FlightOffer]:
     """Tiring flights go last: otherwise a few cheap ones could push out all the good ones."""
     offers = sorted(offers, key=lambda o: (o.tiring, o.total_price))
-    return unique_by_id([*offers[:WAYS_KEPT], *list(filter(is_direct, offers))[:DIRECT_KEPT]])
+    google = [o for o in offers if sold_by(o, GOOGLE)]
+    direct = list(filter(is_direct, offers))
+    return unique_by_id([*offers[:WAYS_KEPT], *direct[:DIRECT_KEPT], *google[:GOOGLE_KEPT]])
 
 
 async def find_rides(
@@ -332,6 +408,10 @@ async def _stays_in(
         warnings.append(f"Brak noclegów: {city}")
     measure_beach(stays, beaches)
     return stays, [*warnings, *unknown]
+
+
+def sold_by(flight: FlightOffer, provider: str) -> bool:
+    return provider in {flight.provider, *(p.provider for p in flight.other_prices)}
 
 
 def _town(stop: Stop) -> str:

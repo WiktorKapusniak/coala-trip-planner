@@ -240,9 +240,10 @@ Example body for `/api/search/trips`:
   at the change, are never shown. It is skipped when the trip has bags, because its prices do not
   include them. `USE_SKIPLAGGED=false` in `.env` switches it off.
 - Google Flights through [SerpApi](https://serpapi.com), optional: put `SERPAPI_API_KEY=...` in
-  `.env`. A return search uses two of the 250 free requests a month, and the answers are remembered
-  for three hours. It is not asked when the best flight is a direct one of a low-cost airline and
-  Skiplagged has already priced those dates. The link opens the chosen flight, not the search.
+  `.env`. Every full search asks it, which takes two of the 250 free requests a month, and the
+  answers are remembered for three hours. Rough prices of routes ask it only when Kiwi is silent. The
+  card of a flight lists the prices from the other sources, and always has a link that opens the same
+  flights in Google.
 
 **Between the towns of a route** the search asks four sources. Only the second one needs a key:
 
@@ -266,9 +267,14 @@ say which ways could not be checked.
 Many train prices are in no free source. Such a ride has its length, its operator and a link, the
 screen says "cena u przewoźnika", and the sum leaves it out and says so.
 
-Kiwi sometimes refuses good questions for a moment, so a refused one is asked twice more, after about
-1 and 3 seconds. When Kiwi or Skiplagged still does not answer, the search goes on without it. The cards also link to the
-same flight on the airline's own site: the airlines forbid checking their prices automatically.
+Kiwi refuses good questions when many come at once, and after about 200 refusals in a few seconds it
+blocked the whole address for some minutes (HTTP 403). So it gets at most three questions at a time,
+its answers are remembered for ten minutes, and a refused question is asked twice more, after about 1
+and 3 seconds. After three failures in a row nobody asks it for a minute, then for two, up to 15.
+Skiplagged limits questions as well (HTTP 429) and gets the same treatment. Without Kiwi the flights
+come from Google and Skiplagged, and when the dates may move, Skiplagged's calendar of fares chooses
+them. The cards also link to the same flight on the airline's own site: the airlines forbid checking
+their prices automatically.
 
 ## Photos of places
 

@@ -24,7 +24,7 @@ LOW_COST = {
 
 
 class SerpApiFlights:
-    """Google Flights as a second opinion on the price.
+    """Google Flights, asked in every search, also when the other sources are silent.
 
     The free plan has 250 requests a month, so we ask only about chosen dates and remember the
     answers. A return trip takes two requests in both ways of asking:
@@ -105,7 +105,7 @@ class SerpApiFlights:
         except httpx.HTTPError:
             raise ProviderError("SerpApi nie odpowiada") from None
         if response.status_code == 429:
-            raise ProviderError("Skończył się miesięczny limit SerpApi, ceny lotów są tylko z Kiwi")
+            raise ProviderError("Skończył się miesięczny limit SerpApi, brak cen z Google Flights")
         if response.status_code != 200:
             raise ProviderError(f"SerpApi zwraca błąd {response.status_code}")
         data = response.json()
@@ -144,7 +144,7 @@ def _offer(
         cabin_bags=query.cabin_bags,
     )
     # SerpApi links only to the general search.
-    offer.url = google_link(offer, query)
+    offer.url = google_link(offer, query.adults, query.children, query.currency)
     return offer
 
 

@@ -120,3 +120,31 @@ async def test_asks_again_when_the_server_is_busy():
     [offer] = await SkiplaggedFlights(tool).search(QUERY, ["WMI"], ["BCN"])
     assert offer.total_price == 600
     assert len(tool.calls) == 2
+
+
+async def test_calendar_covers_the_whole_time_and_every_airport():
+    asked = []
+
+    async def tool(name, arguments):
+        asked.append((arguments["origin"], arguments["departureDate"]))
+        price = 300 if arguments["origin"] == "WAW" else 200
+        points = [
+            {"departure": "2027-05-02", "price": price},
+            {"departure": "2027-04-30", "price": 1},
+        ]
+        return {"chart": {"points": points}}
+
+    days = await SkiplaggedFlights(tool).cheapest_days(
+        QUERY, ["WAW", "WMI"], ["BCN"], date(2027, 5, 1), date(2027, 7, 31)
+    )
+    assert days == {date(2027, 5, 2): 200}
+    assert asked == [(a, d) for a in ("WAW", "WMI") for d in ("2027-05-31", "2027-07-31")]
+
+
+async def test_leaves_the_server_alone_when_it_limits_questions():
+    tool = FakeTool(*[ProviderError("429")] * 2)
+    source = SkiplaggedFlights(tool)
+    for expected in ("429", "429", "chwilowo nie odpowiada", "chwilowo nie odpowiada"):
+        with pytest.raises(ProviderError, match=expected):
+            await source.cheapest_days(QUERY, ["WAW"], ["BCN"], date(2027, 5, 1), date(2027, 5, 31))
+    assert len(tool.calls) == 2

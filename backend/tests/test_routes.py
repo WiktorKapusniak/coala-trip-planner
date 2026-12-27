@@ -12,6 +12,7 @@ from app.agent.route import nights_of, pick_rides, shorter_order, usable_rides
 from app.agent.route_finder import find_route_offers, route_flights
 from app.agent.route_plan import with_towns
 from app.agent.state import BriefChanges, Rejected, Stop, TripBrief
+from app.search.providers.base import ProviderError
 from app.search.schemas import (
     FlightOffer,
     FlightResults,
@@ -73,6 +74,9 @@ class RouteEngine:
     def __init__(self) -> None:
         self.flight_queries, self.stay_queries = [], []
         self.closed: set[str] = set()
+        self.calendar: dict[date, float] = {}
+        self.kiwi_is_silent = False
+        self.google_questions = 0
 
     async def check_place(self, text):
         return text
@@ -83,8 +87,25 @@ class RouteEngine:
     async def where(self, text):
         return WHERE[text]
 
-    async def flights(self, query, compare=True):
+    async def cheapest_days(self, query, homes, home, first, last):
+        return {d: price for d, price in self.calendar.items() if first <= d <= last}
+
+    async def google_ways(self, there, back, homes):
+        self.google_questions += 1
+        found = {}
+        for home in homes:
+            ways = there.model_copy(update={"origins": [home]}), back
+            offers = [await self._fly(way, "google_flights") for way in ways]
+            found[home] = tuple(offers)
+        return found, []
+
+    async def flights(self, query, compare=True, google=True):
         self.flight_queries.append(query)
+        if self.kiwi_is_silent:
+            raise ProviderError("Kiwi chwilowo nie odpowiada")
+        return FlightResults(offers=await self._fly(query, "kiwi"))
+
+    async def _fly(self, query, provider):
         a, b = AIRPORTS[query.origins[0]], AIRPORTS[query.destination]
         days = [
             query.departure_date + timedelta(days=n)
@@ -105,15 +126,15 @@ class RouteEngine:
             )
             offers.append(
                 FlightOffer(
-                    provider="kiwi",
-                    seller="Kiwi.com",
+                    provider=provider,
+                    seller=provider,
                     total_price=price,
                     currency="PLN",
                     url="https://kiwi.com/x",
                     outbound=[segment],
                 )
             )
-        return FlightResults(offers=offers)
+        return offers
 
     async def rides(self, query, quick=False):
         way = query.start, query.end, query.day
@@ -244,6 +265,44 @@ async def test_cheapest_days_are_found_for_both_flights_at_once():
     flights, start, _ = await route_flights(RouteEngine(), note(route=ROUTE, **may))
     assert start == date(2027, 5, 10)
     assert {f.total_price for f in flights} == {300}
+
+
+async def test_calendar_chooses_the_day_when_kiwi_is_silent():
+    engine = RouteEngine()
+    engine.kiwi_is_silent = True
+    engine.calendar = {START + n * DAY: 100 - n for n in range(20)}
+    brief = BRIEF.model_copy(update={"flex_days": 5})
+    flights, start, _ = await route_flights(engine, brief, compare=False)
+    # Later is cheaper here, and the last day that may be chosen is five days after the note.
+    assert start == START + 5 * DAY
+    assert {f.provider for f in flights} == {"google_flights"}
+
+
+async def test_rough_price_takes_few_questions():
+    engine = RouteEngine()
+    _, start, _ = await route_flights(
+        engine, BRIEF.model_copy(update={"flex_days": 5}), compare=False
+    )
+    assert start == date(2027, 5, 10)
+    # Both ways for the whole time, and then both ways on the best day.
+    assert [q.flex_days for q in engine.flight_queries] == [5, 5, 0, 0]
+
+
+async def test_google_answers_for_silent_kiwi():
+    engine = RouteEngine()
+    engine.kiwi_is_silent = True
+    flights, _, warnings = await route_flights(engine, BRIEF, compare=False)
+    assert {f.provider for f in flights} == {"google_flights"}
+    assert "Kiwi chwilowo nie odpowiada" in warnings
+    with pytest.raises(ProviderError, match="Kiwi chwilowo nie odpowiada"):
+        await route_flights(engine, BRIEF, compare=False, rescue=False)
+
+
+async def test_route_compares_with_google_once():
+    engine = RouteEngine()
+    flights, _, _ = await route_flights(engine, BRIEF)
+    assert engine.google_questions == 1
+    assert [p.provider for p in flights[0].other_prices] == ["google_flights"]
 
 
 async def test_town_without_beds_is_named():

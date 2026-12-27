@@ -88,7 +88,11 @@ export function VariantDetails({ variant, outings, checkedAt, onClose, children 
                 <OfferLink
                   key={ticket.route}
                   label={`Bilet ${ticket.route}`}
-                  offer={{ ...ticket, seller: flight.seller, currency: flight.currency }}
+                  offer={{
+                    ...ticket,
+                    seller: ticket.seller || flight.seller,
+                    currency: flight.currency,
+                  }}
                 />
               ))
             ) : (
@@ -115,6 +119,7 @@ export function VariantDetails({ variant, outings, checkedAt, onClose, children 
             <OfferLink key={card.number} label={card.name} offer={card} />
           ))}
         </div>
+        <OtherPrices prices={variant.other_prices} currency={variant.currency} />
         <AirlineLinks links={variant.airline_links} />
         <p className="py-2 text-note text-pretty text-muted">
           Sprawdzone {checked(checkedAt)}. U sprzedawcy cena może się zmienić.
@@ -181,6 +186,39 @@ function Stay({ stay, withConditions = false }: { stay: StayOffer; withCondition
 }
 
 /** The airline's own site is sometimes cheaper, so let the user compare with one click. */
+function OtherPrices({
+  prices,
+  currency,
+}: {
+  prices: Variant["other_prices"];
+  currency: string;
+}) {
+  if (!prices.length) return null;
+  return (
+    <div className="border-t border-line py-2">
+      <h3 className="text-note text-muted">Te same loty gdzie indziej</h3>
+      {prices.map((price) => (
+        <a
+          key={`${price.seller} ${price.route}`}
+          href={safeUrl(price.url)}
+          target="_blank"
+          rel="noreferrer"
+          className="-mx-2.5 flex min-h-11 items-center justify-between gap-3 rounded-tile px-2.5 py-2 hover:bg-fill"
+        >
+          <span className="min-w-0 text-pretty">
+            {price.seller}
+            {price.route && <span className="text-muted"> {price.route}</span>}
+          </span>
+          <span className="flex shrink-0 items-center gap-2 tabular-nums">
+            {price.total_price ? money(price.total_price, currency) : "Sprawdź cenę"}
+            <Icon name="out" size={16} className="text-muted" />
+          </span>
+        </a>
+      ))}
+    </div>
+  );
+}
+
 function AirlineLinks({ links }: { links: Variant["airline_links"] }) {
   if (!links.length) return null;
   return (

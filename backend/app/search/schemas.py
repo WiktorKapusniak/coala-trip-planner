@@ -140,6 +140,10 @@ class Ticket(BaseModel):
     route: str
     total_price: Decimal
     url: str
+    # Empty in tickets saved before this field: both were then from the seller of the flight.
+    seller: str = ""
+    provider: str = ""
+    other_prices: list[PriceSource] = []
 
 
 class OfferBase(BaseModel):

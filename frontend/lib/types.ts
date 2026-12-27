@@ -32,7 +32,13 @@ export type FlightOffer = Offer & {
   outbound_waits: Wait[];
   inbound_waits: Wait[];
   /** Filled when each way is bought separately. */
-  tickets: { route: string; total_price: string; url: string }[];
+  tickets: {
+    route: string;
+    total_price: string;
+    url: string;
+    /** Empty in older offers: both tickets were then from the seller of the flight. */
+    seller?: string;
+  }[];
 };
 
 export type StayType = "hotel" | "aparthotel" | "apartment" | "guesthouse" | "hostel" | "resort";
@@ -121,6 +127,8 @@ export type Variant = {
   /** What to know before choosing: an early flight, few reviews. */
   cautions: string[];
   airline_links: { airline: string; route: string; url: string }[];
+  /** The same flights at the other sites. No price when the site was not asked about them. */
+  other_prices: { seller: string; route: string | null; url: string; total_price: string | null }[];
 };
 
 export type Proposal = {
