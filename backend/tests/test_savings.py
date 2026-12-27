@@ -251,6 +251,17 @@ async def test_route_keeps_its_ends_when_the_model_names_nothing():
     assert left_out == {OSL}
 
 
+async def test_loop_gets_shorter_where_they_stay_the_longest():
+    """Without the town in the middle the first and the last stop would be the same one."""
+    stops = [Stop(city=CPH, nights=2), Stop(city=OSL, nights=3), Stop(city=CPH, nights=2)]
+    found = await savings(CheaperRoutes(), TOUR.model_copy(update={"route": stops}))
+    assert "shorter" not in found.unknown
+    for card in found.cards:
+        assert card.left_out is None
+        if card.kinds == ["shorter"]:
+            assert [s.city for s in card.route] == [CPH, OSL, CPH]
+
+
 def test_note_after_a_change():
     period = {"first": "2027-05-01", "last": "2027-05-31"}
     loose = CITY.model_copy(update={"period": Period(**period), "nights": 7, "flex_days": 12})
@@ -330,7 +341,7 @@ async def test_route_that_is_not_in_the_note_yet(talk):  # noqa: F811
     chat = talk(model, **LIMITS)
     chat.service._engine = CheaperRoutes()
     view = (await chat.say("objazdówka"))[-1]["view"]
-    assert "Call find_savings now" in model.seen[2][-1].text
+    assert "Call find_savings with route R1" in model.seen[2][-1].text
     [entry] = [e for e in view["entries"] if e["role"] == "savings"]
     [shorter] = [c for c in entry["savings"]["cards"] if c["kinds"] == ["shorter"]]
     assert view["brief"]["route"] == []

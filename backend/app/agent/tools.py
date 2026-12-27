@@ -20,6 +20,7 @@ from app.agent.finder import (
     cheapest_stays,
     find_more_stays,
     find_offers,
+    fits_budget,
     flight_gains,
     good_stays,
     has_good_stay,
@@ -129,7 +130,18 @@ async def update_trip_brief(changes: BriefChanges, runtime: Runtime) -> Command:
             "base there yourself, such as Svolvær for Lofoten, and say which one you took, or "
             "offer a route. Ask only when you do not know what they mean."
         )
-        return answer(runtime, f"Not saved: {error}. {advice}")
+        refused = f"Not saved: {error}. {advice}"
+        if not changes.destination or changes.route or before.destination:
+            return answer(runtime, refused)
+        # The first message often says everything at once. Without this one wrong word lost the
+        # start and the people too, and the next tool asked for them again.
+        changes = changes.model_copy(update={"destination": None})
+        after = before.updated(changes)
+        try:
+            places = await _read_places(runtime.context.engine, before, after)
+        except PlaceError:
+            return answer(runtime, refused)
+        places.append(f"The destination is NOT saved, the rest is: {error}. {advice}")
     async with runtime.context.sessions() as session:
         await note_rejected(session, runtime.context.user_key, before, after)
     update: dict[str, Any] = {"brief": after.model_dump(mode="json")}
@@ -685,15 +697,22 @@ def _check_standard(
     has = strengths(kind, pair, brief)
     lacks = [s for s in strengths(kind, best, brief) if s not in has]
     weaker = standard(kind, pair, brief) < standard(kind, best, brief)
-    budget = brief.total_budget()
-    too_dear = budget is not None and pair.total <= budget < best.total
-    if weaker and not too_dear:
+    if weaker and not _is_too_dear(best, pair, brief):
         numbers = {offer.id: number for number, offer in offers.items()}
         ids = " + ".join(numbers[o.id] for o in (best.flight, *best.stays) if o)
         raise ValueError(
             f"{ids} for {best.total} PLN is better, because this one lacks: {', '.join(lacks)}. "
             "Use it, or put its number in exclude if the user ruled it out"
         )
+
+
+def _is_too_dear(best: Pair, pair: Pair, brief: TripBrief) -> bool:
+    """Whether the budget is a good reason to take the weaker pair. A stay that is not good needs a
+    sum close to the budget for that, because nothing else makes up for it."""
+    budget = brief.total_budget()
+    if budget is None or best.total <= budget or pair.total >= best.total:
+        return False
+    return has_good_stay(pair) or fits_budget(pair, budget)
 
 
 async def _read_places(engine: SearchEngine, before: TripBrief, after: TripBrief) -> list[str]:
@@ -782,7 +801,13 @@ def describe_route(found: Found, numbers: dict[str, str], brief: TripBrief) -> s
     )
     lines = ["A variant is one flight, one stay at every stop and one ride for every move."]
     if found.dates and brief.flex_days:
-        lines.append(f"The cheapest days for the flights: {found.dates[0]} to {found.dates[1]}.")
+        days = f"{found.dates[0]} to {found.dates[1]}"
+        lines.append(
+            f"The cheapest days for the flights: {days}."
+            if brief.transport == "plane"
+            else f"The prices are for {days}, the middle of the time they named. Nobody compared "
+            "other days, so name these and ask if they suit them."
+        )
     if brief.transport == "plane":
         lines += ["== Flights there and home =="]
         lines += [f"{numbers[str(f.id)]} | {_flight_line(f)}" for f in found.flights]

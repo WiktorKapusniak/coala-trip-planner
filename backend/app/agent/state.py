@@ -369,9 +369,10 @@ class BriefChanges(BaseModel):
     transport: Transport | None = Field(
         None,
         description="'car' when they drive their own car all the way: the code then adds the way "
-        "from home, the fuel and the tolls. 'own' when they go by train or coach and need only a "
-        "stay. 'plane' also when they hire a car on the spot. 'camper' when they sleep in a camper "
-        "or a motorhome, their own or hired near home: then the stays are campsites",
+        "from home, the fuel and the tolls. 'own' only when they say that they arrange a train or "
+        "a coach themselves and need just a stay: a cheap trip is not a reason. 'plane' also when "
+        "they hire a car on the spot. 'camper' when they sleep in a camper or a motorhome, their "
+        "own or hired near home: then the stays are campsites",
     )
     hired_car: HiredCar | None = Field(
         None,
@@ -513,14 +514,24 @@ def searched_part(brief: TripBrief) -> dict[str, Any]:
     return brief.model_dump(exclude=ignored)
 
 
+def main_place(brief: TripBrief) -> str | None:
+    """The town they stay in the longest. The first stop may be only a night on the way."""
+    return max(brief.route, key=lambda s: s.nights).city if brief.route else brief.destination
+
+
 def places_of(brief: TripBrief) -> list[str | None]:
     return [stop.city for stop in brief.route] or [brief.destination]
 
 
-def savings_hint(state: dict[str, Any], trips: list[list[str | None]]) -> str | None:
+def savings_hint(
+    state: dict[str, Any], trips: list[list[str | None]], route: str | None = None
+) -> str | None:
     """What the model should do when everything on the cards is over the budget. The check runs by
     itself once for a trip, because it takes time and many questions to the sources."""
     tried = (state.get("savings") or {}).get("tried") or []
     if any(places in tried for places in trips):
         return None
-    return "Everything is over the budget. Call find_savings now, before you write to the user."
+    how = f" with route {route}, or the number of a better one," if route else ""
+    return (
+        f"Everything is over the budget. Call find_savings{how} now, before you write to the user."
+    )

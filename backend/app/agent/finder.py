@@ -37,6 +37,8 @@ DATE_OPTIONS_WITH_TOUR = 2
 MORE_DATES = 2
 MORE_DATES_WITH_TOUR = 1
 GOOD_RATING = 8.0
+# A little over the budget is still worth a look. Twice as much is not.
+CLOSE_TO_BUDGET = Decimal("1.1")
 GREAT_RATING = 8.5
 # As good as four stars. Flats have no stars at all, however good they are.
 TOP_RATING = 9.0
@@ -698,6 +700,13 @@ def best_left(
 
     top = max(map(rank, left))
     equal = [p for p in left if rank(p) == top]
+    budget = brief.total_budget()
+    if budget and min(p.likely_total for p in equal) > budget:
+        # All the wishes at once can cost twice the budget. A decent stay close to it says more.
+        close = [p for p in left if fits_budget(p, budget) and _has_decent_stay(p)]
+        if close:
+            top = max(map(rank, close))
+            equal = [p for p in close if rank(p) == top]
     if kind != "comfortable":
         return min(equal, key=lambda p: p.likely_total)
     full = Decimal(brief.total_budget() or 2 * min(p.likely_total for p in left))
@@ -710,6 +719,10 @@ def best_left(
         affordable,
         key=lambda p: (_comfort(p) - 3 * float(p.likely_total / full), -p.likely_total),
     )
+
+
+def fits_budget(pair: Pair, budget: int) -> bool:
+    return pair.likely_total <= budget * CLOSE_TO_BUDGET
 
 
 def repeats(pair: Pair, other: Pair) -> bool:
@@ -805,6 +818,11 @@ def _is_rated(stay: StayOffer, rating: float) -> bool:
 
 def has_good_stay(pair: Pair) -> bool:
     return all(_is_rated(s, GOOD_RATING) and not is_shared(s) for s in pair.stays)
+
+
+def _has_decent_stay(pair: Pair) -> bool:
+    """Well rated, also by few guests: the card warns about that."""
+    return all((s.rating or 0) >= GOOD_RATING and not is_shared(s) for s in pair.stays)
 
 
 def has_great_stay(pair: Pair) -> bool:

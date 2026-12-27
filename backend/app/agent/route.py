@@ -111,16 +111,20 @@ def _burden(kind: str, ride: RideOffer) -> Decimal:
     return price + trouble + Decimal(HOUR[kind] * minutes) / 60
 
 
-def shorter_order(points: Sequence[Point]) -> tuple[list[int], int] | None:
+def shorter_order(
+    points: Sequence[Point], home: Point | None = None
+) -> tuple[list[int], int] | None:
     """A better order of the stops and the kilometres it saves, or None when this one is fine.
 
+    With a home the way there and back counts too, so a loop by car does not end far from it.
     The first and the last one change only when that alone is not enough.
     """
     if not 3 <= len(points) <= 7:
         return None
 
     def length(order: Sequence[int]) -> float:
-        return sum(distance_km(points[a], points[b]) for a, b in pairwise(order))
+        way = [points[number] for number in order]
+        return sum(distance_km(a, b) for a, b in pairwise([home, *way, home] if home else way))
 
     mine = length(range(len(points)))
     best = min(permutations(range(len(points))), key=length)

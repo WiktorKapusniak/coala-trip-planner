@@ -14,7 +14,7 @@ from app.agent.context import Runtime, answer
 from app.agent.explorer import RATING, typical
 from app.agent.hire import find_hires
 from app.agent.period import When
-from app.agent.route import nights_of, pick_rides, shorter_order, total_nights
+from app.agent.route import LONG_DAY, nights_of, pick_rides, shorter_order, total_nights
 from app.agent.route_finder import dates_from, find_way, route_flights
 from app.agent.state import BriefChanges, Stop, TripBrief, brief_of, savings_hint
 from app.search.engine import SearchEngine
@@ -28,7 +28,9 @@ WORTH_TURNING = Decimal("0.95")
 
 
 class IdeaStop(BaseModel):
-    city: str = Field(max_length=60, description="In English, such as Bergen")
+    city: str = Field(
+        max_length=60, description="A town, not a park or a lake. In English, such as Bergen"
+    )
     country: str = Field(max_length=60, description="In English")
     nights: int = Field(ge=1, le=30)
     see: str = Field(
@@ -106,6 +108,7 @@ async def propose_routes(
     routes: Annotated[list[RouteIdea], Field(min_length=1, max_length=3)],
     runtime: Runtime,
     when: When | None = None,
+    long_drives: bool = False,
 ) -> Command:
     """Price up to three routes through several places and show them as cards. Takes 20-40 s.
 
@@ -115,9 +118,12 @@ async def propose_routes(
     With a hired car it adds the hire, the fuel and the tolls between the stops.
 
     Args:
-        routes: Routes that really differ: other places, another pace or another way to travel. \
-Their nights have to fit the trip note.
+        routes: Two or three that really differ: other places, another pace or another way to \
+travel. One is enough only when the user named the places or changes a route they have seen. Their \
+nights have to fit the trip note.
         when: Only if the note has no time at all: a likely one.
+        long_drives: true when the user wants to drive more than 9 hours a day, or when a route \
+with nights on the way has come back once already. Its card then has a warning.
     """
     brief = brief_of(runtime.state)
     if brief.needs_home and not brief.origins:
@@ -130,7 +136,10 @@ Their nights have to fit the trip note.
     report(f"Sprawdzam trasy: {'drogę autem' if by_car else 'loty, przejazdy'} i noclegi")
     engine = runtime.context.engine
     answers = await asyncio.gather(
-        *(asyncio.wait_for(_price(engine, brief, idea, when), PATIENCE) for idea in routes),
+        *(
+            asyncio.wait_for(_price(engine, brief, idea, when, long_drives), PATIENCE)
+            for idea in routes
+        ),
         return_exceptions=True,
     )
     known = dict(runtime.state.get("routes") or {})
@@ -168,7 +177,7 @@ Their nights have to fit the trip note.
     if all(card["over_budget"] for card in cards):
         shown_places = [[stop["city"] for stop in card["stops"]] for card in cards]
         lines.append(
-            savings_hint(runtime.state, shown_places)
+            savings_hint(runtime.state, shown_places, cards[0]["number"])
             or "Every route is over the budget. Say so first, and name one change that would "
             "really lower the cost, such as a nearer region."
         )
@@ -183,7 +192,11 @@ Their nights have to fit the trip note.
 
 
 async def _price(
-    engine: SearchEngine, brief: TripBrief, idea: RouteIdea, when: When | None
+    engine: SearchEngine,
+    brief: TripBrief,
+    idea: RouteIdea,
+    when: When | None,
+    long_drives: bool = False,
 ) -> tuple[RouteCard, list[str]]:
     """The card and what the model should know about it. Raises ValueError when it cannot be."""
     names = await asyncio.gather(*(engine.polish_name(s.city, s.country) for s in idea.stops))
@@ -193,13 +206,19 @@ async def _price(
         RouteStop(city=name, **stop.model_dump(exclude={"city", "country"}))
         for name, stop in zip(names, idea.stops, strict=True)
     ]
-    stops, notes = await _in_order(engine, stops)
+    stops, notes = await _in_order(engine, stops, brief.origins[0] if brief.by_road else None)
     trip = _trip(brief, stops, when)
     flights: list[FlightOffer] = []
     if trip.transport == "plane":
         flights, trip, turned = await _cheaper_way(engine, trip)
         if not flights:
-            raise ValueError("no flights to the first stop or home from the last one then")
+            hint = (
+                ". With a hired car the route can end in the town where it starts, so that they "
+                "drive back for the flight home"
+                if trip.rents_car and stops[0].city != stops[-1].city
+                else ""
+            )
+            raise ValueError(f"no flights to the first stop or home from the last one then{hint}")
         if turned:
             stops = stops[::-1]
     else:
@@ -207,6 +226,12 @@ async def _price(
     road, legs, silent = await find_way(engine, trip, quick=True)
     if not all(legs):
         raise ValueError("no way to travel between two of the stops")
+    # Before the prices of the stays, so that a route to correct does not take their time.
+    if road and not long_drives and (far := [d for d in road.legs if d.minutes > LONG_DAY]):
+        raise ValueError(
+            f"{'; '.join(f'{d.start} to {d.end} is {_hours(d)} of driving' for d in far)}, too "
+            "much for one day. Add a night in a town on the way, there and back"
+        )
     rides = pick_rides("sensible", legs, trip)
     flight = flights[0] if flights else None
     landing = flight.dates[0] if flight else trip.departure_date
@@ -278,12 +303,16 @@ def _trip(brief: TripBrief, stops: list[RouteStop], when: When | None) -> TripBr
 
 
 async def _in_order(
-    engine: SearchEngine, stops: list[RouteStop]
+    engine: SearchEngine, stops: list[RouteStop], home: str | None = None
 ) -> tuple[list[RouteStop], list[str]]:
     """The stops without going back and forth, and what was changed. The model used to get such a
     route back to correct, and often did not, so the user saw fewer routes."""
-    points = await asyncio.gather(*(engine.where(stop.city) for stop in stops))
-    if stops[0].city == stops[-1].city or None in points or not (better := shorter_order(points)):
+    places = [stop.city for stop in stops] + ([home] if home else [])
+    points = await asyncio.gather(*(engine.where(place) for place in places))
+    if stops[0].city == stops[-1].city or None in points:
+        return stops, []
+    start = points.pop() if home else None
+    if not (better := shorter_order(points, start)):
         return stops, []
     order, saved = better
     # The way to travel belongs to two neighbours, and they may have been parted.

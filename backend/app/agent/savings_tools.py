@@ -80,7 +80,9 @@ async def _on_exact_days(runtime: Runtime, brief: TripBrief, route: str | None) 
         days = card.departure, card.back
     else:
         if missing := brief.missing():
-            raise ValueError(f"the note has no {', '.join(missing)}")
+            shown = ", ".join(runtime.state.get("routes") or {})
+            hint = f". For a route from the screen give route: one of {shown}" if shown else ""
+            raise ValueError(f"the note has no {', '.join(missing)}{hint}")
         days = brief.departure_date, brief.return_date
         if shown := (runtime.state.get("found") or {}).get("shown"):
             async with runtime.context.sessions() as session:
@@ -88,7 +90,11 @@ async def _on_exact_days(runtime: Runtime, brief: TripBrief, route: str | None) 
             pairs = [Pair.of(variant, offers) for variant in shown]
             days = min(pairs, key=lambda pair: pair.likely_total).note_dates
         elif brief.flex_days:
-            raise ValueError("call search_offers first, it finds the best days")
+            raise ValueError(
+                "show the cards with propose_trip first"
+                if (runtime.state.get("found") or {}).get("offers")
+                else "call search_offers first, it finds the best days"
+            )
     exact = {"departure_date": days[0], "return_date": days[1], "flex_days": 0}
     return brief.model_copy(update=exact | {"adults": brief.adults or 2})
 

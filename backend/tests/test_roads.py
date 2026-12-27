@@ -13,7 +13,7 @@ from app.agent.finder import Pair, find_offers
 from app.agent.road import time_there
 from app.agent.route_finder import find_route_offers
 from app.agent.savings import find_savings
-from app.agent.state import BriefChanges, Car, Stop, TripBrief, searched_part
+from app.agent.state import BriefChanges, Car, Stop, TripBrief, main_place, searched_part
 from app.search.places import Place
 from app.search.providers.base import ProviderError
 from app.search.providers.openvan import OpenVan, Vignette, read_tolls
@@ -378,3 +378,40 @@ def test_drive_longer_than_a_day():
     assert told[0] == "Gdańsk – Split: 17 h jazdy, przyda się nocleg po drodze"
     assert len([t for t in told if "jazdy" in t]) == 1
     assert "koszt drogi dla jednego auta, a jedzie 6 osób" in cautions(far_pair, people=6)
+
+
+async def test_route_with_too_long_a_drive_goes_back_for_a_night(talk, monkeypatch):  # noqa: F811
+    """A family chose a card and only then read that its first day was nine hours at the wheel."""
+    monkeypatch.setattr("app.agent.route_tools.LONG_DAY", 7 * 60)
+    stops = [
+        {"city": s.city, "country": c, "nights": s.nights, "see": "Starówka"}
+        for s, c in zip(LOOP, ("Austria", "Włochy", "Austria"), strict=True)
+    ]
+    idea = [{"name": "Wenecja autem", "why": "Laguna", "stops": stops}]
+    note = {"transport": "car", "origins": ["Warszawa"], "adults": 2}
+    note |= {"departure_date": str(START), "return_date": str(START + 7 * DAY)}
+
+    async def where(city):
+        return PLACES[city]
+
+    lines = [
+        call("update_trip_brief", changes=note),
+        call("propose_routes", routes=idea),
+        call("propose_routes", routes=idea, long_drives=True),
+        AIMessage("Wybierz"),
+    ]
+    model = Script(lines=lines)
+    chat = talk(model, monthly_limit_per_user_usd=100, monthly_limit_usd=100)
+    chat.service._engine = engine = with_roads(Towns([], []))
+    engine.where = where
+    view = (await chat.say("autem do Wenecji"))[-1]["view"]
+    told = [m.text for m in model.seen[-1] if m.type == "tool"]
+    assert "NOT SHOWN Wenecja autem: Warszawa to Wiedeń" in told[1]
+    assert "Add a night in a town on the way" in told[1]
+    assert "The routes are on the screen" in told[2]
+    assert len([e for e in view["entries"] if e["role"] == "routes"]) == 1
+
+
+def test_photo_is_of_the_longest_stop():
+    assert main_place(TRIP.model_copy(update={"route": LOOP})) == "Wenecja"
+    assert main_place(TRIP) == TRIP.destination
