@@ -68,7 +68,7 @@ def nights_of(
 
 
 def allowed_modes(brief: TripBrief) -> set[RideMode]:
-    if brief.transport == "car":
+    if brief.transport == "car" or brief.rents_car:
         return {"car"}
     if brief.ride_modes:
         return set(brief.ride_modes)

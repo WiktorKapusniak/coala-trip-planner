@@ -28,6 +28,7 @@ from app.search.providers.google_ways import GoogleWays
 from app.search.providers.kiwi import KiwiFlights
 from app.search.providers.mcp_tools import McpToolCaller
 from app.search.providers.nbp import Rates
+from app.search.providers.octotrip import OctoTrip
 from app.search.providers.openfootball import Fixtures
 from app.search.providers.openvan import OpenVan
 from app.search.providers.serpapi import SerpApiFlights
@@ -57,6 +58,7 @@ async def open_engine(config: Settings, client: httpx.AsyncClient) -> AsyncItera
         McpToolCaller(config.tourradar_mcp_url, timeout) as tourradar,
         McpToolCaller(config.virail_mcp_url, timeout) as virail,
         McpToolCaller(config.ferryhopper_mcp_url, timeout) as ferryhopper,
+        McpToolCaller(config.octotrip_mcp_url, timeout) as octotrip,
     ):
         flights = KiwiFlights(kiwi)
         yield SearchEngine(
@@ -77,6 +79,7 @@ async def open_engine(config: Settings, client: httpx.AsyncClient) -> AsyncItera
                 roads,
             ),
             roads=RoadSearch(places, roads, rates) if roads else None,
+            hire=OctoTrip(octotrip) if config.use_octotrip else None,
         )
 
 

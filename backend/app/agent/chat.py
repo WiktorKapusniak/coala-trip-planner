@@ -30,6 +30,7 @@ from app.agent.state import (
     Age,
     BriefChanges,
     Car,
+    HiredCar,
     Near,
     Rating,
     Stop,
@@ -49,6 +50,7 @@ from app.search.providers.openfootball import Fixtures
 from app.search.repository import AnyOffer, load_offers
 from app.search.schemas import (
     FlightOffer,
+    HireOffer,
     PlaceName,
     RideMode,
     RideOffer,
@@ -90,8 +92,9 @@ class Variant(BaseModel):
     # Only on a route: the stays at the next stops and the way to each of them.
     more: list[StayOffer] = []
     rides: list[RideOffer] = []
-    # Only by their own car: the way from home and back, the same in every variant.
+    # Only by car, the same in every variant: from home and back, or in a hired one between stops.
     road: RoadOffer | None = None
+    hire: HireOffer | None = None
     total_price: Decimal
     currency: str
     over_budget: Decimal | None = None
@@ -209,6 +212,7 @@ class NoteEdit(BaseModel):
 
     transport: Transport | None = None
     car: Car | None = None
+    hired_car: HiredCar | None = None
     origins: Annotated[list[PlaceName], Field(min_length=1, max_length=3)] | None = None
     destination: PlaceName | None = None
     route: Annotated[list[Stop], Field(max_length=8)] | None = None
@@ -641,7 +645,7 @@ def _proposal_view(row: Proposal, offers: dict[uuid.UUID, AnyOffer]) -> Proposal
     for saved in row.variants:
         pair = pairs[saved["kind"]]
         flight = pair.flight
-        parts = flight, *pair.stays, *pair.rides, pair.tour, pair.road
+        parts = flight, *pair.stays, *pair.rides, pair.tour, pair.road, pair.hire
         checked += [offer.checked_at for offer in parts if offer]
         variants.append(
             Variant(
@@ -654,6 +658,7 @@ def _proposal_view(row: Proposal, offers: dict[uuid.UUID, AnyOffer]) -> Proposal
                 more=list(pair.more),
                 rides=list(pair.rides),
                 road=pair.road,
+                hire=pair.hire,
                 total_price=pair.total,
                 currency=pair.stay.currency,
                 over_budget=_over(brief, pair.total),
@@ -661,7 +666,10 @@ def _proposal_view(row: Proposal, offers: dict[uuid.UUID, AnyOffer]) -> Proposal
                 if pair is not cheapest and same_unpriced(pair, cheapest)
                 else None,
                 gains=gains(pair, cheapest) if pair is not cheapest else [],
-                cautions=cautions(pair, (brief.adults or 1) + len(brief.children_ages)),
+                cautions=[
+                    *(["suma bez ceny wynajmu auta"] if brief.rents_car and not pair.hire else []),
+                    *cautions(pair, (brief.adults or 1) + len(brief.children_ages)),
+                ],
                 airline_links=airline_links(flight, brief.adults or 1, brief.children_ages)
                 if flight
                 else [],

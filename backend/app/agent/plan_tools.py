@@ -48,7 +48,7 @@ from app.search.providers.base import ProviderError
 from app.search.providers.openfootball import League, Match
 from app.search.providers.sights import Sight
 from app.search.repository import load_offers
-from app.search.schemas import FlightOffer, RideOffer, RoadLeg, RoadOffer
+from app.search.schemas import FlightOffer, HireOffer, RideOffer, RoadLeg, RoadOffer
 
 Kind = Literal["cheapest", "sensible", "comfortable"]
 Clock = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
@@ -63,6 +63,7 @@ MAX_REFUSALS = 2
 OLD_PRICES = timedelta(hours=3)
 MATCH_WORD = re.compile(r"\b(mecz|match)", re.IGNORECASE)
 AIRPORT_WORD = re.compile(r"lotnisk|airport|a[eé]rop(or|uer)t|flughafen", re.IGNORECASE)
+LANDING, LEAVING = "Lądowanie", "Odlot do domu"
 MEALS = {"breakfast": "śniadanie", "lunch": "obiad", "dinner": "kolacja"}
 NOT_CONFIRMED = "hour not confirmed, the day may still move by a day or two"
 
@@ -222,7 +223,13 @@ async def save_choice(context: AgentContext, brief: TripBrief, kind: Kind) -> tu
         )
     if chosen.flight:
         lines.append(f"They land {first:%Y-%m-%d %H:%M} and fly home {last:%Y-%m-%d %H:%M}.")
-    if chosen.road:
+    if chosen.hire:
+        lines.append(
+            f"They take the hired car {chosen.hire.start:%Y-%m-%d %H:%M} at the airport and give "
+            f"it back {chosen.hire.end:%Y-%m-%d %H:%M}. The code adds both to the plan. Plan day "
+            "trips by car, and say where to park when it is hard."
+        )
+    if chosen.road and chosen.road.from_home:
         lines.append(
             f"They drive from {chosen.road.legs[0].start}, get there about {first:%Y-%m-%d %H:%M} "
             f"and leave for home about {last:%Y-%m-%d %H:%M}. The code adds both to the plan."
@@ -266,6 +273,10 @@ saved one, send only the days that change, each of them whole: the others stay a
         if chosen.flight:
             days = without_airports(days)
             first, last = first + LANDING_TIME, last - AIRPORT_TIME
+        if (hire := chosen.hire) and first.date() == hire.start.date():
+            first = max(first, hire.start)
+        if hire and last.date() == hire.end.date():
+            last = min(last, hire.end)
         # The organiser decides about the days of a longer tour, so code writes them.
         days = with_both_ends([d for d in days if d.day not in away], first, last)
         # Everything that is wrong at once, so that one correction is enough.
@@ -289,7 +300,9 @@ saved one, send only the days that change, each of them whole: the others stay a
         plan = build_plan(
             days, matches, brief.destination or "", chosen.flight, outings, away, rides_of(chosen)
         )
-        if chosen.road:
+        if chosen.hire:
+            add_hire(plan, chosen.hire)
+        if chosen.road and chosen.road.from_home:
             add_way_from_home(plan, chosen.road)
         add_towns(plan, chosen)
         add_notes(plan, notes)
@@ -403,7 +416,7 @@ async def cost_of_trip(session: AsyncSession, trip: Trip) -> Decimal:
 def _time_there(chosen: Pair) -> tuple[datetime, datetime]:
     """From landing to the flight home, or between the ways from home and back by car. When nobody
     knows how they travel: both days from morning to night."""
-    if chosen.road:
+    if chosen.road and chosen.road.from_home:
         return time_there(chosen.road)
     if chosen.flight is None:
         first, last = chosen.dates
@@ -582,12 +595,12 @@ def build_plan(
     if flight:
         landing, home = flight.outbound[-1], flight.inbound[0]
         result[0]["items"].insert(
-            0, _fact(f"{landing.arrival:%H:%M}", f"Lądowanie, lotnisko {landing.to_airport}")
+            0, _fact(f"{landing.arrival:%H:%M}", f"{LANDING}, lotnisko {landing.to_airport}")
         )
         result[-1]["items"].append(
             _fact(
                 f"{home.departure:%H:%M}",
-                f"Odlot do domu, lotnisko {home.from_airport}",
+                f"{LEAVING}, lotnisko {home.from_airport}",
                 "Bądź na lotnisku dwie godziny wcześniej",
             )
         )
@@ -606,6 +619,22 @@ def add_way_from_home(plan: dict[str, Any], road: RoadOffer) -> None:
     plan["days"][-1]["items"].append(
         _fact(f"{leaving:%H:%M}", _way(back), road_note(back)) | {"ride": "car"}
     )
+
+
+def add_hire(plan: dict[str, Any], hire: HireOffer) -> None:
+    """After the landing and before the flight home. At night the car may wait until the next day,
+    and then it is in the plan of that day."""
+    days = {day["day"]: day["items"] for day in plan["days"]}
+    if (items := days.get(hire.start.date().isoformat())) is not None:
+        note = f"{hire.name} lub podobne, {hire.seller}. Weź kartę kredytową na kaucję"
+        taking = _fact(f"{hire.start:%H:%M}", f"Odbiór auta, lotnisko {hire.pickup}", note)
+        landed = bool(items) and items[0]["what"].startswith(LANDING)
+        items.insert(1 if landed else 0, taking | {"ride": "car"})
+    if (items := days.get(hire.end.date().isoformat())) is not None:
+        note = "Zatankuj przed oddaniem i zrób zdjęcia auta"
+        giving = _fact(f"{hire.end:%H:%M}", f"Zwrot auta, lotnisko {hire.dropoff}", note)
+        leaves = bool(items) and items[-1]["what"].startswith(LEAVING)
+        items.insert(len(items) - 1 if leaves else len(items), giving | {"ride": "car"})
 
 
 def _way(leg: RoadLeg) -> str:

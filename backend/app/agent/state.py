@@ -19,6 +19,7 @@ from app.search.schemas import (
 Rating = Literal["7.0", "7.5", "8.0", "8.5"]
 Near = Literal["beach", "centre"]
 Age = Annotated[int, Field(ge=0, le=17)]
+HiredCar = Literal["no", "any", "automatic"]
 Transport = Literal["plane", "car", "own"]
 # Litres for 100 km, when they name only the fuel.
 CONSUMPTION: dict[Fuel, float] = {"petrol": USUAL_CONSUMPTION, "diesel": 5.5, "lpg": 9.0}
@@ -74,6 +75,8 @@ class TripBrief(BaseModel):
     # themselves: then only the stays are looked for.
     transport: Transport = "plane"
     car: Car | None = None
+    # Only when they fly: a car hired at the airport for the whole stay.
+    hired_car: HiredCar = "no"
     # Where they fly from, or home for a trip by car.
     origins: list[PlaceName] = []
     destination: PlaceName | None = None
@@ -109,6 +112,10 @@ class TripBrief(BaseModel):
     @property
     def needs_home(self) -> bool:
         return self.transport != "own"
+
+    @property
+    def rents_car(self) -> bool:
+        return self.transport == "plane" and self.hired_car != "no"
 
     @property
     def car_or_usual(self) -> Car:
@@ -327,6 +334,11 @@ class BriefChanges(BaseModel):
         "from home, the fuel and the tolls. 'own' when they go by train or coach and need only a "
         "stay. 'plane' also when they hire a car on the spot",
     )
+    hired_car: HiredCar | None = Field(
+        None,
+        description="'any' when they fly and want to hire a car there for the whole stay, "
+        "'automatic' when they drive only an automatic. 'no' when they give the car up",
+    )
     car: Car | None = Field(
         None, description="Their own car, when they say what it burns. Always the whole of it"
     )
@@ -355,7 +367,8 @@ class BriefChanges(BaseModel):
     ride_modes: list[RideMode] | None = Field(
         None,
         description="Only when the user limits how they travel between the stops: only trains, no "
-        "planes. car means a hired one. Not for transport car. [] for anything",
+        "planes. Not for a car on the whole trip: that is transport car or hired_car. [] for "
+        "anything",
     )
     departure_date: date | None = Field(
         None,
@@ -451,6 +464,8 @@ def searched_part(brief: TripBrief) -> dict[str, Any]:
     ignored = {"budget", "budget_per_person", "style", "rejected"}
     if brief.transport != "car":
         ignored.add("car")
+    if brief.transport != "plane":
+        ignored.add("hired_car")
     return brief.model_dump(exclude=ignored)
 
 

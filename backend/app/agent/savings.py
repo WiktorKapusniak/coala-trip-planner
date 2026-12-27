@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 
 from app.agent.explorer import RATING, typical
 from app.agent.finder import Dates, Report, without_tiring
+from app.agent.hire import find_hires
 from app.agent.period import weekend_starts
 from app.agent.road import find_road, rides_on
 from app.agent.route import nights_of, pick_rides, ride_days
@@ -26,7 +27,14 @@ from app.agent.route_finder import dates_from, find_rides, find_way, route_fligh
 from app.agent.state import BriefChanges, Stop, TripBrief, with_nights
 from app.search.engine import NearbyFare, SearchEngine
 from app.search.providers.base import ProviderError
-from app.search.schemas import USUAL_PRICE, FlightOffer, RideOffer, RoadOffer, StayOffer
+from app.search.schemas import (
+    USUAL_PRICE,
+    FlightOffer,
+    HireOffer,
+    RideOffer,
+    RoadOffer,
+    StayOffer,
+)
 from app.search.tickets import pair_tickets
 
 Kind = Literal["when", "airport", "shorter"]
@@ -99,6 +107,7 @@ class Priced:
     stays: tuple[StayOffer, ...]
     rides: tuple[RideOffer, ...]
     road: RoadOffer | None = None
+    hire: HireOffer | None = None
 
     @property
     def stay_price(self) -> Decimal:
@@ -106,7 +115,7 @@ class Priced:
 
     @property
     def total(self) -> Decimal:
-        ways = [offer for offer in (self.flight, self.road, *self.rides) if offer]
+        ways = [offer for offer in (self.flight, self.road, self.hire, *self.rides) if offer]
         return self.stay_price + sum((offer.total_price for offer in ways), Decimal())
 
 
@@ -390,11 +399,15 @@ class _Search:
         blocks = nights_of(stops, start, flight.dates[0] if flight else start, rides)
         if blocks is None:
             return None
-        (road, _), *stays = await asyncio.gather(
+        (road, _), (hires, _), *stays = await asyncio.gather(
             find_road(self.engine, trip),
+            find_hires(self.engine, trip, [flight] if flight else []),
             *(self._bed(trip, s.city, dates) for s, dates in zip(stops, blocks, strict=True)),
         )
-        return Priced(trip, flight, tuple(stays), tuple(rides), road) if all(stays) else None
+        if not all(stays):
+            return None
+        hire = hires[0] if hires else None
+        return Priced(trip, flight, tuple(stays), tuple(rides), road, hire)
 
     def _prepare_beds(self, trip: TripBrief, rides: Sequence[RideOffer]) -> None:
         """Asks about the stays before the flight is known: Trivago needs eight seconds, and most
@@ -419,7 +432,7 @@ class _Search:
 
     async def _rides(self, trip: TripBrief) -> list[RideOffer] | None:
         """The rides they have now, and a question only about two towns that are new neighbours."""
-        if trip.transport == "car" and trip.route:
+        if (trip.transport == "car" or trip.rents_car) and trip.route:
             road, _ = await find_road(self.engine, trip)
             if road:
                 return [ride for [ride] in rides_on(road)]
@@ -482,8 +495,12 @@ def _best(now: Priced, changes: Iterable[Change] | None) -> Change | None:
 
 
 def _comparable(now: Priced, changes: Iterable[Change] | None) -> list[Change]:
-    """A sum without the way by car says nothing next to one that has it."""
-    return [c for c in changes or [] if bool(c.priced.road) == bool(now.road)]
+    """A sum without the way by car or without a hired one says nothing next to one that has it."""
+
+    def parts(priced: Priced) -> tuple[bool, bool]:
+        return priced.road is not None, priced.hire is not None
+
+    return [c for c in changes or [] if parts(c.priced) == parts(now)]
 
 
 def _cost_of_way(fare: NearbyFare, people: int) -> Decimal:

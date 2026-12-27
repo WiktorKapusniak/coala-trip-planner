@@ -82,6 +82,9 @@
     {% endif %}
     {{ price_row(label, stay.seller, stay.total_price, stay.currency, stay.url) }}
     {% endfor %}
+    {% if hire %}
+    {{ price_row("Auto na " ~ plural(hire.days, "dzień", "dni", "dni"), hire.seller, hire.total_price, hire.currency, hire.url) }}
+    {% endif %}
     {% if road %}
     <tr>
       <td>Paliwo <span class="muted">{{ road.litres }} l, {{ road | burns }}</span></td>
@@ -119,7 +122,7 @@
   </p>
   <p class="muted small">
     Ceny za wszystkich, sprawdzone {{ checked_at | checked }}. U sprzedawcy mogą się zmienić.
-    Nie obejmują {{ "parkingów" if road else "dojazdu z lotniska" }}, opłaty miejscowej ani jedzenia.
+    Nie obejmują {{ "wynajmu auta, " if hire_missing }}{{ "parkingów" if road else "paliwa, parkingów" if hire or hire_missing else "dojazdu z lotniska" }}, opłaty miejscowej ani jedzenia.
     {% if rides | rejectattr("price_known") | list %}
     Suma nie zawiera przejazdów, przy których nie ma kwoty.
     {% endif %}
@@ -162,9 +165,25 @@
 </section>
 {% endif %}
 
+{% if hire %}
+<section class="stay">
+  <h2>Wynajęte auto</h2>
+  <h3>{{ link(hire.url, hire.seller) }}</h3>
+  <p>{{ hire | about_car }}</p>
+  <p>
+    Odbiór: {{ hire.start.date() | day }}, {{ hire.start.strftime("%H:%M") }}, {{ hire.pickup_place }}.
+    Zwrot: {{ hire.end.date() | day }}, {{ hire.end.strftime("%H:%M") }}, {{ hire.dropoff_place }}.
+  </p>
+  <p class="muted small">
+    Cena z OctoTrip dla kierowcy w wieku 30 lat. Odnośnik jest partnerski, cena się od tego nie zmienia.
+    Ubezpieczenie i warunki sprawdź przed rezerwacją.
+  </p>
+</section>
+{% endif %}
+
 {% if road %}
 <section class="stay">
-  <h2>Droga autem</h2>
+  <h2>{{ "Droga autem" if road.from_home else "Autem między miejscami" }}</h2>
   {% for leg in road.legs %}
   <h3>{{ leg.start | town }} – {{ leg.end | town }}</h3>
   <p>{{ leg.day | weekday }}, {{ leg.day | day }}, {{ leg.km }} km, około {{ leg.minutes | duration }} jazdy</p>

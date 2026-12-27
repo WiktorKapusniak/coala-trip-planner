@@ -3,7 +3,7 @@
 import asyncio
 import re
 import uuid
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, time, timedelta
 from decimal import Decimal
@@ -11,6 +11,7 @@ from functools import partial
 from itertools import product
 from typing import Any, Self
 
+from app.agent.hire import find_hires, hire_for
 from app.agent.road import find_road
 from app.agent.state import Near, TripBrief
 from app.search.engine import SearchEngine, cheapest_per_dates, is_direct, measure_beach
@@ -19,6 +20,7 @@ from app.search.providers.beaches import Point
 from app.search.schemas import (
     FlightOffer,
     FlightResults,
+    HireOffer,
     RideOffer,
     RoadOffer,
     Segment,
@@ -65,7 +67,7 @@ Dates = tuple[date, date]
 Wish = tuple[Dates, str | None, int | None, Point | None]
 Report = Callable[[str], None]
 # Variants saved before the tours have only the first two.
-OFFER_KEYS = ("flight_id", "stay_id", "after_id", "tour_id", "road_id")
+OFFER_KEYS = ("flight_id", "stay_id", "after_id", "tour_id", "road_id", "hire_id")
 # Only on a route, by the name of the field in a pair.
 LISTS = {"more_ids": "more", "ride_ids": "rides"}
 
@@ -73,7 +75,7 @@ LISTS = {"more_ids": "more", "ride_ids": "rides"}
 @dataclass(frozen=True)
 class Pair:
     """A stay and the flight that fits its dates. No flight means travelling on their own, and with
-    a road they drive all the way.
+    a road they drive all the way. A hired car waits at the airport.
 
     With a tour of a few days there are two stays: one before the tour and one after it. On a route
     there is a stay at every stop and a ride between each two of them.
@@ -87,6 +89,7 @@ class Pair:
     more: tuple[StayOffer, ...] = ()
     rides: tuple[RideOffer, ...] = ()
     road: RoadOffer | None = None
+    hire: HireOffer | None = None
 
     @property
     def stays(self) -> list[StayOffer]:
@@ -112,7 +115,7 @@ class Pair:
     @property
     def total(self) -> Decimal:
         tour = self.tour.total_on(self.stay.check_out) if self.tour else Decimal()
-        way = [offer.total_price for offer in (self.flight, self.road) if offer]
+        way = [offer.total_price for offer in (self.flight, self.road, self.hire) if offer]
         return sum((o.total_price for o in (*self.stays, *self.rides)), sum(way, tour))
 
     @property
@@ -129,6 +132,7 @@ class Pair:
             "after": self.after,
             "tour": self.tour,
             "road": self.road,
+            "hire": self.hire,
         }
         ids: dict[str, Any] = {
             f"{name}_id": str(offer.id) if offer else None for name, offer in offers.items()
@@ -166,13 +170,17 @@ class Found:
     stays: list[StayOffer] = field(default_factory=list)
     # Every way between the stops of a route, by leg.
     rides: list[RideOffer] = field(default_factory=list)
-    # The way in their own car, the same for every variant.
+    # The way by car, the same for every variant.
     road: RoadOffer | None = None
+    # Hired cars, for the hours of the flights.
+    hires: list[HireOffer] = field(default_factory=list)
     suggestions: dict[str, Pair] = field(default_factory=dict)
     nearby: list[FlightOffer] = field(default_factory=list)
     notable: dict[str, FlightOffer] = field(default_factory=dict)
     # Everything with a price. The model reads only `flights` and `stays`.
-    pool: list[FlightOffer | StayOffer | RideOffer | RoadOffer] = field(default_factory=list)
+    pool: list[FlightOffer | StayOffer | RideOffer | RoadOffer | HireOffer] = field(
+        default_factory=list
+    )
     airbnb_url: str | None = None
     warnings: list[str] = field(default_factory=list)
     # The days a route was searched for, when the note only says which month.
@@ -301,6 +309,13 @@ async def _find_offers(
     found = shortlist(pairs, brief)
     searched = {way.dates for way in ways if way}
     notable = {what: f for what, f in air.notable.items() if f.dates in searched}
+    if brief.rents_car:
+        report("Porównuję ceny wynajmu auta")
+        hires, unknown = await find_hires(engine, brief, [*found.flights, *notable.values()])
+        warnings += unknown
+        found = shortlist(with_hire(pairs, hires), brief)
+        found.hires = hires
+        notable = {what: f for what, f in notable.items() if not hires or hire_for(f, hires)}
     return Found(
         flights=unique_by_id([*found.flights, *notable.values()]),
         stays=found.stays,
@@ -308,7 +323,13 @@ async def _find_offers(
         nearby=nearby,
         notable=notable,
         road=road,
-        pool=[*flights, *worth_keeping(stays, found.stays), *([road] if road else [])],
+        hires=found.hires,
+        pool=[
+            *flights,
+            *worth_keeping(stays, found.stays),
+            *([road] if road else []),
+            *found.hires,
+        ],
         airbnb_url=airbnb_url,
         warnings=list(dict.fromkeys(warnings)),
     )
@@ -592,6 +613,14 @@ def pair_up(
 
 def with_road(pairs: Iterable[Pair], road: RoadOffer | None) -> list[Pair]:
     return [replace(pair, road=road) for pair in pairs]
+
+
+def with_hire(pairs: Iterable[Pair], hires: Sequence[HireOffer]) -> list[Pair]:
+    """Every trip with the car for the hours of its flight. A flight without a known price of a car
+    goes away: its sum would only look lower."""
+    if not hires:
+        return list(pairs)
+    return [replace(p, hire=hire) for p in pairs if (hire := hire_for(p.flight, hires))]
 
 
 def _pairs_with_tour(

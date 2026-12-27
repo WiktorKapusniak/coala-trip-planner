@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { checkedAt, money, plural, safeUrl, sentence } from "@/lib/format";
+import { isFromHome } from "@/lib/road";
 import { describeStays, nameOf, staysOf } from "@/lib/route";
 import { whereabouts } from "@/lib/stay";
 import type { ChatView, Kind, Proposal, Variant } from "@/lib/types";
 import { Button } from "./button";
+import { HireLine } from "./hire";
 import { Icon } from "./icon";
 import { Legs } from "./legs";
 import { PdfButton } from "./pdf-button";
@@ -106,6 +108,7 @@ export function ProposalCards(props: Props) {
             {/* Stays empty when nobody knows how they travel, so that the rows below still match. */}
             <div className={variant.flight || variant.road ? "border-t border-line py-3" : ""}>
               {variant.flight && <Legs flight={variant.flight} />}
+              {variant.hire && <HireLine hire={variant.hire} />}
               {variant.road && <RoadLine road={variant.road} />}
             </div>
             <Stays variant={variant} />
@@ -251,8 +254,10 @@ function Stays({ variant }: { variant: Variant }) {
 }
 
 /** "Bez przesiadek, 300 m od centrum" or, on a route, "Prom Kopenhaga – Oslo, pociąg Oslo – Bergen" */
-function inShort({ flight, stay, more, rides, road }: Variant): string {
-  const drive = road && `autem ${road.km} km w obie strony`;
+function inShort({ flight, stay, more, rides, road, hire }: Variant): string {
+  const drive = road
+    ? `autem ${road.km} km ${isFromHome(road) ? "w obie strony" : "między miejscami"}`
+    : hire && "z wynajętym autem";
   if (more.length) return drive ? upper(drive) : sentence(rides.map(nameOf));
   const stops = flight && Math.max(flight.outbound.length, flight.inbound.length) - 1;
   const way = stops ? plural(stops, "przesiadka", "przesiadki", "przesiadek") : "bez przesiadek";

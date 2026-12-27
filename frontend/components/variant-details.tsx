@@ -14,6 +14,7 @@ import { hoursOf, nameOf, priceOf, staysOf } from "@/lib/route";
 import { describeStay, whereabouts } from "@/lib/stay";
 import type { RideOffer, StayOffer, Tour, Variant } from "@/lib/types";
 import { Dialog } from "./dialog";
+import { HireDetails } from "./hire";
 import { Icon } from "./icon";
 import { Legs } from "./legs";
 import { OfferLink } from "./offer-link";
@@ -33,7 +34,7 @@ type Props = {
 
 /** Everything about one variant, with the links to the sellers. */
 export function VariantDetails({ variant, outings, checkedAt, onClose, children }: Props) {
-  const { flight, stay, after, tour, rides, road } = variant;
+  const { flight, stay, after, tour, rides, road, hire } = variant;
   const stays = staysOf(variant);
   const name = NAMES[variant.kind];
   return (
@@ -51,6 +52,8 @@ export function VariantDetails({ variant, outings, checkedAt, onClose, children 
             <Legs flight={flight} full />
           </div>
         )}
+
+        {hire && <HireDetails hire={hire} />}
 
         {road && <RoadDetails road={road} />}
 
@@ -101,6 +104,7 @@ export function VariantDetails({ variant, outings, checkedAt, onClose, children 
             ) : (
               <OfferLink label="Zobacz lot" offer={flight} />
             ))}
+          {hire && <OfferLink label={`Wynajem auta ${hire.name}`} offer={hire} />}
           {stays.map((one, index) => (
             <Fragment key={index}>
               {rides[index - 1] && !rides[index - 1].in_road && (

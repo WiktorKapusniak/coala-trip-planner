@@ -18,10 +18,12 @@ from app.agent.finder import (
     find_beaches,
     shortlist,
     unique_by_id,
+    with_hire,
     with_road,
     without_tiring,
     worth_keeping,
 )
+from app.agent.hire import find_hires
 from app.agent.road import find_road, rides_on
 from app.agent.route import (
     KINDS,
@@ -68,7 +70,7 @@ async def find_route_offers(engine: SearchEngine, brief: TripBrief, report: Repo
             return Found(warnings=warnings)
     # Everything below is about these exact days.
     trip = brief.model_copy(update=dates_from(start, route))
-    if brief.transport == "car":
+    if brief.transport == "car" or brief.rents_car:
         report("Liczę drogę autem, paliwo i opłaty")
     else:
         report("Porównuję pociągi, autobusy, promy i loty między miastami")
@@ -78,17 +80,27 @@ async def find_route_offers(engine: SearchEngine, brief: TripBrief, report: Repo
         f"{a.city} – {b.city}" for (a, b), leg in zip(pairwise(route), legs, strict=True) if not leg
     ]:
         return Found(flights=flights[:3], warnings=[*warnings, f"Brak dojazdu: {'; '.join(gaps)}"])
-    report("Porównuję noclegi w każdym miejscu")
-    stays, problems = await _stays(engine, trip, _nights_needed(trip, flights, legs))
-    warnings += problems
+    report(f"Porównuję noclegi{' i ceny wynajmu auta' if brief.rents_car else ' w każdym miejscu'}")
+    (stays, problems), (hires, unknown) = await asyncio.gather(
+        _stays(engine, trip, _nights_needed(trip, flights, legs)),
+        find_hires(engine, trip, best_flights(flights), road),
+    )
+    warnings += [*problems, *unknown]
     rides = [ride for leg in legs for ride in leg]
-    pairs = with_road(route_pairs(flights, stays, rides, trip), road)
+    pairs = with_hire(with_road(route_pairs(flights, stays, rides, trip), road), hires)
     if not pairs:
         return Found(flights=flights[:3], rides=rides, warnings=warnings)
     found = shortlist(pairs, trip)
     found.rides = rides
     found.road = road
-    found.pool = [*flights, *rides, *worth_keeping(stays, found.stays), *([road] if road else [])]
+    found.hires = hires
+    found.pool = [
+        *flights,
+        *rides,
+        *worth_keeping(stays, found.stays),
+        *([road] if road else []),
+        *hires,
+    ]
     found.warnings = list(dict.fromkeys(warnings))
     found.dates = trip.departure_date, trip.return_date
     return found
@@ -357,8 +369,8 @@ def _worth_pairing(offers: Iterable[FlightOffer]) -> list[FlightOffer]:
 async def find_way(
     engine: SearchEngine, brief: TripBrief, quick: bool = False
 ) -> tuple[RoadOffer | None, list[list[RideOffer]], list[str]]:
-    """The road of their own car with its parts between the stops, or every other way to travel
-    there, and warnings."""
+    """The road of their own or hired car with its parts between the stops, or every other way to
+    travel there, and warnings."""
     road, warnings = await find_road(engine, brief)
     if road:
         return road, rides_on(road), warnings

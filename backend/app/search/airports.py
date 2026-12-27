@@ -1,7 +1,7 @@
 """Airports near a city, without asking any source.
 
 airports.csv holds the airports with regular flights from https://ourairports.com/data (public
-domain): large and medium ones with an IATA code.
+domain): large and medium ones with an IATA code, and their official names.
 """
 
 import csv
@@ -13,6 +13,7 @@ from pathlib import Path
 
 from app.search.places import Place
 
+AIRPORTS = Path(__file__).parent / "airports.csv"
 # Katowice is 58 km from the airport in Kraków, and that is already another city.
 NEAR_KM = 50
 FAR_KM = 100
@@ -65,9 +66,20 @@ def distance_km(a: tuple[float, float], b: tuple[float, float]) -> float:
     return 2 * 6371 * asin(sqrt(h))
 
 
+def name_of(code: str) -> str | None:
+    """The official name in English, for sources that do not know the codes."""
+    return _names().get(code)
+
+
+@cache
+def _names() -> dict[str, str]:
+    with AIRPORTS.open(encoding="utf-8") as file:
+        return {row["code"]: row["name"] for row in csv.DictReader(file)}
+
+
 @cache
 def _airports() -> dict[str, tuple[float, float]]:
-    with (Path(__file__).parent / "airports.csv").open() as file:
+    with AIRPORTS.open(encoding="utf-8") as file:
         return {
             row["code"]: (float(row["latitude"]), float(row["longitude"]))
             for row in csv.DictReader(file)

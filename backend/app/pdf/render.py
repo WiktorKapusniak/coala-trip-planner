@@ -15,7 +15,7 @@ from app.agent.chat import Outings, PlanView, Variant
 from app.agent.route_plan import MODES
 from app.agent.state import TripBrief
 from app.agent.tour_card import TourCard
-from app.search.schemas import FlightOffer, Fuel, RideOffer, RoadOffer, Segment, Wait
+from app.search.schemas import FlightOffer, Fuel, HireOffer, RideOffer, RoadOffer, Segment, Wait
 
 HERE = Path(__file__).parent
 WARSAW = ZoneInfo("Europe/Warsaw")
@@ -56,7 +56,7 @@ def render_trip(
     tours = [variant.tour] if variant.tour else []
     tours += outings.cards
     stays = [variant.stay, *([variant.after] if variant.after else []), *variant.more]
-    offers = [variant.flight, variant.road, *stays, *variant.rides, *tours]
+    offers = [variant.flight, variant.road, variant.hire, *stays, *variant.rides, *tours]
     html = pages.get_template("trip.html").render(
         place=brief.destination or variant.stay.name,
         route=route_title(variant),
@@ -66,6 +66,8 @@ def render_trip(
         stays=stays,
         rides=variant.rides,
         road=variant.road,
+        hire=variant.hire,
+        hire_missing=brief.rents_car and not variant.hire,
         tours=tours,
         total=variant.total_price + outings.total_price,
         plan=plan,
@@ -100,6 +102,20 @@ def burns(road: RoadOffer) -> str:
 def unknown_fees(road: RoadOffer) -> str:
     where = f": {', '.join(road.unchecked)}" if road.unchecked else ""
     return f"Części opłat drogowych lub promów nie dało się sprawdzić{where}"
+
+
+def about_car(hire: HireOffer) -> str:
+    """ "Fiat Panda lub podobne, skrzynia manualna, 5 miejsc, bez limitu kilometrów" """
+    limit = f"limit {hire.km_limit} km" if hire.km_limit else "bez limitu kilometrów"
+    parts = [
+        f"{hire.name} lub podobne",
+        "elektryczne" if hire.electric else "",
+        "automat" if hire.automatic else "skrzynia manualna",
+        plural(hire.seats, "miejsce", "miejsca", "miejsc"),
+        limit if hire.km_known else "limit kilometrów sprawdź u sprzedawcy",
+        f"kaucja {money(hire.deposit)} na karcie kredytowej" if hire.deposit else "",
+    ]
+    return ", ".join(filter(None, parts))
 
 
 def ride_time(ride: RideOffer) -> str:
@@ -223,6 +239,7 @@ def map_url(*parts: str | None) -> str:
 pages = Environment(loader=FileSystemLoader(HERE), autoescape=True, undefined=StrictUndefined)
 pages.trim_blocks = pages.lstrip_blocks = True
 pages.filters |= {
+    "about_car": about_car,
     "bags": bags,
     "burns": burns,
     "checked": checked,

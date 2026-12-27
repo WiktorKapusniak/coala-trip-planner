@@ -15,7 +15,7 @@ from app.agent.finder import (
     ride_gains,
 )
 from app.agent.route import EARLY, LATE, LONG_DAY
-from app.search.schemas import RideOffer, RoadLeg, StayOffer
+from app.search.schemas import HireOffer, RideOffer, RoadLeg, StayOffer
 
 # A smaller difference between guest ratings means nothing.
 RATING_STEP = 0.3
@@ -26,6 +26,9 @@ ONE_BED = 40
 # They have to be at the airport two hours earlier, and there is hardly any transport before six.
 EARLY_RETURN = time(8)
 SEATS = 5
+# PLN blocked on a credit card. Many cards have a lower limit.
+BIG_DEPOSIT = 5000
+DESK_OPEN, DESK_CLOSED = time(7), time(22)
 IN_TOWN = 3000  # more than this is another part of the city or another town
 
 
@@ -84,8 +87,10 @@ def cautions(pair: Pair, people: int = 1) -> list[str]:
                 found.append(f"powrót o {back:%H:%M}, na lotnisku trzeba być 2 h wcześniej")
             if not time(6) <= (home := flight.inbound[-1].arrival).time() <= LATEST:
                 found.append(f"lądowanie w domu o {home:%H:%M}")
+    if pair.hire:
+        found += _hire_cautions(pair.hire)
     if pair.road:
-        if people > SEATS:
+        if pair.road.from_home and people > SEATS:
             found.append(f"koszt drogi dla jednego auta, a jedzie {people} osób")
         # The way back is mostly the same, and one line about it is enough.
         found += dict.fromkeys(_long_drive(leg) for leg in pair.road.legs if leg.minutes > LONG_DAY)
@@ -98,6 +103,21 @@ def cautions(pair: Pair, people: int = 1) -> list[str]:
         return found + list(dict.fromkeys(told))
     told = (c for stay in pair.stays for c in _stay_cautions(stay, people))
     return found + list(dict.fromkeys(told))
+
+
+def _hire_cautions(hire: HireOffer) -> list[str]:
+    found = []
+    if hire.electric:
+        found.append("auto elektryczne, koszt ładowania poza sumą")
+    if hire.deposit and hire.deposit >= BIG_DEPOSIT:
+        found.append(f"kaucja za auto {hire.deposit:.0f} zł na karcie kredytowej")
+    if not DESK_OPEN <= hire.start.time() <= DESK_CLOSED:
+        found.append(f"odbiór auta o {hire.start:%H:%M}, sprawdź godziny wypożyczalni")
+    if hire.km_limit:
+        found.append(f"auto z limitem {hire.km_limit} km")
+    elif not hire.km_known:
+        found.append("nieznany limit kilometrów auta")
+    return found
 
 
 def _long_drive(leg: RoadLeg) -> str:

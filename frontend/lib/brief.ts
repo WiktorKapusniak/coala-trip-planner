@@ -26,7 +26,9 @@ export function facts(brief: Brief): Fact[] {
   return list;
 }
 
-function transportOf({ transport, car }: Brief): string {
+function transportOf({ transport, car, hired_car: hired }: Brief): string {
+  if (transport === "plane" && hired !== "no")
+    return `Samolotem, na miejscu ${hired === "automatic" ? "auto z automatem" : "auto"}`;
   if (transport === "plane") return "Samolotem";
   return transport === "car" ? `Autem: ${describeCar(car)}` : "Dojazd we własnym zakresie";
 }
