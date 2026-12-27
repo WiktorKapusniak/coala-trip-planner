@@ -1,0 +1,363 @@
+{
+ "id": "dc160f91-89fb-4b5e-82d5-ff2a160878cd",
+ "brief": {
+  "transport": "plane",
+  "car": null,
+  "camper": null,
+  "hired_car": "no",
+  "origins": [
+   "Warszawa"
+  ],
+  "destination": "Wenecja, Włochy",
+  "route": [
+   {
+    "city": "Wenecja, Włochy",
+    "nights": 3,
+    "by": null
+   },
+   {
+    "city": "Rzym, Włochy",
+    "nights": 3,
+    "by": null
+   },
+   {
+    "city": "Neapol, Włochy",
+    "nights": 3,
+    "by": null
+   }
+  ],
+  "ride_modes": [],
+  "departure_date": "2027-05-08",
+  "return_date": "2027-05-17",
+  "period": null,
+  "nights": null,
+  "flex_days": 0,
+  "adults": 2,
+  "children_ages": [],
+  "rooms": 1,
+  "cabin_bags": 0,
+  "checked_bags": 0,
+  "max_stops": null,
+  "accept_tiring": false,
+  "min_rating": null,
+  "min_stars": null,
+  "near": [],
+  "budget": null,
+  "budget_per_person": false,
+  "style": null,
+  "rejected": [],
+  "tour": null
+ },
+ "missing": [],
+ "entries": [
+  {
+   "role": "user",
+   "text": "Zaplanuj mi tę podróż",
+   "ideas": null,
+   "routes": null,
+   "proposal": null,
+   "savings": null,
+   "tours": null,
+   "plan": null
+  },
+  {
+   "role": "proposal",
+   "text": "",
+   "ideas": null,
+   "routes": null,
+   "proposal": {
+    "id": "ef9360c8-ded7-414b-80d0-a6d6de69a791",
+    "destination": "Wenecja, Włochy",
+    "route": [
+     {
+      "city": "Wenecja, Włochy",
+      "nights": 3,
+      "by": null
+     },
+     {
+      "city": "Rzym, Włochy",
+      "nights": 3,
+      "by": null
+     },
+     {
+      "city": "Neapol, Włochy",
+      "nights": 3,
+      "by": null
+     }
+    ],
+    "variants": [
+     {
+      "kind": "cheapest",
+      "why": "Najtaniej",
+      "flight": {
+       "id": "b5b2885a-6957-4e5b-a901-ed12b3d5d9a8",
+       "provider": "kiwi",
+       "seller": "Przykład",
+       "total_price": "658",
+       "currency": "PLN",
+       "url": "https://example.com/",
+       "checked_at": "2026-12-27T23:14:56.990866Z",
+       "other_prices": [],
+       "kind": "flight",
+       "outbound": [
+        {
+         "carrier": "LOT",
+         "flight_number": "LO150",
+         "from_airport": "WAW",
+         "to_airport": "FRA",
+         "departure": "2027-05-08T05:00:00",
+         "arrival": "2027-05-08T05:58:00"
+        },
+        {
+         "carrier": "LOT",
+         "flight_number": "LO151",
+         "from_airport": "FRA",
+         "to_airport": "VCE",
+         "departure": "2027-05-08T07:33:00",
+         "arrival": "2027-05-08T08:31:00"
+        }
+       ],
+       "inbound": [
+        {
+         "carrier": "LOT",
+         "flight_number": "LO200",
+         "from_airport": "NAP",
+         "to_airport": "WAW",
+         "departure": "2027-05-17T10:00:00",
+         "arrival": "2027-05-17T12:25:00"
+        }
+       ],
+       "tickets": [
+        {
+         "route": "WAW–VCE",
+         "total_price": "200",
+         "url": "https://example.com/",
+         "seller": "Przykład",
+         "provider": "kiwi",
+         "other_prices": []
+        },
+        {
+         "route": "NAP–WAW",
+         "total_price": "458",
+         "url": "https://example.com/",
+         "seller": "Przykład",
+         "provider": "kiwi",
+         "other_prices": []
+        }
+       ],
+       "outbound_minutes": null,
+       "inbound_minutes": null,
+       "cabin_bags": 0,
+       "checked_bags": 0,
+       "outbound_waits": [
+        {
+         "airport": "FRA",
+         "next_airport": "FRA",
+         "minutes": 95,
+         "overnight": false
+        }
+       ],
+       "inbound_waits": []
+      },
+      "stay": {
+       "id": "b16b148d-663c-463d-96ae-c13ce686bce0",
+       "provider": "trivago",
+       "seller": "Przykład",
+       "total_price": "421",
+       "currency": "PLN",
+       "url": "https://example.com/",
+       "checked_at": "2026-12-27T23:14:57.032348Z",
+       "other_prices": [],
+       "kind": "stay",
+       "name": "Hostel Plecak Venice",
+       "city": "Wenecja, Włochy",
+       "stay_type": "hostel",
+       "check_in": "2027-05-08",
+       "check_out": "2027-05-11",
+       "stars": 1,
+       "rating": 7.1,
+       "reviews": 420,
+       "latitude": 45.43713,
+       "longitude": 12.33265,
+       "location_hint": "poniżej 100 m od centrum",
+       "centre_m": 0,
+       "beach_m": null,
+       "image_url": null,
+       "amenities": [],
+       "conditions": [],
+       "price_estimated": false
+      },
+      "after": null,
+      "tour": null,
+      "more": [
+       {
+        "id": "437f8afa-8c0b-462b-a66c-d0f6a3de6d1c",
+        "provider": "trivago",
+        "seller": "Przykład",
+        "total_price": "347",
+        "currency": "PLN",
+        "url": "https://example.com/",
+        "checked_at": "2026-12-27T23:14:57.032921Z",
+        "other_prices": [],
+        "kind": "stay",
+        "name": "Hostel Plecak Rome",
+        "city": "Rzym, Włochy",
+        "stay_type": "hostel",
+        "check_in": "2027-05-11",
+        "check_out": "2027-05-14",
+        "stars": 1,
+        "rating": 7.1,
+        "reviews": 420,
+        "latitude": 41.89193,
+        "longitude": 12.51133,
+        "location_hint": "poniżej 100 m od centrum",
+        "centre_m": 0,
+        "beach_m": null,
+        "image_url": null,
+        "amenities": [],
+        "conditions": [],
+        "price_estimated": false
+       },
+       {
+        "id": "61dfde25-2d9a-4c1e-9942-58b3122cf838",
+        "provider": "trivago",
+        "seller": "Przykład",
+        "total_price": "334",
+        "currency": "PLN",
+        "url": "https://example.com/",
+        "checked_at": "2026-12-27T23:14:57.033390Z",
+        "other_prices": [],
+        "kind": "stay",
+        "name": "Hostel Plecak Naples",
+        "city": "Neapol, Włochy",
+        "stay_type": "hostel",
+        "check_in": "2027-05-14",
+        "check_out": "2027-05-17",
+        "stars": 1,
+        "rating": 7.1,
+        "reviews": 420,
+        "latitude": 40.85216,
+        "longitude": 14.26811,
+        "location_hint": "poniżej 100 m od centrum",
+        "centre_m": 0,
+        "beach_m": null,
+        "image_url": null,
+        "amenities": [],
+        "conditions": [],
+        "price_estimated": false
+       }
+      ],
+      "rides": [
+       {
+        "id": "a4814d71-b414-43c1-bf5c-02625fb5baa2",
+        "provider": "kiwi",
+        "seller": "LOT",
+        "total_price": "250",
+        "currency": "PLN",
+        "url": "https://example.com/",
+        "checked_at": "2026-12-27T23:14:57.015857Z",
+        "other_prices": [],
+        "kind": "ride",
+        "mode": "plane",
+        "start": "Wenecja, Włochy",
+        "end": "Rzym, Włochy",
+        "day": "2027-05-11",
+        "minutes": 250,
+        "km": 394,
+        "road_km": null,
+        "departure": "2027-05-11T10:00:00",
+        "arrival": "2027-05-11T11:10:00",
+        "from_place": "VCE",
+        "to_place": "CIA",
+        "changes": 0,
+        "people": 2,
+        "price_known": true,
+        "in_road": false
+       },
+       {
+        "id": "ba5a6d04-e400-45d2-b831-ad004cf347d5",
+        "provider": "virail",
+        "seller": "Przykład",
+        "total_price": "135",
+        "currency": "PLN",
+        "url": "https://example.com/",
+        "checked_at": "2026-12-27T23:14:57.031450Z",
+        "other_prices": [],
+        "kind": "ride",
+        "mode": "bus",
+        "start": "Rzym, Włochy",
+        "end": "Neapol, Włochy",
+        "day": "2027-05-14",
+        "minutes": 180,
+        "km": 187,
+        "road_km": null,
+        "departure": "2027-05-14T09:00:00",
+        "arrival": "2027-05-14T12:00:00",
+        "from_place": null,
+        "to_place": null,
+        "changes": 0,
+        "people": 2,
+        "price_known": true,
+        "in_road": false
+       }
+      ],
+      "road": null,
+      "hire": null,
+      "total_price": "2145",
+      "currency": "PLN",
+      "over_budget": null,
+      "extra_price": null,
+      "gains": [],
+      "cautions": [
+       "wylot już o 05:00",
+       "Wenecja: hostel albo wspólne mieszkanie",
+       "Rzym: hostel albo wspólne mieszkanie",
+       "Neapol: hostel albo wspólne mieszkanie"
+      ],
+      "airline_links": [],
+      "other_prices": [
+       {
+        "seller": "Google Flights",
+        "route": "WAW–VCE",
+        "url": "https://www.google.com/travel/flights/booking?tfs=CBwQAhpgEgoyMDI3LTA1LTA4Ih8KA1dBVxIKMjAyNy0wNS0wOBoDRlJBKgJMTzIDMTUwIh8KA0ZSQRIKMjAyNy0wNS0wOBoDVkNFKgJMTzIDMTUxagcIARIDV0FXcgcIARIDVkNFQAFAAUgBcAGYAQI&hl=pl&gl=pl&curr=PLN",
+        "total_price": null
+       },
+       {
+        "seller": "Google Flights",
+        "route": "NAP–WAW",
+        "url": "https://www.google.com/travel/flights/booking?tfs=CBwQAho_EgoyMDI3LTA1LTE3Ih8KA05BUBIKMjAyNy0wNS0xNxoDV0FXKgJMTzIDMjAwagcIARIDTkFQcgcIARIDV0FXQAFAAUgBcAGYAQI&hl=pl&gl=pl&curr=PLN",
+        "total_price": null
+       }
+      ]
+     }
+    ],
+    "airbnb_url": null,
+    "warnings": [
+     "Ceny lotów są bez porównania z Google Flights"
+    ],
+    "checked_at": "2026-12-27T23:14:56.990866Z"
+   },
+   "savings": null,
+   "tours": null,
+   "plan": null
+  },
+  {
+   "role": "assistant",
+   "text": "ok",
+   "ideas": null,
+   "routes": null,
+   "proposal": null,
+   "savings": null,
+   "tours": null,
+   "plan": null
+  }
+ ],
+ "chosen": null,
+ "outings": {
+  "cards": [],
+  "total_price": "0"
+ },
+ "can_retry": false,
+ "answers": [],
+ "search_needed": false
+}

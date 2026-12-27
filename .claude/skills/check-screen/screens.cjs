@@ -1,0 +1,109 @@
+// Opens saved screens of the app in three sizes, takes pictures and measures what a picture hides.
+//
+// node .claude/skills/check-screen/screens.cjs [--url http://localhost:3010] [--out DIR] [VIEW.json ...]
+//
+// A VIEW.json holds what the server sends after a message, one or a list. The website asks no
+// server: every /api question is answered here. Exit code 1: something is wrong.
+const fs = require("node:fs");
+const path = require("node:path");
+const { chromium } = require("playwright");
+
+const SIZES = {
+  laptop: { viewport: { width: 1366, height: 625 } },
+  desktop: { viewport: { width: 1536, height: 730 } },
+  phone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true },
+};
+const PHOTO = {
+  sizes: [{ url: "/start/dolomity-1600.avif", width: 1600 }],
+  width: 1600,
+  height: 900,
+  focus: 50,
+  author: "Test",
+  page: "https://example.com",
+  source: "Test",
+  licence: null,
+};
+
+const args = process.argv.slice(2);
+const option = (name, usual) => {
+  const at = args.indexOf(name);
+  return at < 0 ? usual : args.splice(at, 2)[1];
+};
+const url = option("--url", "http://localhost:3010");
+const out = option("--out", "/tmp/screens");
+const saved = path.join(__dirname, "views");
+const files = args.length ? args : fs.readdirSync(saved).map((name) => path.join(saved, name));
+
+function answer(route, view) {
+  const { pathname } = new URL(route.request().url());
+  const json = (body) => route.fulfill({ json: body });
+  if (pathname === "/api/login") return json({ supabase_url: null, publishable_key: null });
+  if (pathname === "/api/me") return json({ email: null });
+  if (pathname === "/api/ai")
+    return json({ model: "test", stand_in: false, spent_usd: "0", limit_usd: 20 });
+  if (pathname === "/api/photos") return json(PHOTO);
+  if (view && pathname === `/api/conversations/${view.id}`) return json(view);
+  if (pathname === "/api/conversations") return json([]);
+  return route.fulfill({ status: 404, json: { detail: `${pathname} is not in screens.cjs` } });
+}
+
+/** Runs in the page. */
+function measure() {
+  const seen = (element) => {
+    const box = element.getBoundingClientRect();
+    if (!box.width || box.top < 0 || box.bottom > innerHeight) return false;
+    if (box.left < 0 || box.right > innerWidth) return false;
+    // Something else may lie on top of it, such as the message box.
+    const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    return element.contains(top);
+  };
+  const main = [...document.querySelectorAll("button.bg-sun, a.bg-sun")].filter(
+    (element) => element.getClientRects().length && !element.disabled,
+  );
+  return {
+    main: main.map((element) => element.innerText.trim().split("\n")[0]),
+    visible: main.filter(seen).length,
+    wider: document.documentElement.scrollWidth - innerWidth,
+  };
+}
+
+async function shoot(browser, size, name, view) {
+  const context = await browser.newContext({ ...SIZES[size], deviceScaleFactor: 1 });
+  const page = await context.newPage();
+  const problems = [];
+  page.on("pageerror", (error) => problems.push(`error in the page: ${error.message}`));
+  await page.route("**/api/**", (route) => answer(route, view));
+  await page.goto(view ? `${url}/?c=${view.id}` : url, { waitUntil: "networkidle" });
+  await page.waitForTimeout(700); // the cards slide in
+  const found = await page.evaluate(measure);
+  await page.screenshot({ path: path.join(out, `${name}-${size}.png`) });
+  await context.close();
+  // People scroll on a phone. In a low window on a computer the button has to be in sight.
+  if (size !== "phone" && found.main.length && !found.visible)
+    problems.push(`main button below the edge: ${[...new Set(found.main)].join(", ")}`);
+  if (found.wider > 0) problems.push(`the page is ${found.wider} px too wide`);
+  const buttons = `${found.visible} of ${found.main.length} main buttons in sight`;
+  console.log(`${problems.length ? "WRONG" : "ok   "} ${name}, ${size}: ${buttons}`);
+  problems.forEach((problem) => console.log(`        ${problem}`));
+  return problems.length;
+}
+
+(async () => {
+  fs.mkdirSync(out, { recursive: true });
+  const screens = [["start", null]];
+  for (const file of files) {
+    const views = [JSON.parse(fs.readFileSync(file, "utf8"))].flat();
+    const name = path.basename(file, ".json");
+    views.forEach((view, at) => screens.push([views.length > 1 ? `${name}-${at + 1}` : name, view]));
+  }
+  const browser = await chromium.launch();
+  const jobs = screens.flatMap(([name, view]) => Object.keys(SIZES).map((size) => [size, name, view]));
+  let wrong = 0;
+  while (jobs.length) {
+    const now = jobs.splice(0, 4).map((job) => shoot(browser, ...job));
+    for (const count of await Promise.all(now)) wrong += count;
+  }
+  await browser.close();
+  console.log(`Pictures: ${out}`);
+  process.exit(wrong ? 1 : 0);
+})();

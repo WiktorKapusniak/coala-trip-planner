@@ -222,3 +222,5 @@ __marimo__/
 # Copies of the databases: private conversations and trips. Logs of old versions.
 /backups/
 /logs/
+# Talks with the test model, see backend/evals/run.py.
+/backend/evals/out/

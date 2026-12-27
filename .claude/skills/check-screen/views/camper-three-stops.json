@@ -1,0 +1,340 @@
+{
+ "id": "e74103c8-4205-4ef4-8935-8a82cae153b5",
+ "brief": {
+  "transport": "camper",
+  "car": null,
+  "camper": null,
+  "hired_car": "no",
+  "origins": [
+   "Wrocław"
+  ],
+  "destination": "Wiedeń, Austria",
+  "route": [
+   {
+    "city": "Wiedeń, Austria",
+    "nights": 2,
+    "by": null
+   },
+   {
+    "city": "Wenecja, Włochy",
+    "nights": 5,
+    "by": null
+   },
+   {
+    "city": "Graz, Austria",
+    "nights": 2,
+    "by": null
+   }
+  ],
+  "ride_modes": [],
+  "departure_date": "2027-09-01",
+  "return_date": "2027-09-10",
+  "period": null,
+  "nights": null,
+  "flex_days": 0,
+  "adults": 2,
+  "children_ages": [],
+  "rooms": 1,
+  "cabin_bags": 0,
+  "checked_bags": 0,
+  "max_stops": null,
+  "accept_tiring": false,
+  "min_rating": null,
+  "min_stars": null,
+  "near": [],
+  "budget": null,
+  "budget_per_person": false,
+  "style": null,
+  "rejected": [],
+  "tour": null
+ },
+ "missing": [],
+ "entries": [
+  {
+   "role": "user",
+   "text": "Zaplanuj mi tę podróż",
+   "ideas": null,
+   "routes": null,
+   "proposal": null,
+   "savings": null,
+   "tours": null,
+   "plan": null
+  },
+  {
+   "role": "proposal",
+   "text": "",
+   "ideas": null,
+   "routes": null,
+   "proposal": {
+    "id": "ab3bbc45-69aa-49da-8897-69041e403978",
+    "destination": "Wiedeń, Austria",
+    "route": [
+     {
+      "city": "Wiedeń, Austria",
+      "nights": 2,
+      "by": null
+     },
+     {
+      "city": "Wenecja, Włochy",
+      "nights": 5,
+      "by": null
+     },
+     {
+      "city": "Graz, Austria",
+      "nights": 2,
+      "by": null
+     }
+    ],
+    "variants": [
+     {
+      "kind": "cheapest",
+      "why": "Najniższa cena",
+      "flight": null,
+      "stay": {
+       "id": "33ad0c44-c6a2-411e-9747-ac6d5ca3db30",
+       "provider": "openstreetmap",
+       "seller": "OpenStreetMap",
+       "total_price": "300",
+       "currency": "PLN",
+       "url": "https://example.com/",
+       "checked_at": "2026-12-27T23:10:41.158425Z",
+       "other_prices": [],
+       "kind": "stay",
+       "name": "Camping Pod Dębem Vienna",
+       "city": "Wiedeń, Austria",
+       "stay_type": "campsite",
+       "check_in": "2027-09-01",
+       "check_out": "2027-09-03",
+       "stars": null,
+       "rating": null,
+       "reviews": null,
+       "latitude": 48.258489999999995,
+       "longitude": 16.37208,
+       "location_hint": "5,6 km od centrum",
+       "centre_m": 5566,
+       "beach_m": null,
+       "image_url": null,
+       "amenities": [],
+       "conditions": [],
+       "price_estimated": true
+      },
+      "after": null,
+      "tour": null,
+      "more": [
+       {
+        "id": "e38d455f-8fda-4805-9f93-70d597975c2d",
+        "provider": "openstreetmap",
+        "seller": "OpenStreetMap",
+        "total_price": "750",
+        "currency": "PLN",
+        "url": "https://example.com/",
+        "checked_at": "2026-12-27T23:10:41.158567Z",
+        "other_prices": [],
+        "kind": "stay",
+        "name": "Camping Pod Dębem Venice",
+        "city": "Wenecja, Włochy",
+        "stay_type": "campsite",
+        "check_in": "2027-09-03",
+        "check_out": "2027-09-08",
+        "stars": null,
+        "rating": null,
+        "reviews": null,
+        "latitude": 45.48713,
+        "longitude": 12.33265,
+        "location_hint": "5,6 km od centrum",
+        "centre_m": 5566,
+        "beach_m": null,
+        "image_url": null,
+        "amenities": [],
+        "conditions": [],
+        "price_estimated": true
+       },
+       {
+        "id": "3f44f7f9-fd4b-498a-b14f-171c1bb069b7",
+        "provider": "openstreetmap",
+        "seller": "OpenStreetMap",
+        "total_price": "300",
+        "currency": "PLN",
+        "url": "https://example.com/",
+        "checked_at": "2026-12-27T23:10:41.158639Z",
+        "other_prices": [],
+        "kind": "stay",
+        "name": "Camping Pod Dębem Graz",
+        "city": "Graz, Austria",
+        "stay_type": "campsite",
+        "check_in": "2027-09-08",
+        "check_out": "2027-09-10",
+        "stars": null,
+        "rating": null,
+        "reviews": null,
+        "latitude": 47.117329999999995,
+        "longitude": 15.44197,
+        "location_hint": "5,6 km od centrum",
+        "centre_m": 5566,
+        "beach_m": null,
+        "image_url": null,
+        "amenities": [],
+        "conditions": [],
+        "price_estimated": true
+       }
+      ],
+      "rides": [
+       {
+        "id": "43682cc0-fee8-4c26-9780-7c48ca601007",
+        "provider": "openvan",
+        "seller": "",
+        "total_price": "0",
+        "currency": "PLN",
+        "url": "https://openvan.camp/",
+        "checked_at": "2026-12-27T23:10:41.157935Z",
+        "other_prices": [],
+        "kind": "ride",
+        "mode": "car",
+        "start": "Wiedeń, Austria",
+        "end": "Wenecja, Włochy",
+        "day": "2027-09-03",
+        "minutes": 385,
+        "km": null,
+        "road_km": 544,
+        "departure": null,
+        "arrival": null,
+        "from_place": null,
+        "to_place": null,
+        "changes": null,
+        "people": 1,
+        "price_known": true,
+        "in_road": true
+       },
+       {
+        "id": "e5a66aef-b631-4cd3-849b-c35d256eb4ec",
+        "provider": "openvan",
+        "seller": "",
+        "total_price": "0",
+        "currency": "PLN",
+        "url": "https://openvan.camp/",
+        "checked_at": "2026-12-27T23:10:41.157935Z",
+        "other_prices": [],
+        "kind": "ride",
+        "mode": "car",
+        "start": "Wenecja, Włochy",
+        "end": "Graz, Austria",
+        "day": "2027-09-08",
+        "minutes": 265,
+        "km": null,
+        "road_km": 375,
+        "departure": null,
+        "arrival": null,
+        "from_place": null,
+        "to_place": null,
+        "changes": null,
+        "people": 1,
+        "price_known": true,
+        "in_road": true
+       }
+      ],
+      "road": {
+       "id": "ec6c1791-fc38-485b-8dab-a7c5ca1fe02b",
+       "provider": "openvan",
+       "seller": "OpenVan.camp",
+       "total_price": "7406.60",
+       "currency": "PLN",
+       "url": "https://openvan.camp/",
+       "checked_at": "2026-12-27T23:10:41.157935Z",
+       "other_prices": [],
+       "kind": "road",
+       "vehicle": "camper",
+       "legs": [
+        {
+         "start": "Wrocław",
+         "end": "Wiedeń, Austria",
+         "day": "2027-09-01",
+         "km": 406,
+         "minutes": 285
+        },
+        {
+         "start": "Wiedeń, Austria",
+         "end": "Wenecja, Włochy",
+         "day": "2027-09-03",
+         "km": 544,
+         "minutes": 385
+        },
+        {
+         "start": "Wenecja, Włochy",
+         "end": "Graz, Austria",
+         "day": "2027-09-08",
+         "km": 375,
+         "minutes": 265
+        },
+        {
+         "start": "Graz, Austria",
+         "end": "Wrocław",
+         "day": "2027-09-10",
+         "km": 579,
+         "minutes": 410
+        }
+       ],
+       "fuel": "diesel",
+       "consumption": 11.0,
+       "litres": 209,
+       "fuel_price": "1361.10",
+       "fees": [
+        {
+         "name": "Autostrady, Włochy",
+         "total_price": "195.50",
+         "url": null
+        }
+       ],
+       "countries": [
+        "Polska"
+       ],
+       "from_home": true,
+       "fees_missing": false,
+       "unchecked": [],
+       "hire_price": "5850",
+       "hire_days": 10,
+       "hire_estimated": true,
+       "km": 1904,
+       "minutes": 1345,
+       "fees_price": "195.50"
+      },
+      "hire": null,
+      "total_price": "8756.60",
+      "currency": "PLN",
+      "over_budget": null,
+      "extra_price": null,
+      "gains": [],
+      "cautions": [
+       "szacunek, nie oferta: wynajem kampera i kempingi"
+      ],
+      "airline_links": [],
+      "other_prices": []
+     }
+    ],
+    "airbnb_url": null,
+    "warnings": [],
+    "checked_at": "2026-12-27T23:10:41.157935Z"
+   },
+   "savings": null,
+   "tours": null,
+   "plan": null
+  },
+  {
+   "role": "assistant",
+   "text": "ok",
+   "ideas": null,
+   "routes": null,
+   "proposal": null,
+   "savings": null,
+   "tours": null,
+   "plan": null
+  }
+ ],
+ "chosen": null,
+ "outings": {
+  "cards": [],
+  "total_price": "0"
+ },
+ "can_retry": false,
+ "answers": [],
+ "search_needed": false
+}

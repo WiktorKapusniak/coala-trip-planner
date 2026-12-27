@@ -45,8 +45,9 @@ cd backend && TEST_DATABASE_SERVER=postgresql://coala:coala@localhost:5432 uv ru
 
 The tests do not show how the real model follows new instructions, nor whether a source still
 answers. Say so in the pull request when a change depends on it. A try with the paid model spends the
-owner's money: ask first. Live prices without a model: `uv run python -m scripts.check_routes`, but
-rarely, because free sources block an address that asks too much.
+owner's money: ask first, see the skill `test-talks`. Live prices without a model:
+`uv run python -m scripts.check_routes`, but rarely, because free sources block an address that asks
+too much.
 
 ## Style
 
@@ -54,8 +55,8 @@ rarely, because free sources block an address that asks too much.
   people are in Polish, without guessing anyone's gender.
 - A comment says why, not what. Keep functions short and follow the file around them.
 - README describes how things work now. Change it in the same pull request as the behaviour.
-- Check a change of the look in a browser at 1440x900 and at the size of a phone. The rules of the
-  look are in `frontend/README.md`.
+- Check a change of the look in low windows (1366×625, 1536×730) and at the size of a phone. The rules
+  of the look are in `frontend/README.md`.
 
 ## Ways of working
 
@@ -64,4 +65,23 @@ rarely, because free sources block an address that asks too much.
   `~/coala-live`: never edit files, switch branches or restart containers there. Work in
   `~/coala-trip-planner` or in a worktree, and start its containers on other ports:
   `WEB_PORT=3010 API_PORT=8010 docker compose up`.
+- After a change of the website: skill `check-screen`. After a change of the prompt, a tool description
+  or the model: skill `test-talks`, which costs money and needs the owner's consent.
 - Merge only when the jobs `backend` and `frontend` are green.
+
+## Review before a merge
+
+Sessions merge their own pull requests, so nobody else looks at them. These changes need a review
+first, by a session or an agent that did not write them:
+
+- login, invitations and who may read which conversation (`app/auth.py`, `app/api/`)
+- limits and costs (`app/agent/guard.py`, `costs.py`)
+- `SYSTEM_PROMPT` and descriptions of tools
+- migrations
+- more than 300 changed lines without tests and lock files
+
+Use the skill `code-review` at the level `medium`, and for new handling of errors also the agent
+`silent-failure-hunter` from `pr-review-toolkit`. This rule is the owner's standing consent for that
+one agent. Give the reviewer the diff and the rules at the top of this file. Fix what is confirmed,
+and write in the pull request what the review found and what was left as it is. A small change of a
+text, a style or a document needs no review.
