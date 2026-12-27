@@ -1,5 +1,5 @@
 import { cityOf, day, days, money, nights, plural, routeOf } from "./format";
-import { describeCar } from "./road";
+import { describeCamper, describeCar } from "./road";
 import type { Brief, Stop } from "./types";
 
 export type FactKey = "transport" | "origins" | "destination" | "dates" | "people" | "budget";
@@ -26,10 +26,11 @@ export function facts(brief: Brief): Fact[] {
   return list;
 }
 
-function transportOf({ transport, car, hired_car: hired }: Brief): string {
+function transportOf({ transport, car, camper, hired_car: hired }: Brief): string {
   if (transport === "plane" && hired !== "no")
     return `Samolotem, na miejscu ${hired === "automatic" ? "auto z automatem" : "auto"}`;
   if (transport === "plane") return "Samolotem";
+  if (transport === "camper") return `Kamperem: ${describeCamper(camper)}`;
   return transport === "car" ? `Autem: ${describeCar(car)}` : "Dojazd we własnym zakresie";
 }
 

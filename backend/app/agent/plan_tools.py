@@ -614,10 +614,10 @@ def add_way_from_home(plan: dict[str, Any], road: RoadOffer) -> None:
     if (reached.hour, reached.minute) == (23, 59):
         at = "to za dużo na jeden dzień, zaplanuj nocleg po drodze"
     plan["days"][0]["items"].insert(
-        0, _fact(f"{LEAVE:%H:%M}", _way(there), f"{road_note(there)}, {at}") | {"ride": "car"}
+        0, _fact(f"{LEAVE:%H:%M}", _way(there, road), f"{road_note(there)}, {at}") | {"ride": "car"}
     )
     plan["days"][-1]["items"].append(
-        _fact(f"{leaving:%H:%M}", _way(back), road_note(back)) | {"ride": "car"}
+        _fact(f"{leaving:%H:%M}", _way(back, road), road_note(back)) | {"ride": "car"}
     )
 
 
@@ -637,8 +637,9 @@ def add_hire(plan: dict[str, Any], hire: HireOffer) -> None:
         items.insert(len(items) - 1 if leaves else len(items), giving | {"ride": "car"})
 
 
-def _way(leg: RoadLeg) -> str:
-    return f"Samochodem: {leg.start.split(',')[0]} – {leg.end.split(',')[0]}"
+def _way(leg: RoadLeg, road: RoadOffer) -> str:
+    by = "Kamperem" if road.vehicle == "camper" else "Samochodem"
+    return f"{by}: {leg.start.split(',')[0]} – {leg.end.split(',')[0]}"
 
 
 def _meals(text: str) -> str:

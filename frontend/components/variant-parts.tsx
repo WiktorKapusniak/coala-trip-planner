@@ -24,9 +24,21 @@ export function ExtraMoney({ variant }: { variant: Variant }) {
 export function Rating({ stay }: { stay: StayOffer }) {
   return (
     <span className="grid size-12 shrink-0 place-items-center rounded-tile bg-white text-[1.1875rem] font-semibold tracking-[-0.02em] tabular-nums shadow-[0_0_0_0.5px_rgb(0_0_0/0.14)]">
-      <span className="sr-only">{stay.rating ? "Ocena gości" : "Bez ocen gości"}</span>
-      {stay.rating ? stay.rating.toLocaleString("pl-PL") : <span aria-hidden>–</span>}
+      {stay.stay_type === "campsite" ? (
+        <Icon name="tent" size={26} weight={1.8} />
+      ) : (
+        <Score rating={stay.rating} />
+      )}
     </span>
+  );
+}
+
+function Score({ rating }: Pick<StayOffer, "rating">) {
+  return (
+    <>
+      <span className="sr-only">{rating ? "Ocena gości" : "Bez ocen gości"}</span>
+      {rating ? rating.toLocaleString("pl-PL") : <span aria-hidden>–</span>}
+    </>
   );
 }
 

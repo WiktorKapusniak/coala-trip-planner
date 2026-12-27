@@ -29,6 +29,7 @@ from app.agent.savings_tools import pressed_saving
 from app.agent.state import (
     Age,
     BriefChanges,
+    Camper,
     Car,
     HiredCar,
     Near,
@@ -212,6 +213,7 @@ class NoteEdit(BaseModel):
 
     transport: Transport | None = None
     car: Car | None = None
+    camper: Camper | None = None
     hired_car: HiredCar | None = None
     origins: Annotated[list[PlaceName], Field(min_length=1, max_length=3)] | None = None
     destination: PlaceName | None = None

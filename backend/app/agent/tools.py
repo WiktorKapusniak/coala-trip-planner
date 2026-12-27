@@ -282,7 +282,8 @@ async def show_more(what: Literal["stays", "flights"], runtime: Runtime) -> Comm
     if what == "flights" and brief.rents_car:
         pool += await _more_hires(runtime, found, pool, cards, brief, tour)
     pairs = _not_shown(what, _pairs_of(pool, brief, tour), cards)
-    if what == "stays" and not (brief.route or found.get("wider")) and not _enough(pairs, brief):
+    everywhere = brief.route or found.get("wider") or brief.transport == "camper"
+    if what == "stays" and not (everywhere or _enough(pairs, brief)):
         runtime.stream_writer({"status": "Szukam noclegów dalej od centrum"})
         nights = [(s.check_in, s.check_out) for s in min(cards, key=lambda p: p.total).stays]
         try:
@@ -724,7 +725,7 @@ def _card_line(kind: str, pair: Pair, people: int) -> str:
     parts += [_stay_line(pair.after)] if pair.after else []
     line = f"{kind}: {' + '.join(parts)}"
     if pair.road:
-        what = "the way by car" if pair.road.from_home else "fuel and tolls"
+        what = f"the way by {pair.road.vehicle}" if pair.road.from_home else "fuel and tolls"
         line += f" + {what} {pair.road.total_price:.0f} PLN"
     if pair.hire:
         line += f" + {_hire_line(pair.hire)}"
@@ -743,7 +744,7 @@ def _budget_note(kind: str, pair: Pair, brief: TripBrief) -> str | None:
     if budget is None:
         return None
     left = budget - pair.total
-    by_car = brief.transport == "car" and not pair.road
+    by_car = brief.by_road and not pair.road
     note = f"{kind}: {'within' if left >= 0 else 'OVER'} budget by {abs(left)} PLN"
     if pair.unpriced:
         rides = ", ".join(f"{r.mode} {r.start} to {r.end}" for r in pair.unpriced)
@@ -864,7 +865,9 @@ def _road_lines(road: RoadOffer | None, brief: TripBrief) -> list[str]:
         f"Fuel {road.fuel_price:.0f} PLN: {road.litres} l of {road.fuel}, "
         f"{road.consumption:g} l for 100 km. Tolls {road.fees_price:.0f} PLN: {fees or 'none'}",
     ]
-    if road.from_home and brief.car is None:
+    if road.vehicle == "camper":
+        lines += _camper_lines(road, brief)
+    elif road.from_home and brief.car is None:
         lines.append(
             "Nobody said what the car burns, so this is an average one with petrol. Say it and ask "
             "what theirs is."
@@ -877,6 +880,30 @@ def _road_lines(road: RoadOffer | None, brief: TripBrief) -> list[str]:
             "A day with more than 9 hours of driving is too much. Offer a route with a night in a "
             "town on the way, there and back, and name it."
         )
+    return lines
+
+
+def _camper_lines(road: RoadOffer, brief: TripBrief) -> list[str]:
+    lines = ["The times are those of a car, and a camper needs more. Say it once."]
+    if road.hire_price is not None:
+        what = (
+            "an ESTIMATE from Polish price lists" if road.hire_estimated else "the price they gave"
+        )
+        lines.append(
+            f"Hire of the camper {road.hire_price:.0f} PLN for {road.hire_days} days: {what}"
+        )
+    if road.hire_estimated:
+        lines.append(
+            "Nobody publishes live prices of campers. Call it an estimate and ask for the price of "
+            "a day when they have an offer."
+        )
+    if brief.camper_or_usual.consumption is None:
+        lines.append("Nobody said what it burns, so this is a usual one.")
+    lines.append(
+        "The campsites have the average price of the country in the high season, so all of them "
+        "cost the same here. Choose by the distance and what they have. They have to book and "
+        "check the season themselves."
+    )
     return lines
 
 
@@ -1048,6 +1075,7 @@ def _stay_line(offer: StayOffer) -> str:
     parts = [
         f"{offer.total_price} PLN",
         _plain(offer.name),
+        "price ESTIMATED" if offer.price_estimated else None,
         f"rating {offer.rating} ({offer.reviews or 0} reviews)" if offer.rating else "no rating",
         f"{offer.stars} stars" if offer.stars else None,
         "SHARED FLAT OR HOSTEL" if is_shared(offer) else offer.stay_type,

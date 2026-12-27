@@ -1,7 +1,13 @@
 import { money, safeUrl } from "@/lib/format";
 import { Icon } from "./icon";
 
-type Linked = { url: string; seller: string; total_price: string; currency: string };
+type Linked = {
+  url: string;
+  seller: string;
+  total_price: string;
+  currency: string;
+  price_estimated?: boolean;
+};
 
 type Props = {
   label: string;
@@ -25,6 +31,7 @@ export function OfferLink({ label, offer, price }: Props) {
           <span className="block text-note text-muted">{offer.seller}</span>
         </span>
         <span className="flex shrink-0 items-center gap-2 font-semibold tabular-nums">
+          {offer.price_estimated && "ok. "}
           {price ?? money(offer.total_price, offer.currency)}
           <Icon name="out" size={16} className="text-muted" />
         </span>

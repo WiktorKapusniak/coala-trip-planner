@@ -203,9 +203,9 @@ class _Search:
                 return False
             self.rides = pick_rides("sensible", legs, self.trip)
         self._prepare_beds(self.trip, self.rides)
-        homes = {"plane": self.trip.origins, "car": self.trip.origins[:1], "own": [""]}[
-            self.trip.transport
-        ]
+        homes = {"plane": self.trip.origins, "own": [""]}.get(
+            self.trip.transport, self.trip.origins[:1]
+        )
         found = await asyncio.gather(
             *(self._flight(self._from(home)) for home in homes), return_exceptions=True
         )
@@ -432,7 +432,7 @@ class _Search:
 
     async def _rides(self, trip: TripBrief) -> list[RideOffer] | None:
         """The rides they have now, and a question only about two towns that are new neighbours."""
-        if (trip.transport == "car" or trip.rents_car) and trip.route:
+        if (trip.by_road or trip.rents_car) and trip.route:
             road, _ = await find_road(self.engine, trip)
             if road:
                 return [ride for [ride] in rides_on(road)]

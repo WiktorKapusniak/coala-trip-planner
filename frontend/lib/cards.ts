@@ -13,6 +13,7 @@ const STAGE_NAMES: Record<Stage, string> = {
 const VARIANTS: Record<Transport, string> = {
   plane: STAGE_NAMES.proposal,
   car: "Droga i noclegi",
+  camper: "Droga i kempingi",
   own: "Noclegi",
 };
 

@@ -11,6 +11,7 @@ from app.search.airports import airports_of, distance_km, km_to, located
 from app.search.places import Place, PlaceResolver, country_key
 from app.search.providers.base import ProviderError
 from app.search.providers.beaches import Beaches, Point, distance, nearest
+from app.search.providers.campsites import Campsites
 from app.search.providers.kiwi import KiwiFlights, around
 from app.search.providers.octotrip import OctoTrip
 from app.search.providers.serpapi import SerpApiFlights, only_low_cost
@@ -99,6 +100,7 @@ class SearchEngine:
         rides: RideSearch | None = None,
         roads: RoadSearch | None = None,
         hire: OctoTrip | None = None,
+        campsites: Campsites | None = None,
     ) -> None:
         self._places = places
         self._kiwi = kiwi
@@ -109,7 +111,7 @@ class SearchEngine:
         self._tours = tours
         self._sights = sights
         self._rides = rides or RideSearch(places, kiwi)
-        self._roads, self._hire = roads, hire
+        self._roads, self._hire, self._campsites = roads, hire, campsites
 
     async def sight(self, name: str, town: str) -> Sight:
         """When a museum or another sight is open. Empty when nobody knows."""
@@ -474,19 +476,24 @@ class SearchEngine:
     async def stays(self, query: StayQuery, around: Point | None = None) -> StayResults:
         """`around` moves the search from the middle of the city to another point."""
         place = await self._places.resolve(query.destination)
+        if query.camping:
+            return await self._campsites_near(query, place)
         middle = replace(place, latitude=around[0], longitude=around[1]) if around else place
         offers, confirmed = await self._trivago.search(query, middle)
         offers.sort(key=lambda o: o.total_price)
-        for offer in offers:
-            offer.city = query.destination
-            if (here := _where(offer)) and place.latitude is not None:
-                offer.centre_m = nearest(here, [(place.latitude, place.longitude)])
-                offer.location_hint = _location(offer, place)
+        _locate(offers, query, place)
         return StayResults(
             offers=offers[:MAX_STAYS],
             price_floor_confirmed=confirmed,
             airbnb_url=airbnb_url(query, place),
         )
+
+    async def _campsites_near(self, query: StayQuery, place: Place) -> StayResults:
+        if self._campsites is None:
+            raise ProviderError("Wyszukiwanie kempingów jest wyłączone")
+        offers = await self._campsites.search(query, place)
+        _locate(offers, query, place)
+        return StayResults(offers=offers, price_floor_confirmed=True)
 
     async def beaches(self, destination: str) -> list[Point]:
         """Points along the beaches around a city, those next to the centre first.
@@ -566,6 +573,14 @@ def measure_beach(offers: list[StayOffer], beaches: list[Point]) -> None:
     for offer in offers:
         if here := _where(offer):
             offer.beach_m = nearest(here, beaches)
+
+
+def _locate(offers: list[StayOffer], query: StayQuery, place: Place) -> None:
+    for offer in offers:
+        offer.city = query.destination
+        if (here := _where(offer)) and place.latitude is not None:
+            offer.centre_m = nearest(here, [(place.latitude, place.longitude)])
+            offer.location_hint = _location(offer, place)
 
 
 def _location(stay: StayOffer, place: Place) -> str:

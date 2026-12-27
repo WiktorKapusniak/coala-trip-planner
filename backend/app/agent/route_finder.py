@@ -70,7 +70,7 @@ async def find_route_offers(engine: SearchEngine, brief: TripBrief, report: Repo
             return Found(warnings=warnings)
     # Everything below is about these exact days.
     trip = brief.model_copy(update=dates_from(start, route))
-    if brief.transport == "car" or brief.rents_car:
+    if brief.by_road or brief.rents_car:
         report("Liczę drogę autem, paliwo i opłaty")
     else:
         report("Porównuję pociągi, autobusy, promy i loty między miastami")
@@ -437,13 +437,16 @@ async def _stays_in(
     here = brief.model_copy(update={"destination": city, "route": []})
     beaches, unknown = await find_beaches(engine, here)
     wishes: list[Wish] = [(dates, None, None, None) for dates in nights]
-    wishes += [wish for dates in nights for wish in better_stays(dates)]
-    if beaches:
+    # A question about campsites has no rating to ask for.
+    if brief.transport != "camper":
+        wishes += [wish for dates in nights for wish in better_stays(dates)]
+    if beaches and brief.transport != "camper":
         wishes += [(dates, "8.0", None, beaches[0]) for dates in nights]
     async with StaySearch(engine, here) as asked:
         stays, _, warnings = await ask_stays(asked, wishes, required=False)
     if not stays:
-        warnings.append(f"Brak noclegów: {city}")
+        what = "kempingów" if brief.transport == "camper" else "noclegów"
+        warnings.append(f"Brak {what}: {city}")
     measure_beach(stays, beaches)
     return stays, [*warnings, *unknown]
 

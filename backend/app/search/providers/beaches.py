@@ -1,30 +1,19 @@
-"""Where the beaches are, from OpenStreetMap. Free and without a key, but often busy."""
+"""Where the beaches are, from OpenStreetMap."""
 
 import asyncio
-import logging
 from math import cos, hypot, radians
 from typing import Any
 
 import httpx
 
 from app.search.places import Place
-from app.search.providers.base import ProviderError
+from app.search.providers.overpass import ask_overpass
 
-# The same data on two public servers. When the first one is busy, the other usually is not.
-SERVERS = (
-    "https://overpass-api.de/api/interpreter",
-    "https://overpass.private.coffee/api/interpreter",
-)
-ROUNDS = 4
 RADIUS = 12_000  # metres
-# The servers refuse a client without a name.
-HEADERS = {"User-Agent": "travel-app/1.0"}
 QUERY = "[out:json][timeout:10];nwr[natural=beach](around:{radius},{lat},{lon});out geom qt 500;"
 METRES_PER_DEGREE = 111_320
 
 Point = tuple[float, float]  # latitude, longitude
-
-log = logging.getLogger(__name__)
 
 
 class Beaches:
@@ -45,19 +34,9 @@ class Beaches:
 
     async def _ask(self, place: Place) -> list[Point]:
         query = QUERY.format(radius=RADIUS, lat=place.latitude, lon=place.longitude)
-        # A busy server refuses at once and may agree a moment later.
-        for number, server in enumerate(SERVERS * ROUNDS):
-            if number:
-                await asyncio.sleep(self._pause)
-            try:
-                response = await self._client.post(
-                    server, data={"data": query}, headers=HEADERS, timeout=6
-                )
-                response.raise_for_status()
-                return [p for e in response.json()["elements"] for p in _points(e)]
-            except (httpx.HTTPError, ValueError, KeyError) as error:
-                log.info("Beaches: %s does not answer: %s", server, type(error).__name__)
-        raise ProviderError("Nie udało się sprawdzić odległości od plaży")
+        problem = "Nie udało się sprawdzić odległości od plaży"
+        elements = await ask_overpass(self._client, query, self._pause, problem)
+        return [point for element in elements for point in _points(element)]
 
 
 def _points(element: dict[str, Any]) -> list[Point]:

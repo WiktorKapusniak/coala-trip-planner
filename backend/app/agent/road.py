@@ -1,9 +1,10 @@
-"""The way in their own car, from home to every stop and back home, or in a hired one between the
-stops, with what it costs."""
+"""The way in their own car or a camper, from home to every stop and back home, or in a hired car
+between the stops, with what it costs."""
 
 import logging
 import math
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
+from decimal import Decimal
 
 from app.agent.state import TripBrief
 from app.search.engine import SearchEngine
@@ -14,6 +15,10 @@ from app.search.schemas import RideOffer, RoadOffer, RoadQuery
 LEAVE, HOME_BY = time(7), time(22)
 # A break of a quarter of an hour after every two hours.
 WITH_BREAKS = 1.125
+# PLN with VAT for a day of a camper for four or five people, hired in Poland. The middle of
+# 680-850 net in July and August and of 400-550 net in other months, from January 2026:
+# https://kb.pl/cenniki/uslugi/cennik-wynajmu-kampera-w-sezonie-i-poza-nim/
+HIGH_SEASON, LOW_SEASON = 940, 585
 NO_ROAD = "Nie udało się policzyć kosztu drogi autem, więc suma go nie zawiera"
 
 log = logging.getLogger(__name__)
@@ -27,26 +32,51 @@ def road_query(trip: TripBrief) -> RoadQuery:
     if trip.rents_car:
         # Nobody knows what the hired one burns, so it is an average car.
         return RoadQuery(stops=[stop.city for stop in trip.route], days=days[1:])
+    camper = trip.transport == "camper"
     car = trip.car_or_usual
     return RoadQuery(
         home=trip.origins[0],
         stops=[stop.city for stop in trip.route] or [trip.destination],
         days=[*days, trip.return_date],
-        fuel=car.fuel,
-        consumption=car.litres,
+        fuel="diesel" if camper else car.fuel,
+        consumption=trip.camper_or_usual.litres if camper else car.litres,
+        vehicle="camper" if camper else "car",
     )
 
 
 async def find_road(engine: SearchEngine, trip: TripBrief) -> tuple[RoadOffer | None, list[str]]:
     """Nothing without a car, or with a hired one in a single place: nobody knows where they will
     drive. A silent source is a warning: the stays are still worth showing."""
-    if trip.transport != "car" and not (trip.rents_car and trip.route):
+    if not trip.by_road and not (trip.rents_car and trip.route):
         return None, []
     try:
-        return await engine.road(road_query(trip)), []
+        road = await engine.road(road_query(trip))
+        return with_camper_hire(road, trip), []
     except ProviderError as error:
         log.warning("The cost of a road is not known: %r", error)
         return None, [NO_ROAD]
+
+
+def with_camper_hire(road: RoadOffer, trip: TripBrief) -> RoadOffer:
+    """Adds the hire of a camper, from the morning they leave to the morning after they are back."""
+    camper = trip.camper_or_usual
+    if trip.transport != "camper" or not camper.hired:
+        return road
+    count = (trip.return_date - trip.departure_date).days + 1
+    days = [trip.departure_date + timedelta(days=n) for n in range(count)]
+    price = sum(camper.price_per_day or usual_hire(day) for day in days)
+    return road.model_copy(
+        update={
+            "hire_price": Decimal(price),
+            "hire_days": count,
+            "hire_estimated": camper.price_per_day is None,
+            "total_price": road.total_price + price,
+        }
+    )
+
+
+def usual_hire(day: date) -> int:
+    return HIGH_SEASON if day.month in (7, 8) else LOW_SEASON
 
 
 def rides_on(road: RoadOffer) -> list[list[RideOffer]]:

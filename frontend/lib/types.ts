@@ -41,9 +41,18 @@ export type FlightOffer = Offer & {
   }[];
 };
 
-export type StayType = "hotel" | "aparthotel" | "apartment" | "guesthouse" | "hostel" | "resort";
+export type StayType =
+  | "hotel"
+  | "aparthotel"
+  | "apartment"
+  | "guesthouse"
+  | "hostel"
+  | "resort"
+  | "campsite";
 
 export type StayOffer = Offer & {
+  /** Which source knows it. */
+  provider: string;
   name: string;
   city?: string | null;
   /** Missing in offers saved before this field, null when the source does not say. */
@@ -58,6 +67,8 @@ export type StayOffer = Offer & {
   beach_m?: number | null;
   image_url: string | null;
   conditions: string[];
+  /** The average price of the country, because nobody sells the campsite online. */
+  price_estimated?: boolean;
 };
 
 export type RideMode = "plane" | "train" | "bus" | "ferry" | "car";
@@ -90,6 +101,11 @@ export type RoadLeg = { start: string; end: string; day: string; km: number; min
 export type RoadOffer = Offer & {
   /** False in a hired car: only the way between the stops. Missing in older offers. */
   from_home?: boolean;
+  vehicle?: "car" | "camper";
+  /** Only a hired camper, and it is in `total_price`. */
+  hire_price?: string | null;
+  hire_days?: number | null;
+  hire_estimated?: boolean;
   legs: RoadLeg[];
   km: number;
   minutes: number;
@@ -251,6 +267,7 @@ export type Idea = {
   road_km?: number | null;
   road_minutes?: number | null;
   hire_price?: string | null;
+  camper?: boolean;
   /** They want a car there, but its price is not known and not in the total. */
   hire_missing?: boolean;
   stay_price: string;
@@ -290,6 +307,7 @@ export type RouteCard = {
   way_there?: RoadLeg | null;
   way_home?: RoadLeg | null;
   hire_price?: string | null;
+  camper?: boolean;
   hire_missing?: boolean;
   stay_price: string;
   total_price: string;
@@ -357,7 +375,7 @@ export type Entry = {
 };
 
 /** "own" is a train or a coach they arrange themselves, so only the stays are looked for. */
-export type Transport = "plane" | "car" | "own";
+export type Transport = "plane" | "car" | "camper" | "own";
 
 /** A car hired where they land. Only when they fly. */
 export type HiredCar = "no" | "any" | "automatic";
@@ -368,9 +386,19 @@ export type Car = {
   consumption: number | null;
 };
 
+/** A camper for a trip from home, their own or hired. */
+export type Camper = {
+  hired: boolean;
+  /** Litres of diesel for 100 km. Null means the usual ones. */
+  consumption: number | null;
+  /** From an offer they have. Null means an estimate. */
+  price_per_day: number | null;
+};
+
 export type Brief = {
   transport: Transport;
   car: Car | null;
+  camper: Camper | null;
   hired_car: HiredCar;
   origins: string[];
   destination: string | null;
@@ -428,7 +456,7 @@ export type NoteEdit = Partial<
     | "budget"
     | "budget_per_person"
   >
-> & { car?: Car; forget?: "budget"[] };
+> & { car?: Car; camper?: Camper; forget?: "budget"[] };
 
 /** The cards that have their own place next to the conversation. */
 export type Stage = "ideas" | "routes" | "proposal" | "savings" | "tours" | "plan";

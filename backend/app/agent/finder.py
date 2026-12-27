@@ -229,7 +229,7 @@ async def find_offers(
             # Trivago needs about eight seconds for a new city and dates, whatever we ask. The
             # flights almost always keep the dates from the note, so do not wait for them.
             for nights in _blocks([None], brief, tour):
-                for wish in [(nights, None, None, None), *([] if tour else better_stays(nights))]:
+                for wish in [(nights, None, None, None), *_better(brief, tour, [nights])]:
                     stays.ask(wish)
         try:
             return await _find_offers(engine, brief, stays, beaches, road, report, tour)
@@ -281,7 +281,7 @@ async def _find_offers(
     # a tour that would be two dozen searches, so there they wait until the best dates are known.
     (stays, airbnb_url, problems), (better, _, more_problems) = await asyncio.gather(
         ask_stays(asked, [(d, None, None, None) for d in nights]),
-        ask_stays(asked, [] if tour else _all_better(nights, shore), required=False),
+        ask_stays(asked, _better(brief, tour, nights, shore), required=False),
     )
     warnings += problems + more_problems
     stays = unique_stays([*stays, *better])
@@ -399,6 +399,13 @@ def _date_options(air: Flights, brief: TripBrief, tour: TourOffer | None) -> lis
 def better_stays(dates: Dates, around: Point | None = None) -> list[Wish]:
     """Stays for the sensible and the comfortable variant."""
     return [(dates, "8.0", None, around), (dates, "8.5", 4, around)]
+
+
+def _better(
+    brief: TripBrief, tour: TourOffer | None, nights: list[Dates], shore: Point | None = None
+) -> list[Wish]:
+    """Nothing for a camper: there are no ratings of campsites to ask for."""
+    return [] if tour or brief.transport == "camper" else _all_better(nights, shore)
 
 
 def _all_better(nights: list[Dates], shore: Point | None) -> list[Wish]:
@@ -547,7 +554,7 @@ async def ask_stays(
             warnings.append(str(answer))
         else:
             raise answer
-    if required and url is None:
+    if required and not any(isinstance(answer, StayResults) for answer in answers):
         raise ProviderError("; ".join(dict.fromkeys(warnings)))
     return unique_stays(offers), url, warnings
 
@@ -659,6 +666,9 @@ def suggest(pairs: list[Pair], brief: TripBrief) -> dict[str, Pair]:
     if not pairs:
         return {}
     chosen = {"cheapest": min(pairs, key=lambda p: p.likely_total)}
+    if brief.transport == "camper":
+        # All campsites have the same average price and no ratings: nothing makes one better.
+        return chosen
     for kind in ("sensible", "comfortable"):
         if best := best_left(kind, pairs, chosen.values(), brief):
             chosen[kind] = best

@@ -316,6 +316,24 @@ when they fly:
 - Without a price the card says that the sum leaves the hire out. "Zbij cenę" compares only trips that
   have the same parts in the sum.
 
+**A camper.** With `transport: camper` the way is counted like in their own car, with 11 l of diesel
+per 100 km and the tolls of a van, and the stays are campsites within 30 km:
+
+- [BuscaTuCamping](https://www.buscatucamping.com/conector-ia) knows them in Spain, France, Germany,
+  Italy, Switzerland, Portugal, Morocco and Andorra. It is free, without a key, and says which are
+  open on the first night. `USE_BUSCATUCAMPING=false` switches it off. Elsewhere, or when it does
+  not answer, they come from OpenStreetMap, which seldom knows the season.
+  Its servers are often busy. Then the card has a campsite to choose on Google Maps.
+- Neither gives a price for the dates, so a night costs the average of the country from an analysis
+  of PiNCAMP for the high season of 2026 (`A_NIGHT` in `app/search/providers/campsites.py`). All
+  campsites in a town cost the same then, so there is one variant with the nearest open one.
+- Nobody publishes live prices of campers in Europe without a contract. A day of the hire is an
+  estimate from a Polish price list: 940 zł in July and August and 585 zł in other months
+  (`HIGH_SEASON` and `LOW_SEASON` in `app/agent/road.py`). A price from an offer, written in the
+  note, replaces it.
+- The card, the PDF and the agent call both an estimate. Both are in the sum: without them a camper
+  would look cheap next to a hotel. The driving time is that of a car.
+
 ## Photos of places
 
 `GET /api/photos?place=Katania, Włochy` gives one photo of a city, and with `&near=...` a photo of a

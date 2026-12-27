@@ -90,7 +90,11 @@ def cautions(pair: Pair, people: int = 1) -> list[str]:
     if pair.hire:
         found += _hire_cautions(pair.hire)
     if pair.road:
-        if pair.road.from_home and people > SEATS:
+        if pair.road.hire_estimated or any(stay.price_estimated for stay in pair.stays):
+            what = ["wynajem kampera"] if pair.road.hire_estimated else []
+            what += ["kempingi"] if any(stay.price_estimated for stay in pair.stays) else []
+            found.append(f"szacunek, nie oferta: {' i '.join(what)}")
+        if pair.road.from_home and pair.road.vehicle == "car" and people > SEATS:
             found.append(f"koszt drogi dla jednego auta, a jedzie {people} osób")
         # The way back is mostly the same, and one line about it is enough.
         found += dict.fromkeys(_long_drive(leg) for leg in pair.road.legs if leg.minutes > LONG_DAY)
@@ -143,6 +147,8 @@ def _town(city: str) -> str:
 
 
 def _stay_cautions(stay: StayOffer, people: int) -> list[str]:
+    if stay.stay_type == "campsite":
+        return []
     found = []
     if is_shared(stay):
         found.append("hostel albo wspólne mieszkanie")

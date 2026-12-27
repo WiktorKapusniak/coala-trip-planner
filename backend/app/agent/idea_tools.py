@@ -18,7 +18,12 @@ from app.search.providers.base import ProviderError
 # A mark on a place whose price was checked for another note.
 OLD = "old"
 # What the rough prices hold besides the stay.
-WAY = {"plane": "flight and ", "car": "fuel, tolls and ", "own": ""}
+WAY = {
+    "plane": "flight and a stay rated 8.0 or more",
+    "car": "fuel, tolls and a stay rated 8.0 or more",
+    "camper": "fuel, tolls, hire of the camper and the average price of a campsite",
+    "own": "a stay rated 8.0 or more",
+}
 # Prices move by a few złoty all the time.
 SAME_PRICE = 30
 
@@ -90,8 +95,8 @@ asked for cheap.
     seen = places_shown(runtime.state)
     async with runtime.context.sessions() as session:
         known = await load_profile(session, runtime.context.user_key)
-    way = "flight, hired car and " if trip.rents_car else WAY[trip.transport]
-    lines = [f"Rough prices for {_people(trip)}, {way}a stay rated 8.0 or more:"]
+    way = f"hired car, {WAY['plane']}" if trip.rents_car else WAY[trip.transport]
+    lines = [f"Rough prices for {_people(trip)}, {way}:"]
     for idea in found:
         number = f"D{len(ideas) + 1}"
         ideas[number] = idea.model_dump(mode="json")
@@ -261,7 +266,7 @@ def _line(idea: Idea, trip: TripBrief) -> str:
             f"{idea.road_price:.0f} PLN"
         )
     if idea.hire_price is not None:
-        parts.append(f"hired car {idea.hire_price:.0f} PLN")
+        parts.append(f"hire of the {'camper' if idea.camper else 'car'} {idea.hire_price:.0f} PLN")
     elif trip.rents_car:
         parts.append("price of a hired car NOT KNOWN, so not in the sum")
     parts += [f"stay {idea.stay_price:.0f} PLN", f"together {idea.total_price:.0f} PLN"]

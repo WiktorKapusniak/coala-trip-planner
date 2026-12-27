@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { ApiError } from "@/lib/api";
 import { when, type FactKey } from "@/lib/brief";
-import { HIRED, TRANSPORTS } from "@/lib/road";
+import { HIRED, isByRoad, TRANSPORTS } from "@/lib/road";
 import type { Brief, NoteEdit, Transport } from "@/lib/types";
 import { Button } from "./button";
+import { CamperFields } from "./camper-fields";
 import { CarFields } from "./car-fields";
 import { Dialog } from "./dialog";
 import { Choice, citiesOf, Field, PeopleFields } from "./fields";
@@ -86,7 +87,7 @@ function Fields({ fact, brief, edit, onChange }: FieldsProps) {
       return (
         <Origins
           cities={brief.origins}
-          byCar={brief.transport === "car"}
+          byCar={isByRoad(brief.transport)}
           onChange={(origins) => onChange({ origins })}
         />
       );
@@ -108,7 +109,8 @@ function Fields({ fact, brief, edit, onChange }: FieldsProps) {
 
 const ABOUT: Record<Transport, string> = {
   plane: "Porównam loty i noclegi.",
-  car: "Policzę całą drogę z domu i z powrotem: kilometry, paliwo, winiety i opłaty.",
+  car: "Własnym autem. Policzę całą drogę z domu i z powrotem: kilometry, paliwo, winiety i opłaty.",
+  camper: "Policzę drogę z domu i z powrotem, a zamiast hoteli poszukam kempingów.",
   own: "Pociąg albo autokar we własnym zakresie. Poszukam tylko noclegów.",
 };
 
@@ -136,6 +138,12 @@ function TransportFields({ brief, edit, onChange }: Omit<FieldsProps, "fact">) {
             Od lądowania do lotu powrotnego. Na trasie przez kilka miejsc doliczę paliwo i opłaty.
           </p>
         </div>
+      )}
+      {transport === "camper" && (
+        <CamperFields
+          camper={edit.camper ?? brief.camper}
+          onChange={(camper) => onChange({ transport, camper })}
+        />
       )}
       {transport === "car" && (
         <CarFields car={edit.car ?? brief.car} onChange={(car) => onChange({ transport, car })} />

@@ -16,7 +16,7 @@ from app.search.airports import located
 from app.search.cache import TimedCache
 from app.search.places import Place
 from app.search.providers.base import ProviderError
-from app.search.schemas import Fuel
+from app.search.schemas import Fuel, Vehicle
 
 NAME = "openvan"
 SELLER = "OpenVan.camp"
@@ -25,6 +25,7 @@ API = "https://openvan.camp/api"
 # The prices of fuel change every day.
 KEEP_SECONDS = 6 * 3600
 FUELS = {"petrol": "gasoline", "diesel": "diesel", "lpg": "lpg"}
+CLASSES: dict[Vehicle, str] = {"car": "car", "camper": "van"}
 # A country behind the sea. Without a ferry, a bridge or a tunnel on the list something is missing.
 ISLANDS = {"CY", "GB", "IE", "IS", "MT"}
 CROSSINGS = {"ferry", "bridge", "tunnel"}
@@ -93,21 +94,21 @@ class OpenVan:
 
         return await self._once(("drive", *ends, fuel, consumption), ask)
 
-    async def tolls(self, start: Place, end: Place) -> Tolls:
+    async def tolls(self, start: Place, end: Place, vehicle: Vehicle = "car") -> Tolls:
         ends = _ends(start, end)
 
         async def ask() -> Tolls:
-            found = await self._tolls(ends)
+            found = await self._tolls(ends, vehicle)
             if found.partial:
                 # It sometimes knows the tolls of the same road only in the other direction.
-                back = await self._tolls(ends[::-1])
+                back = await self._tolls(ends[::-1], vehicle)
                 found = min(found, back, key=lambda t: (t.partial, len(t.unchecked)))
             return found
 
-        return await self._once(("tolls", *ends), ask)
+        return await self._once(("tolls", *ends, vehicle), ask)
 
-    async def _tolls(self, ends: list[str]) -> Tolls:
-        params = {"waypoints": "|".join(ends), "vehicle_class": "car"}
+    async def _tolls(self, ends: list[str], vehicle: Vehicle) -> Tolls:
+        params = {"waypoints": "|".join(ends), "vehicle_class": CLASSES[vehicle]}
         return read_tolls(await self._get("GET", "tolls/route", params=params))
 
     async def _once[T](self, key: tuple[Any, ...], ask: Callable[[], Awaitable[T]]) -> T:
