@@ -29,12 +29,8 @@ export function HireDetails({ hire }: { hire: HireOffer }) {
     hire.electric && "elektryczne",
     gearbox(hire.automatic),
     seatsOf(hire.seats),
-    hire.km_limit
-      ? `limit ${hire.km_limit} km`
-      : hire.km_known
-        ? "bez limitu kilometrów"
-        : "limit kilometrów sprawdź u sprzedawcy",
-    hire.free_cancellation && "bezpłatne odwołanie",
+    hire.unlimited_km ? "bez limitu kilometrów" : "limit kilometrów sprawdź u sprzedawcy",
+    hire.free_cancellation && "bezpłatne odwołanie, zwrot jako środki w DiscoverCars",
   ];
   return (
     <section
@@ -46,8 +42,15 @@ export function HireDetails({ hire }: { hire: HireOffer }) {
       </h3>
       <p className="mt-1 text-pretty text-soft">{about.filter(Boolean).join(", ")}</p>
       <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 border-t border-line pt-3">
+        <Row name="Firma">
+          {hire.seller}
+          {hire.rating &&
+            `, ocena ${hire.rating.toLocaleString("pl-PL")}` +
+              (hire.reviews ? ` (${plural(hire.reviews, "opinia", "opinie", "opinii")})` : "")}
+        </Row>
         <Row name="Odbiór">
           {day(hire.start)}, {time(hire.start)}, {hire.pickup_place}
+          {hire.desk_hours && `, czynne ${hire.desk_hours}`}
         </Row>
         <Row name="Zwrot">
           {day(hire.end)}, {time(hire.end)}, {hire.dropoff_place}
@@ -85,8 +88,17 @@ export function HireDetails({ hire }: { hire: HireOffer }) {
         </div>
       )}
       <p className="mt-2 text-note text-pretty text-muted">
-        Cena z OctoTrip dla kierowcy w wieku 30 lat. Odnośnik jest partnerski, cena się od tego nie
-        zmienia. Ubezpieczenie sprawdź przed rezerwacją.
+        Cena z{" "}
+        <a
+          href="https://carrentalbrain.com/"
+          target="_blank"
+          rel="noreferrer"
+          className="underline underline-offset-2"
+        >
+          Car Rental Brain
+        </a>{" "}
+        dla kierowcy w wieku 30 lat, rezerwacja w DiscoverCars. Odnośnik jest partnerski, cena się od
+        tego nie zmienia. Ubezpieczenie sprawdź przed rezerwacją.
       </p>
     </section>
   );

@@ -49,9 +49,9 @@ class Settings(BaseSettings):
     ferryhopper_mcp_url: str = "https://mcp.ferryhopper.com/mcp"
     # Kilometres, fuel and tolls of a trip by car. USE_OPENVAN=false switches it off.
     use_openvan: bool = True
-    # Off: its server turns this app away until its owner agrees.
-    use_octotrip: bool = False
-    octotrip_mcp_url: str = "https://mcp.octotrip.app/rental-cars/mcp"
+    # Prices of hired cars. USE_CAR_RENTAL_BRAIN=false switches them off.
+    use_car_rental_brain: bool = True
+    car_rental_brain_mcp_url: str = "https://app.carrentalbrain.com/mcp"
     # Campsites for a camper. Without it they come from OpenStreetMap alone.
     use_buscatucamping: bool = True
     campsites_mcp_url: str = "https://www.buscatucamping.com/mcp-guia"

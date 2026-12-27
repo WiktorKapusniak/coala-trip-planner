@@ -214,7 +214,7 @@ async def _price(
     if nights is None:
         raise ValueError("a night on the way leaves no night at one of the stops: give it more")
     (hires, no_car), *stays = await asyncio.gather(
-        find_hires(engine, trip, flights[:1], road),
+        find_hires(engine, trip, flights[:1]),
         *(_stay(engine, trip, s.city, *dates) for s, dates in zip(stops, nights, strict=True)),
     )
     hire = hires[0] if hires else None
