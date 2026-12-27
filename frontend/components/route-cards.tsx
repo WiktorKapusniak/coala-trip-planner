@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { checkedAt, cityOf, days, money, plural, routeOf } from "@/lib/format";
+import { checkedAt, cityOf, days, plural, roughMoney, routeOf } from "@/lib/format";
 import { MODES } from "@/lib/route";
 import type { Photo as PhotoData, RouteCard, Routes } from "@/lib/types";
 import { usePhoto } from "@/lib/use-photo";
@@ -127,11 +127,11 @@ function Route({ card, place, chosen, main, busy, onChoose, onPhoto }: RouteProp
       </div>
 
       <div className="flex flex-col border-t border-line px-5 pt-3 pb-5 lg:px-4.5 lg:pb-4">
-        <p className="text-head font-semibold tabular-nums">ok. {rough(card.total_price)}</p>
+        <p className="text-head font-semibold tabular-nums">ok. {roughMoney(card.total_price)}</p>
         <p className="text-small text-pretty text-soft tabular-nums">
           {days(card.departure, card.back)}
-          {card.flight_price && `, loty ${rough(card.flight_price)}`}, noclegi{" "}
-          {rough(card.stay_price)}
+          {card.flight_price && `, loty ${roughMoney(card.flight_price)}`}, noclegi{" "}
+          {roughMoney(card.stay_price)}
         </p>
         {card.over_budget && (
           <p className="mt-1.5 flex items-center gap-2 text-small font-semibold">
@@ -165,6 +165,3 @@ function photoPlaces(cards: RouteCard[]): string[] {
   }
   return used;
 }
-
-/** A rough price should not look exact: 1337 -> 1340 zł. */
-const rough = (price: string) => money(Math.round(Number(price) / 10) * 10);

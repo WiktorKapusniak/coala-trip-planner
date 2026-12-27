@@ -1,17 +1,17 @@
 import asyncio
 import logging
 import re
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal
 from math import cos, radians
 from urllib.parse import quote, urlencode
 
-from app.search.airports import airports_of, distance_km
+from app.search.airports import airports_of, distance_km, km_to, located
 from app.search.places import Place, PlaceResolver, country_key
 from app.search.providers.base import ProviderError
 from app.search.providers.beaches import Beaches, Point, distance, nearest
-from app.search.providers.kiwi import KiwiFlights
+from app.search.providers.kiwi import KiwiFlights, around
 from app.search.providers.serpapi import SerpApiFlights, only_low_cost
 from app.search.providers.sights import Sight, Sights
 from app.search.providers.skiplagged import SkiplaggedFlights
@@ -52,10 +52,26 @@ SEPARATE_PRICE = Decimal("0.97")
 GOOGLE_AIRPORTS = 7
 # Further than this a return ticket is much cheaper than two one-way ones.
 LONG_FLIGHT_KM = 4000
+# How far somebody may go to a cheaper airport: three or four hours by train.
+OTHER_AIRPORT_KM = 350
+# Over the border only these, because people from Poland do go there. The circle around Gdańsk has
+# Sweden in it as well.
+FOREIGN_AIRPORTS = {"BER", "PRG", "VIE", "BTS", "OSR"}
 # The nearest one is enough to choose the days, and the calendar allows few questions.
 CALENDAR_AIRPORTS = 1
 
 log = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class NearbyFare:
+    """A flight from, or home to, an airport in another town than theirs."""
+
+    city: str  # in English
+    country: str | None
+    airport: str
+    km: int  # from home in a straight line
+    flight: FlightOffer
 
 
 class SearchEngine:
@@ -139,6 +155,42 @@ class SearchEngine:
             if found.flight.total_price < best.flight.total_price:
                 cities[found.city, found.country] = found
         return sorted(cities.values(), key=lambda c: c.flight.total_price)
+
+    async def fares(self, query: FlightQuery) -> list[FlightOffer]:
+        """The cheapest easy flights in a long time, such as half a year, from one question."""
+        origin, destination = await asyncio.gather(
+            self._places.resolve(query.origins[0]), self._places.resolve(query.destination)
+        )
+        return [found.flight for found in await self._kiwi.fares(query, origin, destination)]
+
+    async def fares_nearby(
+        self, query: FlightQuery, homes: list[str], back: bool = False
+    ) -> list[NearbyFare]:
+        """The cheapest easy flights from airports a few hours away from the first of `homes`,
+        without those that the others already have. With `back` the query is about the way home."""
+        end, *towns = await asyncio.gather(
+            self._places.resolve(query.origins[0] if back else query.destination),
+            *(self._places.resolve(name) for name in homes),
+        )
+        home = located(towns[0])
+        if home.latitude is None:
+            return []
+        circle = around(home, OTHER_AIRPORT_KM)
+        found = await self._kiwi.fares(query, *((end, circle) if back else (circle, end)))
+        theirs = {code for town in towns for code in airports_of(town)}
+        # A note may hold only the code of an airport. Everybody here starts from Poland then.
+        country = country_key(home.country or "Poland")
+        fares = []
+        for one in found:
+            leg = one.flight.outbound
+            code = leg[-1].to_airport if back else leg[0].from_airport
+            where = (one.city, one.country) if back else (one.from_city, one.from_country)
+            km = km_to(code, home)
+            if km is None or code in theirs:
+                continue
+            if country_key(where[1]) == country or code in FOREIGN_AIRPORTS:
+                fares.append(NearbyFare(*where, code, round(km), one.flight))
+        return fares
 
     async def flights(
         self, query: FlightQuery, compare: bool = True, google: bool = True

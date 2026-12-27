@@ -6,6 +6,7 @@ domain): large and medium ones with an IATA code.
 
 import csv
 import re
+from dataclasses import replace
 from functools import cache
 from math import asin, cos, radians, sin, sqrt
 from pathlib import Path
@@ -40,6 +41,22 @@ def is_near(code: str, place: Place) -> bool:
     if there is None or place.latitude is None or place.longitude is None:
         return True
     return distance_km((place.latitude, place.longitude), there) <= WRONG_KM
+
+
+def located(place: Place) -> Place:
+    """The same place with coordinates, when it is only the code of an airport."""
+    there = _airports().get(place.name)
+    if place.latitude is not None or there is None:
+        return place
+    return replace(place, latitude=there[0], longitude=there[1])
+
+
+def km_to(code: str, place: Place) -> float | None:
+    """How far an airport is from a city, or None when nobody knows where one of them is."""
+    there = _airports().get(code)
+    if there is None or place.latitude is None or place.longitude is None:
+        return None
+    return distance_km((place.latitude, place.longitude), there)
 
 
 def distance_km(a: tuple[float, float], b: tuple[float, float]) -> float:

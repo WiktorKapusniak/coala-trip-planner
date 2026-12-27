@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { placeOf, samePlaces, summary } from "@/lib/brief";
 import { isChoice, stagesOf, titleOf } from "@/lib/cards";
-import { cityOf, days, plural } from "@/lib/format";
+import { cityOf, days, money, plural, roughMoney } from "@/lib/format";
 import { nextSteps, searchAgain } from "@/lib/next-steps";
 import { photoOfTheDay } from "@/lib/start-photos";
 import type { Brief, ChatView, Entry, Pressed, Proposal, Stage } from "@/lib/types";
@@ -17,6 +17,7 @@ import { NextSteps } from "./next-steps";
 import { Photo } from "./photo";
 import { ProposalCards } from "./proposal-cards";
 import { RouteCards } from "./route-cards";
+import { SavingsCards } from "./savings-cards";
 import { CardsSkeleton } from "./skeletons";
 import { StartPhoto } from "./start-photo";
 import { Steps } from "./steps";
@@ -161,6 +162,21 @@ function Cards({ chat, view, entry, place }: CardsProps) {
       cards
     );
   }
+  if (entry.savings) {
+    // Offers found after these cards are for a trip that has changed.
+    const later = view.entries.slice(view.entries.indexOf(entry) + 1);
+    const current = newest && !later.some((other) => other.proposal || other.routes);
+    return (
+      <SavingsCards
+        savings={entry.savings}
+        busy={busy}
+        pressed={current && pressed && "saving" in pressed ? pressed.saving : null}
+        onChoose={
+          current ? (message, card) => send(message, { saving: card.number }) : undefined
+        }
+      />
+    );
+  }
   if (entry.tours)
     return (
       <TourCards
@@ -260,6 +276,16 @@ function headingOf(
     return {
       title: titleOf(entry),
       text: `Ceny orientacyjne za ${plural(routes.people, "osobę", "osoby", "osób")}`,
+    };
+  }
+  if (stage === "savings") {
+    const savings = entry?.savings;
+    if (!savings) return { title: "Sprawdzam, co obniży cenę", text: known };
+    const people = `za ${plural(savings.people, "osobę", "osoby", "osób")}`;
+    const now = `Teraz ok. ${roughMoney(savings.total_price)} ${people}`;
+    return {
+      title: "Jak zbić cenę",
+      text: savings.budget ? `${now}, budżet ${money(savings.budget)}` : now,
     };
   }
   // The note has no route yet when its button was just pressed.

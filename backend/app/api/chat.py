@@ -61,6 +61,7 @@ class NewMessage(BaseModel):
     tour: str | None = Field(None, pattern=r"^T\d+$")
     drop_tour: str | None = Field(None, pattern=r"^T\d+$")
     route: str | None = Field(None, pattern=r"^R\d+$")
+    saving: str | None = Field(None, pattern=r"^C\d+$")
 
 
 class AiStatus(BaseModel):
@@ -198,6 +199,7 @@ async def send_message(
         message.tour,
         message.drop_tour,
         message.route,
+        message.saving,
     ):
         yield event
 

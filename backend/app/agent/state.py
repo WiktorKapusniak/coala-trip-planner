@@ -393,6 +393,9 @@ class CoalaState(AgentState):
     # The days of the plan as the model wrote them, also when they were not saved, and which choice
     # they are for. A correction or a change then sends only the days that differ.
     draft: NotRequired[dict[str, Any]]
+    # Changes that make the trip cheaper, by number (C1), the note they are for and the places that
+    # were already checked.
+    savings: NotRequired[dict[str, Any]]
     # A variant is chosen, so what is left is the plan of the days.
     chosen: NotRequired[bool]
 
@@ -404,3 +407,16 @@ def brief_of(state: dict[str, Any]) -> TripBrief:
 def searched_part(brief: TripBrief) -> dict[str, Any]:
     """The part of the note the offers depend on. A change here makes the old ones useless."""
     return brief.model_dump(exclude={"budget", "budget_per_person", "style", "rejected"})
+
+
+def places_of(brief: TripBrief) -> list[str | None]:
+    return [stop.city for stop in brief.route] or [brief.destination]
+
+
+def savings_hint(state: dict[str, Any], trips: list[list[str | None]]) -> str | None:
+    """What the model should do when everything on the cards is over the budget. The check runs by
+    itself once for a trip, because it takes time and many questions to the sources."""
+    tried = (state.get("savings") or {}).get("tried") or []
+    if any(places in tried for places in trips):
+        return None
+    return "Everything is over the budget. Call find_savings now, before you write to the user."

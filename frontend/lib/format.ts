@@ -6,6 +6,9 @@ export function money(amount: string | number, currency = "PLN"): string {
   }).format(Number(amount));
 }
 
+/** A rough price should not look exact: 1337 -> 1340 zł. */
+export const roughMoney = (amount: string | number) => money(Math.round(Number(amount) / 10) * 10);
+
 /** "2027-05-08" -> "8 maja". The hour keeps the day right in every time zone. */
 export function day(date: string): string {
   return new Date(`${date.slice(0, 10)}T12:00:00`).toLocaleDateString("pl-PL", {

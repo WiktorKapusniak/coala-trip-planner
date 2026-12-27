@@ -15,7 +15,7 @@ from app.agent.explorer import RATING, typical
 from app.agent.period import When
 from app.agent.route import nights_of, pick_rides, shorter_order, total_nights
 from app.agent.route_finder import dates_from, find_rides, route_flights
-from app.agent.state import BriefChanges, Stop, TripBrief, brief_of
+from app.agent.state import BriefChanges, Stop, TripBrief, brief_of, savings_hint
 from app.search.engine import SearchEngine
 from app.search.providers.base import PlaceError, ProviderError
 from app.search.schemas import FlightOffer, RideMode, RideOffer, StayOffer
@@ -150,9 +150,11 @@ Their nights have to fit the trip note.
         return answer(runtime, "\n".join(["Nothing on the screen.", *lines, advice]))
     people = (brief.adults or 2) + len(brief.children_ages)
     if all(card["over_budget"] for card in cards):
+        shown_places = [[stop["city"] for stop in card["stops"]] for card in cards]
         lines.append(
-            "Every route is over the budget. Say so first, and name one change that would really "
-            "lower the cost: fewer nights, a nearer region, another month or a shorter flight."
+            savings_hint(runtime.state, shown_places)
+            or "Every route is over the budget. Say so first, and name one change that would "
+            "really lower the cost, such as a nearer region."
         )
     if brief.adults is None:
         lines.append("Two people are assumed. Ask how many will go.")
