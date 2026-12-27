@@ -281,8 +281,8 @@ async def test_calendar_chooses_the_day_when_kiwi_is_silent():
 
 async def test_rough_price_keeps_to_the_days_of_a_weekend():
     engine = RouteEngine()
-    # The cheapest day is Monday the tenth, but they leave on Thursdays, Fridays or Saturdays.
-    period = Period(first=date(2027, 5, 1), last=date(2027, 5, 14), weekend=True)
+    # The cheapest day is Monday the tenth, but a weekend starts on Thursday or Friday.
+    period = Period(first=date(2027, 5, 9), last=date(2027, 5, 16), weekend=True)
     route = [Stop(city=CPH, nights=1), Stop(city=OSL, nights=2)]
     brief = BRIEF.model_copy(
         update={
@@ -293,7 +293,7 @@ async def test_rough_price_keeps_to_the_days_of_a_weekend():
         }
     )
     _, start, _ = await route_flights(engine, brief, compare=False)
-    assert start.weekday() in brief.flight_query().start_weekdays
+    assert start == date(2027, 5, 13)
 
 
 async def test_rough_price_takes_few_questions():
