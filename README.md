@@ -25,10 +25,12 @@ Google login     └──►  PostgreSQL: trips, chats, offers                 
 - [x] **1. Search engine**: flights, stays, both together, offers saved in the database
 - [x] **2. Agent and chat**: LangChain, trip note, spending limits, offer cards, chosen variant,
   plan of the days
-- [x] **3. Accounts**: Google login by invitation, trip history and editing
-- [ ] **4. Look and PDF**: glass interface in white and yellow, mobile, PDF of the trip; the map is
-  still missing
-- [ ] **5. Extras**: Apple login, price alerts, sharing and voting
+- [x] **3. Accounts**: Google login by invitation, trip history and editing, traveller profile
+- [x] **4. Look and PDF**: photos of places, layouts for a computer and a phone, PDF of the trip
+- [x] **5. Routes and tours**: trips through several towns with trains, buses, ferries and flights
+  between them, return from another city, tours at the destination
+- [ ] **6. Internet**: the settings for Vercel, Render and Supabase are ready, nothing is online yet
+- [ ] **7. Extras**: a map, Apple login, price alerts, sharing and voting
 
 Until login is set up the app works only on your own computer.
 
