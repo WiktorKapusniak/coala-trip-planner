@@ -367,7 +367,7 @@ export type Pressed =
   | { drop_tour: string };
 
 export type Entry = {
-  role: "user" | "assistant" | "ideas" | "routes" | "proposal" | "tours" | "plan";
+  role: "user" | "assistant" | "ideas" | "routes" | "proposal" | "savings" | "tours" | "plan";
   text: string;
   ideas: Ideas | null;
   routes: Routes | null;

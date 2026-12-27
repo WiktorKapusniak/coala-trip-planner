@@ -46,6 +46,9 @@ Open <http://localhost:3000> for the chat. The server's own test page is at
 <http://localhost:8000/docs>. Saving a file reloads the running app. After changing packages or
 migrations run the command again. `-V` refreshes the installed packages; your trips stay.
 
+`scripts/deploy.sh` does this for a new version of `main`: it waits until nobody is using the chat, pulls
+the code, rebuilds what changed and checks that the app answers.
+
 ## Connect a language model
 
 Without a key the app uses a free stand-in. Its searches and prices are real, but it understands
