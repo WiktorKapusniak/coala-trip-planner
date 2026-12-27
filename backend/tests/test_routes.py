@@ -7,6 +7,7 @@ import pytest
 from langchain_core.messages import AIMessage, ToolMessage
 
 from app.agent.finder import Pair
+from app.agent.period import Period
 from app.agent.plan_tools import PlanDay
 from app.agent.route import nights_of, pick_rides, shorter_order, usable_rides
 from app.agent.route_finder import find_route_offers, route_flights
@@ -276,6 +277,23 @@ async def test_calendar_chooses_the_day_when_kiwi_is_silent():
     # Later is cheaper here, and the last day that may be chosen is five days after the note.
     assert start == START + 5 * DAY
     assert {f.provider for f in flights} == {"google_flights"}
+
+
+async def test_rough_price_keeps_to_the_days_of_a_weekend():
+    engine = RouteEngine()
+    # The cheapest day is Monday the tenth, but they leave on Thursdays, Fridays or Saturdays.
+    period = Period(first=date(2027, 5, 1), last=date(2027, 5, 14), weekend=True)
+    route = [Stop(city=CPH, nights=1), Stop(city=OSL, nights=2)]
+    brief = BRIEF.model_copy(
+        update={
+            "route": route,
+            "period": period,
+            "flex_days": 10,
+            "return_date": START + 3 * DAY,
+        }
+    )
+    _, start, _ = await route_flights(engine, brief, compare=False)
+    assert start.weekday() in brief.flight_query().start_weekdays
 
 
 async def test_rough_price_takes_few_questions():

@@ -141,7 +141,7 @@ async def _best_day(engine: SearchEngine, brief: TripBrief, options: int) -> dat
         return there, {leaves - nights: price for leaves, price in back.items()}
 
     there, back = await look(None)
-    whole = _sums(there, back)
+    whole = {day: price for day, price in _sums(there, back).items() if _fits(day, brief)}
     if options == 1 and whole:
         return _cheapest(whole)[0]
     half = {day: price for day, price in (there | back).items() if day not in whole}
@@ -157,13 +157,14 @@ async def _calendar(engine: SearchEngine, brief: TripBrief) -> dict[date, float]
     """Rough sums of the fares there and home, by the day of the start."""
     nights = timedelta(days=total_nights(brief.route))
     reach = timedelta(days=brief.flex_days)
-    first, last = brief.departure_date - reach, brief.departure_date + reach
+    start = brief.departure_date
+    first, last = max(start - reach, date.today()), start + reach
     there, back = await asyncio.gather(
         engine.cheapest_days(
-            _one_way(brief, brief.origins, first, False), brief.origins, False, first, last
+            _one_way(brief, brief.origins, start, False), brief.origins, False, first, last
         ),
         engine.cheapest_days(
-            _one_way(brief, brief.origins, first + nights, True),
+            _one_way(brief, brief.origins, start + nights, True),
             brief.origins,
             True,
             first + nights,
