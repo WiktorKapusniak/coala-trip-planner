@@ -1,0 +1,23 @@
+# Once a month one pull request for each part. A fix of a security hole comes at once and on its own,
+# when Dependabot alerts are on in the settings of the repository.
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /backend
+    schedule: { interval: monthly }
+    groups:
+      backend: { patterns: ["*"], update-types: [minor, patch] }
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: { interval: monthly }
+    groups:
+      frontend: { patterns: ["*"], update-types: [minor, patch] }
+    ignore:
+      # The version of Node.js in frontend/Dockerfile decides, not the newest one.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      actions: { patterns: ["*"] }

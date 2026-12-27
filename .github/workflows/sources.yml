@@ -1,0 +1,42 @@
+name: Sources
+
+# Free sources of prices change without notice. This asks each one a single question a day, so a
+# broken one is found before somebody plans a trip. A red run lists them on its page.
+on:
+  schedule:
+    - cron: "17 5 * * *" # UTC, so 6:17 or 7:17 in Poland
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/sources.yml
+      - backend/scripts/check_sources.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sources
+  cancel-in-progress: false
+
+jobs:
+  # Not "backend" or "frontend": a source that is down must not stop a pull request.
+  sources:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.9.x" # the same as in backend/Dockerfile
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv sync --locked
+      - name: Ask every source
+        # bash with pipefail, so "tee" does not hide the exit code.
+        shell: bash
+        run: uv run python -m scripts.check_sources | tee "$GITHUB_STEP_SUMMARY"

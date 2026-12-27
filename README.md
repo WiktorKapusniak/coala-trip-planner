@@ -430,11 +430,16 @@ LOCAL_WITHOUT_LOGIN=true uv run uvicorn app.main:app --reload
 uv run pytest                              # no internet, no paid model, its own database
 uv run ruff check . && uv run ruff format .
 uv run python -m scripts.check_routes      # ten real searches with live prices
+uv run python -m scripts.check_sources     # one question to every free source: which ones broke
 ```
 
 GitHub runs the same checks for every pull request and for `main`: pytest and ruff for the backend,
-ESLint and `tsc` for the website (`npm run lint`, `npm run typecheck`). They are in
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+ESLint, `tsc` and a full build for the website (`npm run lint`, `npm run typecheck`,
+`npm run build`). They are in [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+
+Every morning [`sources.yml`](.github/workflows/sources.yml) asks each free source one question. A
+red run in Actions means that a source is down or changed its format, and its page says which one.
+SerpApi is not asked, because its questions are counted.
 
 | Path in `backend/` | Role |
 | --- | --- |

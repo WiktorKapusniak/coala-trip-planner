@@ -14,6 +14,7 @@ from app.api import chat, export, login, photos, profile, search
 from app.auth import get_login
 from app.config import Settings, settings
 from app.db import SessionFactory
+from app.logs import set_up_logs
 from app.photos.chosen import ChosenPhotos
 from app.photos.commons import CommonsPhotos
 from app.photos.finder import PhotoFinder
@@ -125,6 +126,7 @@ def allow_website(app: FastAPI, origins: Iterable[str]) -> None:
     )
 
 
+set_up_logs()
 app = FastAPI(title="Coala API", lifespan=lifespan)
 allow_website(app, settings.website_origins)
 app.include_router(login.router)
