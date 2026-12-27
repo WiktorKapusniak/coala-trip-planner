@@ -1,4 +1,4 @@
-"""What a whole trip by car costs: the fuel, the motorways and the vignettes, from home and back."""
+"""What a whole trip by car costs: the fuel, the motorways and the vignettes."""
 
 import asyncio
 import re
@@ -73,7 +73,7 @@ class RoadSearch:
     async def search(self, query: RoadQuery) -> RoadOffer:
         """Raises ProviderError when the way itself is not known. Without the tolls the offer says
         that they could not be checked."""
-        towns = [query.home, *query.stops, query.home]
+        towns = [query.home, *query.stops, query.home] if query.home else query.stops
         places = [await self._places.resolve(town) for town in towns]
         ends = list(pairwise(places))
         drives, tolls = await asyncio.gather(
@@ -88,7 +88,9 @@ class RoadSearch:
             [day, day + timedelta(days=1)] if drive.minutes > LONG_DAY else [day]
             for day, drive in zip(query.days, drives, strict=True)
         ]
-        fees = add_fees(tolls, days, rate)
+        # A hired car has the vignette of the country it comes from.
+        paid = None if query.home else query.stops[0].rpartition(", ")[2]
+        fees = add_fees(tolls, days, rate, paid)
         legs = [
             RoadLeg(start=a, end=b, day=day, km=drive.km, minutes=drive.minutes)
             for (a, b), day, drive in zip(pairwise(towns), query.days, drives, strict=True)
@@ -101,6 +103,7 @@ class RoadSearch:
             currency="PLN",
             url=PAGE,
             legs=legs,
+            from_home=query.home is not None,
             fuel=query.fuel,
             consumption=query.consumption,
             litres=round(sum(drive.litres for drive in drives)),
@@ -118,14 +121,18 @@ class RoadSearch:
             return Tolls(items=[], partial=True)
 
 
-def add_fees(tolls: Sequence[Tolls], days: Sequence[list[date]], rate: Decimal) -> list[RoadFee]:
+def add_fees(
+    tolls: Sequence[Tolls], days: Sequence[list[date]], rate: Decimal, paid: str | None = None
+) -> list[RoadFee]:
     """One line for each kind of fee on the whole trip. A vignette lasts for some days, so the way
-    back often needs no second one."""
+    back often needs no second one. `paid` is a country, in Polish, whose vignette they have."""
     sums: dict[tuple[str, str], RoadFee] = {}
     entered: dict[str, set[date]] = {}
     offers: dict[str, Toll] = {}
     for found, dates in zip(tolls, days, strict=True):
         for toll in found.items:
+            if toll.vignettes and _name(toll.country) == paid:
+                continue
             if toll.vignettes:
                 entered.setdefault(toll.country, set()).update(dates)
                 offers[toll.country] = toll

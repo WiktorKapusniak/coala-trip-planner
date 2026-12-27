@@ -77,7 +77,7 @@ export type RideOffer = Offer & {
   changes: number | null;
   /** When false, `total_price` is 0 and means nothing. */
   price_known: boolean;
-  /** By their own car: the cost is in the road of the variant. Missing in older offers. */
+  /** By their own or hired car: the cost is in the road of the variant. Missing in older offers. */
   in_road?: boolean;
   road_km?: number | null;
 };
@@ -86,8 +86,10 @@ export type Fuel = "petrol" | "diesel" | "lpg";
 
 export type RoadLeg = { start: string; end: string; day: string; km: number; minutes: number };
 
-/** The whole way in their own car, from home and back. */
+/** The whole way by car. */
 export type RoadOffer = Offer & {
+  /** False in a hired car: only the way between the stops. Missing in older offers. */
+  from_home?: boolean;
   legs: RoadLeg[];
   km: number;
   minutes: number;
@@ -101,6 +103,36 @@ export type RoadOffer = Offer & {
   /** Something could not be checked, in these countries when the source names them. */
   fees_missing: boolean;
   unchecked: string[];
+};
+
+/** A car hired at the airport for the time between the flights. The seller is the hire company. */
+export type HireOffer = Offer & {
+  name: string;
+  category: string;
+  automatic: boolean;
+  electric: boolean;
+  seats: number;
+  pickup_place: string;
+  dropoff_place: string;
+  start: string;
+  end: string;
+  days: number;
+  /** For the whole time. Null means no limit, unless `km_known` is false. */
+  km_limit: number | null;
+  km_known: boolean;
+  /** Blocked on the card of the driver, and the most they pay for a damage. */
+  deposit: string | null;
+  excess: string | null;
+  free_cancellation: boolean;
+  /** Other cars for the same days. */
+  others: {
+    name: string;
+    category: string;
+    automatic: boolean;
+    seats: number;
+    total_price: string;
+    url: string;
+  }[];
 };
 
 /** One place of a trip through several of them. */
@@ -142,8 +174,9 @@ export type Variant = {
   /** Only on a route: the stays at the next stops and the way to each of them. */
   more: StayOffer[];
   rides: RideOffer[];
-  /** Only by their own car. */
+  /** Only by their own car, or by a hired one on a route. */
   road: RoadOffer | null;
+  hire: HireOffer | null;
   total_price: string;
   currency: string;
   over_budget: string | null;
@@ -217,6 +250,9 @@ export type Idea = {
   road_price?: string | null;
   road_km?: number | null;
   road_minutes?: number | null;
+  hire_price?: string | null;
+  /** They want a car there, but its price is not known and not in the total. */
+  hire_missing?: boolean;
   stay_price: string;
   total_price: string;
   /** For the same place before the last change of the note. */
@@ -248,11 +284,13 @@ export type RouteCard = {
   lands_at: string | null;
   leaves_from: string | null;
   flight_price: string | null;
-  /** The whole way in their own car. Missing in older cards. */
+  /** The whole way by car, with their own one from home and back. Missing in older cards. */
   road_price?: string | null;
   road_km?: number | null;
   way_there?: RoadLeg | null;
   way_home?: RoadLeg | null;
+  hire_price?: string | null;
+  hire_missing?: boolean;
   stay_price: string;
   total_price: string;
   over_budget: boolean;
@@ -321,6 +359,9 @@ export type Entry = {
 /** "own" is a train or a coach they arrange themselves, so only the stays are looked for. */
 export type Transport = "plane" | "car" | "own";
 
+/** A car hired where they land. Only when they fly. */
+export type HiredCar = "no" | "any" | "automatic";
+
 export type Car = {
   fuel: Fuel;
   /** Litres for 100 km. Null means the usual one for this fuel. */
@@ -330,6 +371,7 @@ export type Car = {
 export type Brief = {
   transport: Transport;
   car: Car | null;
+  hired_car: HiredCar;
   origins: string[];
   destination: string | null;
   /** The stops of a trip through several places. The first one is the destination too. */
@@ -375,6 +417,7 @@ export type NoteEdit = Partial<
   Pick<
     Brief,
     | "transport"
+    | "hired_car"
     | "origins"
     | "destination"
     | "route"

@@ -12,6 +12,7 @@ from app.search.places import Place, PlaceResolver, country_key
 from app.search.providers.base import ProviderError
 from app.search.providers.beaches import Beaches, Point, distance, nearest
 from app.search.providers.kiwi import KiwiFlights, around
+from app.search.providers.octotrip import OctoTrip
 from app.search.providers.serpapi import SerpApiFlights, only_low_cost
 from app.search.providers.sights import Sight, Sights
 from app.search.providers.skiplagged import SkiplaggedFlights
@@ -23,6 +24,8 @@ from app.search.schemas import (
     FlightOffer,
     FlightQuery,
     FlightResults,
+    HireOffer,
+    HireQuery,
     PriceSource,
     RideOffer,
     RideQuery,
@@ -95,6 +98,7 @@ class SearchEngine:
         sights: Sights | None = None,
         rides: RideSearch | None = None,
         roads: RoadSearch | None = None,
+        hire: OctoTrip | None = None,
     ) -> None:
         self._places = places
         self._kiwi = kiwi
@@ -105,7 +109,7 @@ class SearchEngine:
         self._tours = tours
         self._sights = sights
         self._rides = rides or RideSearch(places, kiwi)
-        self._roads = roads
+        self._roads, self._hire = roads, hire
 
     async def sight(self, name: str, town: str) -> Sight:
         """When a museum or another sight is open. Empty when nobody knows."""
@@ -133,10 +137,16 @@ class SearchEngine:
         return await self._rides.search(query, quick)
 
     async def road(self, query: RoadQuery) -> RoadOffer:
-        """The whole trip in their own car, with the fuel and the tolls."""
+        """The whole way by car, with the fuel and the tolls."""
         if self._roads is None:
             raise ProviderError("Koszt drogi autem jest wyłączony")
         return await self._roads.search(query)
+
+    async def hire(self, query: HireQuery) -> HireOffer | None:
+        """The cheapest hired car that suits them, or None when there is none."""
+        if self._hire is None:
+            raise ProviderError("Ceny wynajmu aut są wyłączone")
+        return await self._hire.search(query)
 
     async def explore(self, query: FlightQuery, country: str | None) -> list[CityFlight]:
         """The cheapest flight to each city in an area, such as a country or an island.

@@ -1,4 +1,5 @@
-"""The way in their own car: from home to every stop and back home, with what it costs."""
+"""The way in their own car, from home to every stop and back home, or in a hired one between the
+stops, with what it costs."""
 
 import logging
 import math
@@ -23,6 +24,9 @@ def road_query(trip: TripBrief) -> RoadQuery:
     days = [trip.departure_date]
     for stop in trip.route[:-1]:
         days.append(days[-1] + timedelta(days=stop.nights))
+    if trip.rents_car:
+        # Nobody knows what the hired one burns, so it is an average car.
+        return RoadQuery(stops=[stop.city for stop in trip.route], days=days[1:])
     car = trip.car_or_usual
     return RoadQuery(
         home=trip.origins[0],
@@ -34,9 +38,9 @@ def road_query(trip: TripBrief) -> RoadQuery:
 
 
 async def find_road(engine: SearchEngine, trip: TripBrief) -> tuple[RoadOffer | None, list[str]]:
-    """Nothing without a car of their own. A silent source is a warning: the stays are still worth
-    showing."""
-    if trip.transport != "car":
+    """Nothing without a car, or with a hired one in a single place: nobody knows where they will
+    drive. A silent source is a warning: the stays are still worth showing."""
+    if trip.transport != "car" and not (trip.rents_car and trip.route):
         return None, []
     try:
         return await engine.road(road_query(trip)), []
@@ -65,13 +69,13 @@ def rides_on(road: RoadOffer) -> list[list[RideOffer]]:
                 road_km=leg.km,
             )
         ]
-        for leg in road.legs[1:-1]
+        for leg in (road.legs[1:-1] if road.from_home else road.legs)
     ]
 
 
 def time_there(road: RoadOffer) -> tuple[datetime, datetime]:
-    """When they reach the first stop and when they have to leave the last one, to a quarter of an
-    hour: nobody knows it better. A very long drive takes the whole day."""
+    """From home: when they reach the first stop and when they have to leave the last one. To a
+    quarter of an hour: nobody knows it better. A very long drive takes the whole day."""
     first, last = road.legs[0], road.legs[-1]
     midnight, evening = (
         datetime.combine(leg.day, t) for leg, t in ((last, time()), (first, time(23, 59)))

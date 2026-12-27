@@ -6,9 +6,16 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Offer, SearchRun
-from app.search.schemas import FlightOffer, RideOffer, RoadOffer, StayOffer, TourOffer
+from app.search.schemas import (
+    FlightOffer,
+    HireOffer,
+    RideOffer,
+    RoadOffer,
+    StayOffer,
+    TourOffer,
+)
 
-AnyOffer = FlightOffer | StayOffer | TourOffer | RideOffer | RoadOffer
+AnyOffer = FlightOffer | StayOffer | TourOffer | RideOffer | RoadOffer | HireOffer
 
 
 async def save_search(
@@ -58,5 +65,6 @@ def _read(row: Offer) -> AnyOffer:
         "tour": TourOffer,
         "ride": RideOffer,
         "road": RoadOffer,
+        "hire": HireOffer,
     }
     return models[row.kind].model_validate(row.details)

@@ -90,7 +90,8 @@ asked for cheap.
     seen = places_shown(runtime.state)
     async with runtime.context.sessions() as session:
         known = await load_profile(session, runtime.context.user_key)
-    lines = [f"Rough prices for {_people(trip)}, {WAY[trip.transport]}a stay rated 8.0 or more:"]
+    way = "flight, hired car and " if trip.rents_car else WAY[trip.transport]
+    lines = [f"Rough prices for {_people(trip)}, {way}a stay rated 8.0 or more:"]
     for idea in found:
         number = f"D{len(ideas) + 1}"
         ideas[number] = idea.model_dump(mode="json")
@@ -259,6 +260,10 @@ def _line(idea: Idea, trip: TripBrief) -> str:
             f"by car {idea.road_km} km and {hours} one way, fuel and tolls there and back "
             f"{idea.road_price:.0f} PLN"
         )
+    if idea.hire_price is not None:
+        parts.append(f"hired car {idea.hire_price:.0f} PLN")
+    elif trip.rents_car:
+        parts.append("price of a hired car NOT KNOWN, so not in the sum")
     parts += [f"stay {idea.stay_price:.0f} PLN", f"together {idea.total_price:.0f} PLN"]
     if (budget := trip.total_budget()) and idea.total_price > budget:
         parts.append("OVER budget")

@@ -195,8 +195,10 @@ function Details({ idea, chosen, busy, onChoose }: Pick<CardProps, "idea" | "cho
           </p>
           <p className="text-small tabular-nums">
             {idea.flight_price && `lot ${roughMoney(idea.flight_price)}, `}
+            {idea.hire_price && `auto na miejscu ${roughMoney(idea.hire_price)}, `}
             {idea.road_price && `paliwo i opłaty ${roughMoney(idea.road_price)}, `}
             nocleg {roughMoney(idea.stay_price)}
+            {idea.hire_missing && ", bez wynajmu auta"}
           </p>
         </div>
         {chosen ? (

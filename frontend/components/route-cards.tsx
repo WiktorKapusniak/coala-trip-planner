@@ -27,6 +27,7 @@ export function RouteCards({ routes, chosen, busy, onChoose }: Props) {
   const [photos, setPhotos] = useState<Record<string, PhotoData>>({});
   const places = photoPlaces(cards);
   const byCar = cards.some((card) => card.road_price);
+  const hired = cards.some((card) => card.hire_price);
   const unpriced = cards.some((card) => card.rides.some((ride) => !ride.price && !ride.in_road));
   return (
     <section aria-label="Pomysły na trasę" className="flex flex-col gap-4 lg:gap-3">
@@ -49,7 +50,9 @@ export function RouteCards({ routes, chosen, busy, onChoose }: Props) {
         <p className="max-w-[60em] text-pretty">
           Ceny orientacyjne, razem dla {plural(people, "osoby", "osób", "osób")}, sprawdzone{" "}
           {checkedAt(cards[0].checked_at)}. Suma to{" "}
-          {byCar ? "droga autem z domu i z powrotem oraz noclegi" : "loty, noclegi i przejazdy"}
+          {cards.some((card) => card.way_there)
+            ? "droga autem z domu i z powrotem oraz noclegi"
+            : `loty, noclegi${hired ? ", wynajem auta" : ""} i ${byCar ? "paliwo z opłatami" : "przejazdy"}`}
           {unpriced && ", ale bez tych, przy których nie ma kwoty"}. Dokładnie porównam ceny,
           gdy wybierzesz trasę. {byCar && <RoadSource />}
         </p>
@@ -140,8 +143,10 @@ function Route({ card, place, chosen, main, busy, onChoose, onPhoto }: RouteProp
         <p className="text-small text-pretty text-soft tabular-nums">
           {days(card.departure, card.back)}
           {card.flight_price && `, loty ${roughMoney(card.flight_price)}`}
+          {card.hire_price && `, auto ${roughMoney(card.hire_price)}`}
           {card.road_price && `, paliwo i opłaty ${roughMoney(card.road_price)}`}, noclegi{" "}
           {roughMoney(card.stay_price)}
+          {card.hire_missing && ", bez wynajmu auta"}
         </p>
         {card.over_budget && (
           <p className="mt-1.5 flex items-center gap-2 text-small font-semibold">

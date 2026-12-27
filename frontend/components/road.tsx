@@ -1,19 +1,21 @@
 import { cityOf, day, duration, money, plural, safeUrl } from "@/lib/format";
-import { FUELS, litres } from "@/lib/road";
+import { FUELS, isFromHome, litres } from "@/lib/road";
 import type { RoadOffer } from "@/lib/types";
 import { Icon } from "./icon";
 
-/** The way from home and back by car in two lines, for a card. */
+/** The way by car in two lines, for a card. */
 export function RoadLine({ road }: { road: RoadOffer }) {
   const [there] = road.legs;
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex items-center gap-3 not-first:mt-3">
       <span className="grid size-12 shrink-0 place-items-center">
         <Icon name="car" size={26} weight={1.8} />
       </span>
       <div className="min-w-0">
         <h3 className="font-semibold text-pretty tabular-nums">
-          {cityOf(there.start)} – {cityOf(there.end)}, ok. {duration(there.minutes)}
+          {isFromHome(road)
+            ? `${cityOf(there.start)} – ${cityOf(there.end)}, ok. ${duration(there.minutes)}`
+            : `Między miejscami, ok. ${duration(road.minutes)}`}
         </h3>
         <p className="text-small text-pretty text-soft tabular-nums">
           Cała droga {road.km} km: paliwo {money(road.fuel_price)}
@@ -26,10 +28,11 @@ export function RoadLine({ road }: { road: RoadOffer }) {
 
 /** Every part of the way and every fee, for the details. */
 export function RoadDetails({ road }: { road: RoadOffer }) {
+  const title = isFromHome(road) ? "Droga autem" : "Autem między miejscami";
   return (
-    <section aria-label="Droga autem" className="mt-4 rounded-[1.375rem] bg-fill p-4 text-small">
+    <section aria-label={title} className="mt-4 rounded-[1.375rem] bg-fill p-4 text-small">
       <h3 className="flex items-center gap-2.5 text-body font-semibold">
-        <Icon name="car" size={24} weight={1.8} /> Droga autem
+        <Icon name="car" size={24} weight={1.8} /> {title}
       </h3>
       <ul className="mt-2 flex flex-col gap-1.5">
         {road.legs.map((leg, index) => (

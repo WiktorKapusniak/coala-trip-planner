@@ -9,6 +9,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field, computed_field
 
+from app.agent.hire import find_hires
 from app.agent.road import find_road
 from app.agent.state import TripBrief
 from app.search.engine import SearchEngine
@@ -55,6 +56,10 @@ class Idea(BaseModel):
     road_km: int | None = None
     # Only one way.
     road_minutes: int | None = None
+    # Only with a flight, when they want a car there.
+    hire_price: Decimal | None = None
+    # They want a car there, and nobody knows its price, so it is not in the total.
+    hire_missing: bool = False
     stay_price: Decimal
     # What the card showed before the trip note changed.
     old_price: Decimal | None = None
@@ -63,7 +68,8 @@ class Idea(BaseModel):
     @computed_field
     @property
     def total_price(self) -> Decimal:
-        return self.stay_price + (self.flight_price or 0) + (self.road_price or 0)
+        ways = (self.flight_price, self.road_price, self.hire_price)
+        return self.stay_price + sum((price for price in ways if price), Decimal())
 
 
 async def explore(
@@ -155,7 +161,11 @@ async def _with_stay(
             "return_date": check_out,
         }
     )
-    found, (road, _) = await asyncio.gather(engine.stays(query), find_road(engine, here))
+    found, (road, _), (hires, _) = await asyncio.gather(
+        engine.stays(query),
+        find_road(engine, here),
+        find_hires(engine, here, [flight] if flight else []),
+    )
     stay = typical(found.offers)
     # A place that nobody can reach by car, or not today.
     if stay is None or (trip.transport == "car" and road is None):
@@ -171,6 +181,8 @@ async def _with_stay(
         from_airport=flight.outbound[0].from_airport,
         stops=max(len(flight.outbound), len(flight.inbound)) - 1,
         flight_price=flight.total_price,
+        hire_price=hires[0].total_price if hires else None,
+        hire_missing=trip.rents_car and not hires,
         stay_price=stay.total_price,
     )
 

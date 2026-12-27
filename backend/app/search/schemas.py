@@ -310,11 +310,12 @@ USUAL_CONSUMPTION = 6.5
 
 
 class RoadQuery(BaseModel):
-    """A trip in their own car: from home through all the stops and back home."""
+    """A trip in their own car, from home through all the stops and back home, or with a car hired
+    at the first stop and given back at the last one: then there is no home."""
 
-    home: PlaceName
+    home: PlaceName | None = None
     stops: Annotated[list[PlaceName], Field(min_length=1)]
-    # When they drive to each stop, and home.
+    # When they drive to each stop, and home. A hired car waits at the first one.
     days: list[date]
     fuel: Fuel = "petrol"
     consumption: float = Field(USUAL_CONSUMPTION, gt=0, le=40, description="Litres for 100 km")
@@ -347,6 +348,8 @@ class RoadOffer(OfferBase):
     fuel_price: Decimal
     fees: list[RoadFee] = []
     countries: list[str] = []  # in Polish
+    # The first and the last leg are the way from home and back. False with a hired car.
+    from_home: bool = True
     # The source could not check everything, in these countries when it says which.
     fees_missing: bool = False
     unchecked: list[str] = []
@@ -365,6 +368,56 @@ class RoadOffer(OfferBase):
     @property
     def fees_price(self) -> Decimal:
         return sum((fee.total_price for fee in self.fees), Decimal())
+
+
+class HireQuery(BaseModel):
+    """A car for the time between the flights, in local time."""
+
+    pickup: Annotated[str, Field(pattern=r"^[A-Z]{3}$")]
+    dropoff: Annotated[str, Field(pattern=r"^[A-Z]{3}$")]
+    start: datetime
+    end: datetime
+    people: int = Field(2, ge=1, le=15)
+    automatic: bool = False
+    km: int | None = Field(None, description="How much they are going to drive at least")
+
+
+class CarClass(BaseModel):
+    """Another car for the same days."""
+
+    name: str
+    category: str
+    automatic: bool
+    seats: int
+    total_price: Decimal
+    url: str
+
+
+class HireOffer(OfferBase):
+    """A hired car, from an airport to an airport. The seller is the hire company."""
+
+    kind: Literal["hire"] = "hire"
+    name: str
+    category: str
+    automatic: bool
+    electric: bool = False
+    seats: int
+    pickup: str
+    dropoff: str
+    # What the source made of the airports.
+    pickup_place: str
+    dropoff_place: str
+    start: datetime
+    end: datetime
+    days: int = Field(description="Paid ones: every started 24 hours")
+    # For the whole time. Nothing without a limit, unless km_known is False.
+    km_limit: int | None = None
+    km_known: bool = True
+    # Blocked on the card of the driver, and the most they pay for a damage.
+    deposit: Decimal | None = None
+    excess: Decimal | None = None
+    free_cancellation: bool = False
+    others: list[CarClass] = []
 
 
 class TourQuery(BaseModel):

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ApiError } from "@/lib/api";
 import { when, type FactKey } from "@/lib/brief";
-import { TRANSPORTS } from "@/lib/road";
+import { HIRED, TRANSPORTS } from "@/lib/road";
 import type { Brief, NoteEdit, Transport } from "@/lib/types";
 import { Button } from "./button";
 import { CarFields } from "./car-fields";
@@ -123,6 +123,20 @@ function TransportFields({ brief, edit, onChange }: Omit<FieldsProps, "fact">) {
         onChange={(next) => onChange({ ...edit, transport: next })}
       />
       <p className="text-small text-pretty text-soft">{ABOUT[transport]}</p>
+      {transport === "plane" && (
+        <div className="flex flex-col gap-2">
+          <h3 className="text-small font-medium">Wynajęte auto na miejscu</h3>
+          <Choice
+            label="Wynajęte auto na miejscu"
+            options={HIRED}
+            value={edit.hired_car ?? brief.hired_car}
+            onChange={(hired_car) => onChange({ transport, hired_car })}
+          />
+          <p className="text-small text-pretty text-soft">
+            Od lądowania do lotu powrotnego. Na trasie przez kilka miejsc doliczę paliwo i opłaty.
+          </p>
+        </div>
+      )}
       {transport === "car" && (
         <CarFields car={edit.car ?? brief.car} onChange={(car) => onChange({ transport, car })} />
       )}

@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 from app.agent.context import Runtime, answer
 from app.agent.explorer import RATING, typical
+from app.agent.hire import find_hires
 from app.agent.period import When
 from app.agent.route import nights_of, pick_rides, shorter_order, total_nights
 from app.agent.route_finder import dates_from, find_way, route_flights
@@ -66,7 +67,7 @@ class RouteRide(BaseModel):
     seller: str
     # None when nobody knows the price. The total does not include it then.
     price: Decimal | None
-    # In their own car: the price is in road_price of the card.
+    # In their own or hired car: the price is in road_price of the card.
     in_road: bool = False
 
 
@@ -84,11 +85,14 @@ class RouteCard(BaseModel):
     lands_at: str | None = None
     leaves_from: str | None = None
     flight_price: Decimal | None = None
-    # The whole way in their own car, from home and back: the fuel and the tolls.
+    # The whole way by car: the fuel and the tolls. Only with their own one from home and back.
     road_price: Decimal | None = None
     road_km: int | None = None
     way_there: RoadLeg | None = None
     way_home: RoadLeg | None = None
+    hire_price: Decimal | None = None
+    # They want a car, and nobody knows its price, so it is not in the total.
+    hire_missing: bool = False
     stay_price: Decimal
     total_price: Decimal
     over_budget: bool
@@ -105,7 +109,8 @@ async def propose_routes(
 
     The code finds the flight to the first stop and home from the last one, the rides between them
     and typical stays, and turns a route round when that is cheaper. With their own car it counts
-    the whole way from home and back instead, so the stops should make a loop.
+    the whole way from home and back instead, so the stops should make a loop. With a hired car it \
+adds the hire, the fuel and the tolls between the stops.
 
     Args:
         routes: Routes that really differ: other places, another pace or another way to travel. \
@@ -206,9 +211,11 @@ async def _price(
     nights = nights_of(trip.route, trip.departure_date, landing, rides)
     if nights is None:
         raise ValueError("a night on the way leaves no night at one of the stops: give it more")
-    stays = await asyncio.gather(
-        *(_stay(engine, trip, s.city, *dates) for s, dates in zip(stops, nights, strict=True))
+    (hires, no_car), *stays = await asyncio.gather(
+        find_hires(engine, trip, flights[:1], road),
+        *(_stay(engine, trip, s.city, *dates) for s, dates in zip(stops, nights, strict=True)),
     )
+    hire = hires[0] if hires else None
     if missing := [s.city for s, stay in zip(stops, stays, strict=True) if stay is None]:
         raise ValueError(f"no well rated stays with a price in {', '.join(missing)}")
     for stop, dates in zip(stops, nights, strict=True):
@@ -220,7 +227,7 @@ async def _price(
             )
     stay_price = sum((stay.total_price for stay in stays), Decimal())
     total = stay_price + sum((r.total_price for r in rides), Decimal())
-    total += sum(offer.total_price for offer in (flight, road) if offer)
+    total += sum(offer.total_price for offer in (flight, road, hire) if offer)
     budget = trip.total_budget()
     card = RouteCard(
         number="",
@@ -236,15 +243,17 @@ async def _price(
         flight_price=flight.total_price if flight else None,
         road_price=road.total_price if road else None,
         road_km=road.km if road else None,
-        way_there=road.legs[0] if road else None,
-        way_home=road.legs[-1] if road else None,
+        way_there=road.legs[0] if road and road.from_home else None,
+        way_home=road.legs[-1] if road and road.from_home else None,
+        hire_price=hire.total_price if hire else None,
+        hire_missing=trip.rents_car and hire is None,
         stay_price=stay_price,
         total_price=total,
         over_budget=budget is not None and total > budget,
     )
     if turned:
         notes.append("turned round, because the flights are cheaper")
-    return card, [f"{idea.name}: {note}" for note in (*notes, *silent)]
+    return card, [f"{idea.name}: {note}" for note in (*notes, *silent, *no_car)]
 
 
 def _trip(brief: TripBrief, stops: list[RouteStop], when: When | None) -> TripBrief:
@@ -347,7 +356,13 @@ def _line(card: RouteCard, brief: TripBrief) -> str:
             f"flights {card.flight_price:.0f} PLN: {card.from_airport} to {card.lands_at}, home "
             f"from {card.leaves_from}"
         )
-    if card.road_price is not None:
+    if card.hire_price is not None:
+        parts.append(f"hired car {card.hire_price:.0f} PLN")
+    if card.road_price is not None and card.way_there is None:
+        parts.append(
+            f"{card.road_km} km by car between the stops, fuel and tolls {card.road_price:.0f} PLN"
+        )
+    elif card.road_price is not None:
         there, home = card.way_there, card.way_home
         parts.append(
             f"by car from {there.start} {_hours(there)}, home {_hours(home)}, {card.road_km} km "

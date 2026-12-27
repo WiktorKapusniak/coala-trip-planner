@@ -301,6 +301,21 @@ counts one road from home through all stops and back, and every variant holds it
 
 The time by car between the stops of other trips comes from OpenVan too.
 
+**A car hired where they land.** The note has `hired_car`: `no`, `any` or `automatic`. It counts only
+when they fly:
+
+- The car is taken 45 minutes after landing and given back two hours before the flight home, both to a
+  full hour. When they fly home from another town, it is given back there.
+- On a route they drive between all the stops, so OpenVan counts the fuel and the tolls of these
+  parts. The vignette of the country where the car comes from is left out, because the car has one. In
+  one place nobody knows how far they will drive, so the fuel is not in the sum.
+- The code can take the price from [OctoTrip](https://octotrip.app/) and picks the cheapest car with
+  enough seats and kilometres, not an electric one when there is a choice. This is off: the server
+  answers 403 `ua_blocked` to this app and asks to be contacted. Turn it on with `USE_OCTOTRIP=true`
+  only after its owner agrees.
+- Without a price the card says that the sum leaves the hire out. "Zbij cenę" compares only trips that
+  have the same parts in the sum.
+
 ## Photos of places
 
 `GET /api/photos?place=Katania, Włochy` gives one photo of a city, and with `&near=...` a photo of a

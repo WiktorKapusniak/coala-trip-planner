@@ -1,4 +1,4 @@
-import type { Car, Fuel, Transport } from "./types";
+import type { Car, Fuel, HiredCar, RoadOffer, Transport } from "./types";
 
 export const FUELS: Record<Fuel, string> = { petrol: "Benzyna", diesel: "Diesel", lpg: "LPG" };
 
@@ -10,6 +10,15 @@ export const TRANSPORTS: Record<Transport, string> = {
   car: "Własne auto",
   own: "Inaczej",
 };
+
+export const HIRED: Record<HiredCar, string> = {
+  no: "Bez auta",
+  any: "Dowolne",
+  automatic: "Automat",
+};
+
+/** Their own car, not one hired on the spot. */
+export const isFromHome = (road: RoadOffer) => road.from_home !== false;
 
 /** "6,5 l/100 km" */
 export const litres = (consumption: number) => `${consumption.toLocaleString("pl-PL")} l/100 km`;
