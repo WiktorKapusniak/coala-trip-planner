@@ -5,13 +5,29 @@ screen. How nice the text is, a person reads in the saved talks.
 """
 
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
 # What is wrong, or None.
 type Check = Callable[["Turn"], str | None]
+
+
+# Fields of the cards and of the plan that the model fills with its own sentences.
+WRITTEN = {"why", "see", "what", "note", "title"}
+
+
+def _written(value: Any) -> Iterator[str]:
+    if isinstance(value, dict):
+        for key, inner in value.items():
+            if key in WRITTEN and isinstance(inner, str):
+                yield inner
+            else:
+                yield from _written(inner)
+    elif isinstance(value, list):
+        for inner in value:
+            yield from _written(inner)
 
 
 @dataclass(frozen=True)
@@ -23,6 +39,13 @@ class Turn:
     view: dict[str, Any]  # the whole screen after it
     facts: str  # everything the model could read: answers of the tools and the user's words
     errors: list[str] = field(default_factory=list)
+
+    @property
+    def words(self) -> str:
+        """All that the model wrote after this message, also the reasons on the cards."""
+        entries = self.view["entries"]
+        said = max((i for i, entry in enumerate(entries) if entry["role"] == "user"), default=-1)
+        return "\n".join([self.text, *_written(entries[said + 1 :])])
 
     def shown(self, role: str) -> list[dict[str, Any]]:
         return [entry[role] for entry in self.view["entries"] if entry["role"] == role]
@@ -94,15 +117,18 @@ def asks(turn: Turn) -> str | None:
 
 # Checked after every message.
 
-MONEY = re.compile(r"(\d[\d \u00a0\u202f.,]*)\s*(?:zł|PLN|EUR|euro|€)", re.IGNORECASE)
-NUMBER = re.compile(r"\d[\d \u00a0\u202f]*(?:[.,]\d+)?")
+# One number: "350", "2100,50", "1 200" or "1.250,50". A separator stands right between the digits,
+# so "8,4, 2347 zł" is two numbers.
+ONE = r"(?<!\d)(?:\d{1,3}(?:[ \u00a0\u202f.,]\d{3})+(?!\d)|\d+)(?:[.,]\d{1,2}(?!\d))?"
+NUMBER = re.compile(ONE)
+MONEY = re.compile(rf"({ONE})\s*(?:zł|PLN|EUR|euro|€)", re.IGNORECASE)
 
 
 def _amounts(texts: Iterable[str]) -> set[int]:
     """Whole amounts. Every way to write a thousand gives the same number."""
     found = set()
     for text in texts:
-        digits = re.sub(r"[ \u00a0\u202f]", "", text).strip(".,")
+        digits = re.sub(r"[ \u00a0\u202f]", "", text)
         digits = re.sub(r"[.,](?=\d{3}\b)", "", digits).replace(",", ".")
         found.add(round(float(digits)))
     return found
@@ -110,25 +136,35 @@ def _amounts(texts: Iterable[str]) -> set[int]:
 
 def prices_come_from_code(turn: Turn) -> str | None:
     """The core rule of the app: the model never makes up an amount."""
-    said = _amounts(MONEY.findall(turn.text))
+    said = _amounts(MONEY.findall(turn.words))
     # "2 100 PLN" next to another number would read as one, so each part counts as well.
     known = _amounts(NUMBER.findall(turn.facts)) | _amounts(re.findall(r"\d+", turn.facts))
     made_up = sorted(said - known)
     return f"amounts from nowhere: {made_up}" if made_up else None
 
 
+FITS = re.compile(r"(?<!nie )\b(?:mieści|mieszczą) się w (?:\w+ )?budżecie", re.IGNORECASE)
+EVERY = re.compile(r"\b(?:wszystk|każd|oba\b|obie\b|trzy\b)", re.IGNORECASE)
+CALLED = {"cheapest": "najtańsz", "sensible": "rozsądn", "comfortable": "wygodn"}
+
+
 def budget_is_honest(turn: Turn) -> str | None:
     proposals = turn.shown("proposal")
-    if not proposals or any(v["over_budget"] is None for v in proposals[-1]["variants"]):
-        return None
-    claims = re.search(r"(?<!nie )\b(?:mieści|mieszczą) się w budżecie", turn.text, re.IGNORECASE)
-    return "says that a trip over the budget fits it" if claims else None
+    variants = proposals[-1]["variants"] if proposals else []
+    over = [v["kind"] for v in variants if v["over_budget"] is not None]
+    for part in re.split(r"[.,;!?\n]| a | ale ", turn.words):
+        if not over or not FITS.search(part):
+            continue
+        named = [kind for kind in over if CALLED[kind] in part.lower()]
+        if named or EVERY.search(part) or len(over) == len(variants):
+            return f"says that a trip over the budget fits it: {part.strip()}"
+    return None
 
 
 def reads_well(turn: Turn) -> str | None:
-    if re.search(r"\*\*|^#|^\s*[-*] |\]\(|https?://", turn.text, re.MULTILINE):
+    if re.search(r"\*\*|^#|^\s*[-*] |\]\(|https?://", turn.words, re.MULTILINE):
         return "markdown or a link in the text"
-    if gender := re.search(r"\b\w+(?:łeś|łaś)\b", turn.text):
+    if gender := re.search(r"\b\w+(?:łeś|łaś)\b", turn.words):
         return f"guesses the gender: {gender[0]}"
     if len(turn.text) > 900:
         return f"{len(turn.text)} characters, meant to be short"

@@ -18,7 +18,7 @@ from app.agent.graph import build_agent
 from app.config import Settings
 from app.models import Conversation, ModelCall
 from app.search.engine import SearchEngine
-from evals.talks import ALWAYS, Say, Talk, Turn
+from evals.talks import ALWAYS, Check, Say, Talk, Turn
 from evals.world import Fixtures
 
 AT_ONCE = 4
@@ -65,7 +65,15 @@ class Tester:
 
 
 def problems(say: Say, turn: Turn) -> list[str]:
-    return [found for check in (*ALWAYS, *say.checks) if (found := check(turn))]
+    return [found for check in (*ALWAYS, *say.checks) if (found := _tried(check, turn))]
+
+
+def _tried(check: Check, turn: Turn) -> str | None:
+    """A fault in a check must not lose talks that are already paid for."""
+    try:
+        return check(turn)
+    except Exception as error:
+        return f"the check itself broke: {error!r}"
 
 
 def write_down(talk: Talk, done: Done) -> str:
@@ -98,7 +106,7 @@ async def run_all(
         async with turns:
             return await Tester(service).talk(talk)
 
-    results = await asyncio.gather(*(one(talk) for talk in talks))
+    results = await asyncio.gather(*(one(talk) for talk in talks), return_exceptions=True)
     failed = report(talks, results, out)
     async with db.SessionFactory() as session:
         calls, cost = (
@@ -110,11 +118,15 @@ async def run_all(
     return failed
 
 
-def report(talks: list[Talk], results: list[Done], out: Path) -> int:
+def report(talks: list[Talk], results: list[Done | BaseException], out: Path) -> int:
     """Prints what is wrong, saves the talks and returns the number of problems."""
     failed = 0
     out.mkdir(parents=True, exist_ok=True)
     for talk, done in zip(talks, results, strict=True):
+        if isinstance(done, BaseException):
+            failed += 1
+            print(f"FAILED {talk.name}: broke off with {done!r}")
+            continue
         wrong = [p for say, turn, _ in done for p in problems(say, turn)]
         failed += len(wrong)
         print(f"{'FAILED' if wrong else 'ok':7}{talk.name} ({sum(s for *_, s in done):.0f} s)")

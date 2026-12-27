@@ -6,10 +6,13 @@ from decimal import Decimal
 import pytest
 
 from app import db
+from app.agent import state
 from app.agent.stand_in import StandInModel
+from app.search import schemas
 from app.search.places import Place
 from app.search.schemas import FlightQuery, HireQuery, RideQuery, RoadQuery
-from evals.talker import run_all
+from evals import world
+from evals.talker import problems, run_all
 from evals.talks import (
     Say,
     Talk,
@@ -26,6 +29,12 @@ from tests.conftest import BARCELONA, WARSAW
 START, END = date(2027, 5, 8), date(2027, 5, 15)
 
 
+@pytest.fixture(autouse=True)
+def same_day_in_the_world(fixed_today, monkeypatch: pytest.MonkeyPatch) -> None:
+    for module in (world, state):
+        monkeypatch.setattr(module, "date", schemas.date)
+
+
 class Places:
     async def resolve(self, text: str) -> Place:
         name = text.partition(",")[0]
@@ -37,6 +46,10 @@ def turn(text: str = "", facts: str = "", tools=(), entries=()) -> Turn:
     return Turn(list(tools), text, {"entries": list(entries)}, facts)
 
 
+def proposal(*variants: dict) -> dict:
+    return {"role": "proposal", "proposal": {"variants": list(variants)}}
+
+
 @pytest.mark.parametrize(
     ("text", "facts", "wrong"),
     [
@@ -45,6 +58,10 @@ def turn(text: str = "", facts: str = "", tools=(), entries=()) -> Turn:
         ("Razem 2100,50 zł", "total 2100.50 PLN", None),
         ("Dopłata 350 zł", "F2 | 600 PLN | S5 | 1300 PLN", "amounts from nowhere: [350]"),
         ("W 2027 roku, 7 nocy", "", None),
+        ("Hotel ma ocenę 8,4, 2347 zł", "2347 PLN", None),
+        ("Od 8.05.2027, 1200 zł", "1200 PLN", None),
+        ("Dopłaty to 120, 350 zł", "120 PLN, 350 PLN", None),
+        ("W 2027 120 zł", "120 PLN", None),
     ],
 )
 def test_amounts_must_come_from_a_tool_or_the_user(text, facts, wrong):
@@ -58,11 +75,53 @@ def test_order_of_tools():
 
 
 def test_claim_about_the_budget_is_compared_with_the_cards():
-    over = {"role": "proposal", "proposal": {"variants": [{"over_budget": "100"}]}}
-    fits = {"role": "proposal", "proposal": {"variants": [{"over_budget": None}]}}
+    over = {
+        "role": "proposal",
+        "proposal": {"variants": [{"kind": "cheapest", "over_budget": "100"}]},
+    }
+    fits = {
+        "role": "proposal",
+        "proposal": {"variants": [{"kind": "cheapest", "over_budget": None}]},
+    }
     assert budget_is_honest(turn("Wszystko mieści się w budżecie", entries=[over]))
     assert budget_is_honest(turn("Wszystko mieści się w budżecie", entries=[fits])) is None
     assert budget_is_honest(turn("To nie mieści się w budżecie", entries=[over])) is None
+
+
+@pytest.mark.parametrize(
+    ("text", "honest"),
+    [
+        ("Wszystkie trzy warianty mieszczą się w budżecie.", False),
+        ("Najtańszy i rozsądny mieszczą się w Twoim budżecie.", False),
+        ("Najtańszy mieści się w budżecie, a wygodny jest 900 zł ponad.", True),
+        ("Najtańszy mieści się w budżecie. Rozsądny nie mieści się w budżecie.", True),
+    ],
+)
+def test_claim_when_only_the_cheapest_fits(text, honest):
+    variants = [
+        {"kind": "cheapest", "over_budget": None},
+        {"kind": "sensible", "over_budget": "300"},
+        {"kind": "comfortable", "over_budget": "900"},
+    ]
+    assert (budget_is_honest(turn(text, entries=[proposal(*variants)])) is None) == honest
+
+
+def test_reasons_on_new_cards_are_read_too():
+    card = proposal({"why": "Tylko 4321 zł, **super**"})
+    now = turn("Gotowe", entries=[{"role": "user"}, card])
+    assert prices_come_from_code(now) == "amounts from nowhere: [4321]"
+    assert reads_well(now)
+    before = turn("Gotowe", entries=[card, {"role": "user"}])
+    assert prices_come_from_code(before) is None
+
+
+def test_a_broken_check_is_a_problem_and_not_the_end():
+    def broken(_):
+        raise ValueError("no number")
+
+    assert problems(Say("hej", (broken,)), turn("Hej")) == [
+        "the check itself broke: ValueError('no number')"
+    ]
 
 
 def test_text_without_markdown_and_gender():

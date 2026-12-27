@@ -89,7 +89,7 @@ export function ProposalCards(props: Props) {
 
   return (
     <section aria-label="Propozycje podróży" className="flex flex-col gap-4 lg:gap-3">
-      <div className="hidden gap-3 @4xl:grid @4xl:grid-cols-[repeat(3,minmax(0,37rem))] @4xl:grid-rows-[repeat(4,auto)_7rem] @min-[66rem]:grid-rows-[repeat(4,auto)_4rem]">
+      <div className="hidden gap-3 @4xl:grid @4xl:grid-cols-[repeat(3,minmax(0,37rem))] @4xl:grid-rows-[repeat(4,auto)_calc(var(--buttons)+var(--alert,0rem))] [--buttons:7rem] @min-[66rem]:[--buttons:4rem] has-[[role=alert]]:[--alert:5rem]">
         {variants.map((variant) => (
           <article
             key={variant.kind}
@@ -119,8 +119,8 @@ export function ProposalCards(props: Props) {
               {withTours(variant)}
             </div>
             {/* Over all the rows, because a sticky element never leaves its own cell. In a low window
-                the button of a long card stays in sight. The last row keeps the room for it, and more of it
-                where the two buttons don't fit side by side. */}
+                the button of a long card stays in sight. The last row keeps the room for it, more
+                where the two buttons don't fit side by side or the PDF has failed. */}
             <div className="sticky -bottom-4 col-start-1 row-span-full -mx-1 -mb-2 flex flex-wrap items-end gap-1 self-end bg-fill px-1 pt-2 pb-3">
               <div className="flex min-w-0 grow basis-42 flex-col empty:hidden">
                 {choice(variant, variant === recommended, true)}
