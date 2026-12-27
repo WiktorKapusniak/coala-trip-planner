@@ -1,7 +1,11 @@
 import { cityOf, day, duration, money, plural, safeUrl } from "@/lib/format";
 import { FUELS, isFromHome, litres } from "@/lib/road";
-import type { RoadOffer } from "@/lib/types";
+import type { RoadOffer, StayOffer } from "@/lib/types";
 import { Icon } from "./icon";
+
+/** Nobody sells campers and campsites online in one place. */
+export const ESTIMATES =
+  "Wynajem kampera to szacunek, o ile nie masz swojej ceny, a kemping to średnia cena kraju w sezonie.";
 
 /** The way by car in two lines, for a card. */
 export function RoadLine({ road }: { road: RoadOffer }) {
@@ -20,6 +24,8 @@ export function RoadLine({ road }: { road: RoadOffer }) {
         <p className="text-small text-pretty text-soft tabular-nums">
           Cała droga {road.km} km: paliwo {money(road.fuel_price)}
           {Number(road.fees_price) > 0 && `, opłaty ${money(road.fees_price)}`}
+          {road.hire_price &&
+            `, kamper ${road.hire_estimated ? "ok. " : ""}${money(road.hire_price)}`}
         </p>
       </div>
     </div>
@@ -28,7 +34,10 @@ export function RoadLine({ road }: { road: RoadOffer }) {
 
 /** Every part of the way and every fee, for the details. */
 export function RoadDetails({ road }: { road: RoadOffer }) {
-  const title = isFromHome(road) ? "Droga autem" : "Autem między miejscami";
+  const camper = road.vehicle === "camper";
+  const title = camper
+    ? "Droga kamperem"
+    : isFromHome(road) ? "Droga autem" : "Autem między miejscami";
   return (
     <section aria-label={title} className="mt-4 rounded-[1.375rem] bg-fill p-4 text-small">
       <h3 className="flex items-center gap-2.5 text-body font-semibold">
@@ -48,6 +57,18 @@ export function RoadDetails({ road }: { road: RoadOffer }) {
         ))}
       </ul>
       <ul className="mt-3 border-t border-line pt-3">
+        {road.hire_price && (
+          <li className="flex min-h-8 items-center justify-between gap-4">
+            <span>
+              Wynajem kampera
+              <span className="text-soft">
+                , {plural(road.hire_days ?? 0, "doba", "doby", "dób")}
+                {road.hire_estimated && ", szacunek"}
+              </span>
+            </span>
+            <span className="font-semibold tabular-nums">{money(road.hire_price)}</span>
+          </li>
+        )}
         <li className="flex min-h-8 items-center justify-between gap-4">
           <span>
             Paliwo
@@ -82,9 +103,60 @@ export function RoadDetails({ road }: { road: RoadOffer }) {
         </p>
       )}
       <p className="mt-2 text-note text-pretty text-muted">
-        Czas bez postojów i korków. <RoadSource /> Przed wyjazdem sprawdź winiety i opłaty.
+        Czas {camper && "dla auta osobowego, kamperem dłużej, "}bez postojów i korków.{" "}
+        {road.hire_estimated && <HireSource />} <RoadSource /> Przed wyjazdem sprawdź winiety i opłaty.
       </p>
     </section>
+  );
+}
+
+function HireSource() {
+  return (
+    <>
+      Wynajem to środek polskich cenników z{" "}
+      <a
+        href="https://kb.pl/cenniki/uslugi/cennik-wynajmu-kampera-w-sezonie-i-poza-nim/"
+        target="_blank"
+        rel="noreferrer"
+        className="underline underline-offset-2"
+      >
+        kb.pl
+      </a>{" "}
+      (2026). Gdy masz ofertę, wpisz jej cenę w „Czym jedziesz?”.
+    </>
+  );
+}
+
+/** Where the price of a campsite comes from. */
+export function CampsiteSource({ stays }: { stays: StayOffer[] }) {
+  return (
+    <>
+      Kemping to średnia cena kraju w sezonie dla dwojga dorosłych z dzieckiem, według{" "}
+      <a
+        href="https://urlaubszeit.de/camping/camping-kosten-europa/"
+        target="_blank"
+        rel="noreferrer"
+        className="underline underline-offset-2"
+      >
+        PiNCAMP
+      </a>
+      .
+      {stays.some((stay) => stay.provider === "openstreetmap") && (
+        <>
+          {" "}
+          Kempingi:{" "}
+          <a
+            href="https://www.openstreetmap.org/copyright"
+            target="_blank"
+            rel="noreferrer"
+            className="underline underline-offset-2"
+          >
+            © OpenStreetMap
+          </a>{" "}
+          (ODbL).
+        </>
+      )}
+    </>
   );
 }
 

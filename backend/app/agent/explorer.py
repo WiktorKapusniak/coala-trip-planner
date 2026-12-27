@@ -56,8 +56,9 @@ class Idea(BaseModel):
     road_km: int | None = None
     # Only one way.
     road_minutes: int | None = None
-    # Only with a flight, when they want a car there.
+    # A car hired there, or the camper that takes them from home.
     hire_price: Decimal | None = None
+    camper: bool = False
     # They want a car there, and nobody knows its price, so it is not in the total.
     hire_missing: bool = False
     stay_price: Decimal
@@ -117,7 +118,7 @@ async def explore(
             missing[area.name] = "turned down before or not known as a city"
         elif not here & with_price:
             missing[area.name] = "no well rated stay with a price on these dates" + (
-                " or no way by car" if trip.transport == "car" else ""
+                " or no way by car" if trip.by_road else ""
             )
     return sorted(ideas, key=lambda idea: idea.total_price), missing
 
@@ -168,7 +169,7 @@ async def _with_stay(
     )
     stay = typical(found.offers)
     # A place that nobody can reach by car, or not today.
-    if stay is None or (trip.transport == "car" and road is None):
+    if stay is None or (trip.by_road and road is None):
         return None
     known = {"name": name, "city": place.city, "country": place.country}
     if flight is None:
@@ -191,12 +192,19 @@ def _by_car(road: RoadOffer | None) -> dict[str, Any]:
     if road is None:
         return {}
     there = road.legs[0]
-    return {"road_price": road.total_price, "road_km": there.km, "road_minutes": there.minutes}
+    return {
+        "road_price": road.total_price - (road.hire_price or 0),
+        "road_km": there.km,
+        "road_minutes": there.minutes,
+        "hire_price": road.hire_price,
+        "camper": road.vehicle == "camper",
+    }
 
 
 def typical(stays: list[StayOffer]) -> StayOffer | None:
     """The cheapest one that many guests rated well, close to the later sensible variant."""
-    known = [s for s in stays if (s.reviews or 0) >= MIN_REVIEWS]
+    # Nobody rates campsites here, and the nearest open one comes first.
+    known = [s for s in stays if s.stay_type == "campsite" or (s.reviews or 0) >= MIN_REVIEWS]
     return min(known, key=lambda s: s.total_price, default=None)
 
 

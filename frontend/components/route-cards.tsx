@@ -8,7 +8,7 @@ import { usePhoto } from "@/lib/use-photo";
 import { Button } from "./button";
 import { Icon } from "./icon";
 import { Photo, PhotoCredit } from "./photo";
-import { RoadSource } from "./road";
+import { ESTIMATES, RoadSource } from "./road";
 import { Move, roughly } from "./route-line";
 
 type Props = {
@@ -28,6 +28,7 @@ export function RouteCards({ routes, chosen, busy, onChoose }: Props) {
   const places = photoPlaces(cards);
   const byCar = cards.some((card) => card.road_price);
   const hired = cards.some((card) => card.hire_price);
+  const byCamper = cards.some((card) => card.camper);
   const unpriced = cards.some((card) => card.rides.some((ride) => !ride.price && !ride.in_road));
   return (
     <section aria-label="Pomysły na trasę" className="flex flex-col gap-4 lg:gap-3">
@@ -51,10 +52,10 @@ export function RouteCards({ routes, chosen, busy, onChoose }: Props) {
           Ceny orientacyjne, razem dla {plural(people, "osoby", "osób", "osób")}, sprawdzone{" "}
           {checkedAt(cards[0].checked_at)}. Suma to{" "}
           {cards.some((card) => card.way_there)
-            ? "droga autem z domu i z powrotem oraz noclegi"
+            ? `droga z domu i z powrotem${hired ? ", wynajem" : ""} oraz ${byCamper ? "kempingi" : "noclegi"}`
             : `loty, noclegi${hired ? ", wynajem auta" : ""} i ${byCar ? "paliwo z opłatami" : "przejazdy"}`}
           {unpriced && ", ale bez tych, przy których nie ma kwoty"}. Dokładnie porównam ceny,
-          gdy wybierzesz trasę. {byCar && <RoadSource />}
+          gdy wybierzesz trasę. {byCamper && ESTIMATES} {byCar && <RoadSource />}
         </p>
         <PhotoCredit photos={cards.map((card) => photos[card.number])} />
       </div>
@@ -99,7 +100,7 @@ function Route({ card, place, chosen, main, busy, onChoose, onPhoto }: RouteProp
         )}
         {card.way_there && card.way_home && (
           <p className="mb-3 text-small text-pretty text-soft lg:mb-2">
-            Autem z: {cityOf(card.way_there.start)}, ok. {duration(card.way_there.minutes)} na
+            {card.camper ? "Kamperem" : "Autem"} z: {cityOf(card.way_there.start)}, ok. {duration(card.way_there.minutes)} na
             początek i ok. {duration(card.way_home.minutes)} do domu, razem {card.road_km} km
           </p>
         )}
@@ -143,8 +144,9 @@ function Route({ card, place, chosen, main, busy, onChoose, onPhoto }: RouteProp
         <p className="text-small text-pretty text-soft tabular-nums">
           {days(card.departure, card.back)}
           {card.flight_price && `, loty ${roughMoney(card.flight_price)}`}
-          {card.hire_price && `, auto ${roughMoney(card.hire_price)}`}
-          {card.road_price && `, paliwo i opłaty ${roughMoney(card.road_price)}`}, noclegi{" "}
+          {card.hire_price && `, ${card.camper ? "kamper" : "auto"} ${roughMoney(card.hire_price)}`}
+          {card.road_price && `, paliwo i opłaty ${roughMoney(card.road_price)}`},{" "}
+          {card.camper ? "kempingi" : "noclegi"}{" "}
           {roughMoney(card.stay_price)}
           {card.hire_missing && ", bez wynajmu auta"}
         </p>

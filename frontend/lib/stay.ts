@@ -8,6 +8,7 @@ const TYPES: Record<StayType, string> = {
   guesthouse: "pensjonat",
   hostel: "hostel",
   resort: "ośrodek wypoczynkowy",
+  campsite: "kemping",
 };
 
 /** "2,4 km od centrum, ok. 1,8 km do plaży" */
@@ -22,14 +23,15 @@ export function describeStay(stay: StayOffer): string {
   const parts = [
     stay.stay_type && TYPES[stay.stay_type],
     stay.stars && plural(stay.stars, "gwiazdka", "gwiazdki", "gwiazdek"),
-    stay.rating ? stay.reviews && plural(stay.reviews, "opinia", "opinie", "opinii") : "bez ocen gości",
+    // Nobody rates campsites in our sources, so that says nothing about this one.
+    stay.stay_type === "campsite" ? null : stay.rating ? stay.reviews && plural(stay.reviews, "opinia", "opinie", "opinii") : "bez ocen gości",
   ].filter((part): part is string => Boolean(part));
   const text = sentence(parts);
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /** "Bez śniadania" and "Oferta bezzwrotna", but not "Bezpłatne anulowanie". */
-export const isDrawback = (condition: string) => /^bez\s|bezzwrotn/i.test(condition);
+export const isDrawback = (condition: string) => /^bez\s|bezzwrotn|^zapytaj|nie odpowiada/i.test(condition);
 
 /** A line on the map is shorter than a walk, so it is rounded and called approximate. */
 function beach({ beach_m: metres }: StayOffer): string | null {

@@ -11,7 +11,7 @@ import { HireLine } from "./hire";
 import { Icon } from "./icon";
 import { Legs } from "./legs";
 import { PdfButton } from "./pdf-button";
-import { RoadLine, RoadSource } from "./road";
+import { CampsiteSource, RoadLine, RoadSource } from "./road";
 import { RouteStays } from "./route-line";
 import { VariantDetails } from "./variant-details";
 import { ExtraMoney, Facts, NAMES, Rating, Warnings } from "./variant-parts";
@@ -172,6 +172,9 @@ export function ProposalCards(props: Props) {
           Ceny za wszystkich razem, sprawdzone {checkedAt(proposal.checked_at)}. U sprzedawcy mogą
           się zmienić.{" "}
           {proposal.warnings.map((warning) => `${warning}.`).join(" ")}{" "}
+          {variants.some((variant) => variant.stay.price_estimated) && (
+            <CampsiteSource stays={variants.flatMap(staysOf)} />
+          )}{" "}
           {variants.some((variant) => variant.road) && <RoadSource />}
         </p>
         {airbnb && (
@@ -256,7 +259,7 @@ function Stays({ variant }: { variant: Variant }) {
 /** "Bez przesiadek, 300 m od centrum" or, on a route, "Prom Kopenhaga – Oslo, pociąg Oslo – Bergen" */
 function inShort({ flight, stay, more, rides, road, hire }: Variant): string {
   const drive = road
-    ? `autem ${road.km} km ${isFromHome(road) ? "w obie strony" : "między miejscami"}`
+    ? `${road.vehicle === "camper" ? "kamperem" : "autem"} ${road.km} km ${isFromHome(road) ? "w obie strony" : "między miejscami"}`
     : hire && "z wynajętym autem";
   if (more.length) return drive ? upper(drive) : sentence(rides.map(nameOf));
   const stops = flight && Math.max(flight.outbound.length, flight.inbound.length) - 1;

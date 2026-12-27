@@ -20,9 +20,11 @@ Rating = Literal["7.0", "7.5", "8.0", "8.5"]
 Near = Literal["beach", "centre"]
 Age = Annotated[int, Field(ge=0, le=17)]
 HiredCar = Literal["no", "any", "automatic"]
-Transport = Literal["plane", "car", "own"]
+Transport = Literal["plane", "car", "camper", "own"]
 # Litres for 100 km, when they name only the fuel.
 CONSUMPTION: dict[Fuel, float] = {"petrol": USUAL_CONSUMPTION, "diesel": 5.5, "lpg": 9.0}
+# Almost all campers burn diesel.
+CAMPER_CONSUMPTION = 11.0
 
 
 class Rejected(BaseModel):
@@ -65,16 +67,34 @@ class Car(BaseModel):
         return self.consumption or CONSUMPTION[self.fuel]
 
 
+class Camper(BaseModel):
+    """A camper for a trip from home. The hire is an estimate until they have an offer."""
+
+    hired: bool = Field(True, description="False when it is their own")
+    consumption: float | None = Field(
+        None, ge=4, le=40, description="Litres of diesel for 100 km, only when they say it"
+    )
+    price_per_day: int | None = Field(
+        None, ge=1, le=10_000, description="PLN for a day of the hire, only from an offer they have"
+    )
+
+    @property
+    def litres(self) -> float:
+        return self.consumption or CAMPER_CONSUMPTION
+
+
 class TripBrief(BaseModel):
     """The trip note: everything known so far about the trip being planned.
 
     Searches read it instead of trusting the model to repeat every detail in each question.
     """
 
-    # By car the code adds the way from home and back. "own" is a train or a coach they arrange
-    # themselves: then only the stays are looked for.
+    # By car or camper the code adds the way from home and back. "own" is a train or a coach they
+    # arrange themselves: then only the stays are looked for.
     transport: Transport = "plane"
     car: Car | None = None
+    # Only by camper. They sleep in it, so campsites take the place of hotels.
+    camper: Camper | None = None
     # Only when they fly: a car hired at the airport for the whole stay.
     hired_car: HiredCar = "no"
     # Where they fly from, or home for a trip by car.
@@ -114,12 +134,20 @@ class TripBrief(BaseModel):
         return self.transport != "own"
 
     @property
+    def by_road(self) -> bool:
+        return self.transport in ("car", "camper")
+
+    @property
     def rents_car(self) -> bool:
         return self.transport == "plane" and self.hired_car != "no"
 
     @property
     def car_or_usual(self) -> Car:
         return self.car or Car()
+
+    @property
+    def camper_or_usual(self) -> Camper:
+        return self.camper or Camper()
 
     def total_budget(self) -> int | None:
         """The limit for the whole group, also when the user gave one for each person."""
@@ -176,6 +204,16 @@ class TripBrief(BaseModel):
         min_rating: Rating | None = None,
         min_stars: int | None = None,
     ) -> StayQuery:
+        if self.transport == "camper":
+            # Nobody rates campsites in our sources.
+            return StayQuery(
+                destination=self.destination,
+                check_in=check_in,
+                check_out=check_out,
+                adults=self.adults,
+                children_ages=self.children_ages,
+                camping=True,
+            )
         return StayQuery(
             destination=self.destination,
             check_in=check_in,
@@ -332,12 +370,16 @@ class BriefChanges(BaseModel):
         None,
         description="'car' when they drive their own car all the way: the code then adds the way "
         "from home, the fuel and the tolls. 'own' when they go by train or coach and need only a "
-        "stay. 'plane' also when they hire a car on the spot",
+        "stay. 'plane' also when they hire a car on the spot. 'camper' when they sleep in a camper "
+        "or a motorhome, their own or hired near home: then the stays are campsites",
     )
     hired_car: HiredCar | None = Field(
         None,
         description="'any' when they fly and want to hire a car there for the whole stay, "
         "'automatic' when they drive only an automatic. 'no' when they give the car up",
+    )
+    camper: Camper | None = Field(
+        None, description="What they say about the camper. Always the whole of it"
     )
     car: Car | None = Field(
         None, description="Their own car, when they say what it burns. Always the whole of it"
@@ -367,7 +409,7 @@ class BriefChanges(BaseModel):
     ride_modes: list[RideMode] | None = Field(
         None,
         description="Only when the user limits how they travel between the stops: only trains, no "
-        "planes. Not for a car on the whole trip: that is transport car or hired_car. [] for "
+        "planes. Not for a car on the whole trip: that is transport or hired_car. [] for "
         "anything",
     )
     departure_date: date | None = Field(
@@ -464,6 +506,8 @@ def searched_part(brief: TripBrief) -> dict[str, Any]:
     ignored = {"budget", "budget_per_person", "style", "rejected"}
     if brief.transport != "car":
         ignored.add("car")
+    if brief.transport != "camper":
+        ignored.add("camper")
     if brief.transport != "plane":
         ignored.add("hired_car")
     return brief.model_dump(exclude=ignored)

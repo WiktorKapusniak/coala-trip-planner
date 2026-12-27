@@ -90,7 +90,9 @@ class RouteCard(BaseModel):
     road_km: int | None = None
     way_there: RoadLeg | None = None
     way_home: RoadLeg | None = None
+    # A car hired there, or the camper that takes them from home.
     hire_price: Decimal | None = None
+    camper: bool = False
     # They want a car, and nobody knows its price, so it is not in the total.
     hire_missing: bool = False
     stay_price: Decimal
@@ -108,9 +110,9 @@ async def propose_routes(
     """Price up to three routes through several places and show them as cards. Takes 20-40 s.
 
     The code finds the flight to the first stop and home from the last one, the rides between them
-    and typical stays, and turns a route round when that is cheaper. With their own car it counts
-    the whole way from home and back instead, so the stops should make a loop. With a hired car it \
-adds the hire, the fuel and the tolls between the stops.
+    and typical stays, and turns a route round when that is cheaper. With their own
+    car or a camper it counts the whole way from home and back, so the stops should make a loop.
+    With a hired car it adds the hire, the fuel and the tolls between the stops.
 
     Args:
         routes: Routes that really differ: other places, another pace or another way to travel. \
@@ -124,7 +126,7 @@ Their nights have to fit the trip note.
     def report(text: str) -> None:
         runtime.stream_writer({"status": text})
 
-    by_car = brief.transport == "car"
+    by_car = brief.by_road
     report(f"Sprawdzam trasy: {'drogę autem' if by_car else 'loty, przejazdy'} i noclegi")
     engine = runtime.context.engine
     answers = await asyncio.gather(
@@ -216,6 +218,7 @@ async def _price(
         *(_stay(engine, trip, s.city, *dates) for s, dates in zip(stops, nights, strict=True)),
     )
     hire = hires[0] if hires else None
+    hire_price = hire.total_price if hire else road.hire_price if road else None
     if missing := [s.city for s, stay in zip(stops, stays, strict=True) if stay is None]:
         raise ValueError(f"no well rated stays with a price in {', '.join(missing)}")
     for stop, dates in zip(stops, nights, strict=True):
@@ -241,11 +244,12 @@ async def _price(
         lands_at=flight.outbound[-1].to_airport if flight else None,
         leaves_from=flight.inbound[0].from_airport if flight else None,
         flight_price=flight.total_price if flight else None,
-        road_price=road.total_price if road else None,
+        road_price=road.total_price - (road.hire_price or 0) if road else None,
         road_km=road.km if road else None,
         way_there=road.legs[0] if road and road.from_home else None,
         way_home=road.legs[-1] if road and road.from_home else None,
-        hire_price=hire.total_price if hire else None,
+        hire_price=hire_price,
+        camper=trip.transport == "camper",
         hire_missing=trip.rents_car and hire is None,
         stay_price=stay_price,
         total_price=total,
@@ -357,7 +361,7 @@ def _line(card: RouteCard, brief: TripBrief) -> str:
             f"from {card.leaves_from}"
         )
     if card.hire_price is not None:
-        parts.append(f"hired car {card.hire_price:.0f} PLN")
+        parts.append(f"hire of the {'camper' if card.camper else 'car'} {card.hire_price:.0f} PLN")
     if card.road_price is not None and card.way_there is None:
         parts.append(
             f"{card.road_km} km by car between the stops, fuel and tolls {card.road_price:.0f} PLN"

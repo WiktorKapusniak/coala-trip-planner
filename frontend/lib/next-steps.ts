@@ -19,6 +19,7 @@ export function searchAgain({ transport }: Brief): NextStep {
   const label = {
     plane: "Sprawdź loty i noclegi",
     car: "Policz drogę i sprawdź noclegi",
+    camper: "Policz drogę i znajdź kempingi",
     own: "Sprawdź noclegi",
   }[transport];
   return { label, text: `${label} dla danych z notatki` };

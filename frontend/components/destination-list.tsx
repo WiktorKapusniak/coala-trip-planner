@@ -7,7 +7,7 @@ import { usePhoto } from "@/lib/use-photo";
 import { Button, IconButton } from "./button";
 import { Icon } from "./icon";
 import { Photo, PhotoCredit } from "./photo";
-import { RoadSource } from "./road";
+import { ESTIMATES, RoadSource } from "./road";
 
 type Props = {
   ideas: Ideas;
@@ -77,8 +77,10 @@ export function DestinationList({ ideas, chosen, busy, onChoose, onSend }: Props
       <div className="flex flex-col gap-1 px-1 text-note text-muted">
         <p className="max-w-[60em] text-pretty">
           Ceny orientacyjne, razem dla {plural(ideas.people, "osoby", "osób", "osób")}, sprawdzone{" "}
-          {checkedAt(cards[0].checked_at)}. Nocleg to najtańszy z oceną co najmniej 8. Dokładnie
-          porównam ceny, gdy wybierzesz miejsce. {cards.some((idea) => idea.road_price) && <RoadSource />}
+          {checkedAt(cards[0].checked_at)}.{" "}
+          {!cards.some((idea) => idea.camper) && "Nocleg to najtańszy z oceną co najmniej 8. "}Dokładnie
+          porównam ceny, gdy wybierzesz miejsce. {cards.some((idea) => idea.camper) && ESTIMATES}{" "}
+          {cards.some((idea) => idea.road_price) && <RoadSource />}
         </p>
         <PhotoCredit photos={cards.map((idea) => photos[idea.name])} />
       </div>
@@ -185,7 +187,7 @@ function Details({ idea, chosen, busy, onChoose }: Pick<CardProps, "idea" | "cho
     <>
       <p className="mt-1.5 text-small">
         {days(idea.departure, idea.back)}, {nights(idea.departure, idea.back)}
-        {idea.road_minutes && `, autem ok. ${duration(idea.road_minutes)} w jedną stronę`}
+        {idea.road_minutes && `, ${idea.camper ? "drogą" : "autem"} ok. ${duration(idea.road_minutes)} w jedną stronę`}
         {idea.from_airport && `, z ${idea.from_airport} ${stops(idea.stops ?? 0)}`}
       </p>
       <div className="mt-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
@@ -195,9 +197,9 @@ function Details({ idea, chosen, busy, onChoose }: Pick<CardProps, "idea" | "cho
           </p>
           <p className="text-small tabular-nums">
             {idea.flight_price && `lot ${roughMoney(idea.flight_price)}, `}
-            {idea.hire_price && `auto na miejscu ${roughMoney(idea.hire_price)}, `}
+            {idea.hire_price && `${idea.camper ? "kamper" : "auto na miejscu"} ${roughMoney(idea.hire_price)}, `}
             {idea.road_price && `paliwo i opłaty ${roughMoney(idea.road_price)}, `}
-            nocleg {roughMoney(idea.stay_price)}
+            {idea.camper ? "kemping" : "nocleg"} {roughMoney(idea.stay_price)}
             {idea.hire_missing && ", bez wynajmu auta"}
           </p>
         </div>

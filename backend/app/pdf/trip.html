@@ -76,14 +76,20 @@
     {% endif %}
     {% for stay in stays %}
     {% if route %}
-    {% set label = "Nocleg, " ~ (stay.city | town) %}
+    {% set label = ("Kemping, " if stay.stay_type == "campsite" else "Nocleg, ") ~ (stay.city | town) %}
     {% else %}
-    {% set label = "Nocleg" if loop.length == 1 else ["Nocleg przed wycieczką", "Nocleg po wycieczce"][loop.index0] %}
+    {% set label = "Kemping" if stay.stay_type == "campsite" else "Nocleg" if loop.length == 1 else ["Nocleg przed wycieczką", "Nocleg po wycieczce"][loop.index0] %}
     {% endif %}
-    {{ price_row(label, stay.seller, stay.total_price, stay.currency, stay.url) }}
+    {{ price_row(label, stay.seller ~ (", szacunek" if stay.price_estimated else ""), stay.total_price, stay.currency, stay.url) }}
     {% endfor %}
     {% if hire %}
     {{ price_row("Auto na " ~ plural(hire.days, "dzień", "dni", "dni"), hire.seller, hire.total_price, hire.currency, hire.url) }}
+    {% endif %}
+    {% if road and road.hire_price %}
+    <tr>
+      <td>Wynajem kampera <span class="muted">{{ plural(road.hire_days, "doba", "doby", "dób") }}{{ ", szacunek" if road.hire_estimated }}</span></td>
+      <td class="price">{{ road.hire_price | money }}</td>
+    </tr>
     {% endif %}
     {% if road %}
     <tr>
@@ -125,6 +131,12 @@
     Nie obejmują {{ "wynajmu auta, " if hire_missing }}{{ "parkingów" if road else "paliwa, parkingów" if hire or hire_missing else "dojazdu z lotniska" }}, opłaty miejscowej ani jedzenia.
     {% if rides | rejectattr("price_known") | list %}
     Suma nie zawiera przejazdów, przy których nie ma kwoty.
+    {% endif %}
+    {% if stays | selectattr("price_estimated") | list %}
+    Kemping to średnia cena kraju w sezonie dla dwojga dorosłych z dzieckiem (PiNCAMP, 2026).
+    {% endif %}
+    {% if road and road.hire_estimated %}
+    Wynajem kampera to szacunek z polskich cenników (kb.pl, 2026).
     {% endif %}
     {% if road and road.fees_missing %}
     {{ road | unknown_fees }}.
@@ -183,13 +195,13 @@
 
 {% if road %}
 <section class="stay">
-  <h2>{{ "Droga autem" if road.from_home else "Autem między miejscami" }}</h2>
+  <h2>{{ "Droga kamperem" if road.vehicle == "camper" else "Droga autem" if road.from_home else "Autem między miejscami" }}</h2>
   {% for leg in road.legs %}
   <h3>{{ leg.start | town }} – {{ leg.end | town }}</h3>
   <p>{{ leg.day | weekday }}, {{ leg.day | day }}, {{ leg.km }} km, około {{ leg.minutes | duration }} jazdy</p>
   {% endfor %}
   <p class="muted small">
-    Czas bez postojów i korków. Razem {{ road.km }} km. Trasa, paliwo i opłaty:
+    Czas {{ "dla auta osobowego, kamperem dłużej, " if road.vehicle == "camper" }}bez postojów i korków. Razem {{ road.km }} km. Trasa, paliwo i opłaty:
     <a href="{{ road.url }}">OpenVan.camp</a> (CC BY 4.0). Winiety i opłaty sprawdź przed wyjazdem.
   </p>
 </section>
@@ -219,7 +231,7 @@
   </p>
   <p class="muted">
     {% if stay.stars %}{{ plural(stay.stars, "gwiazdka", "gwiazdki", "gwiazdek") }}, {% endif %}
-    {% if stay.rating %}ocena {{ stay.rating | string | replace(".", ",") }}{% else %}bez ocen gości{% endif %},
+    {% if stay.rating %}ocena {{ stay.rating | string | replace(".", ",") }}{% elif stay.stay_type == "campsite" %}kemping{% else %}bez ocen gości{% endif %},
     {% if stay.location_hint %}{{ stay.location_hint }}, {% endif %}
     {{ link(map_url(stay.name, stay.city or place), "zobacz na mapie") }}
   </p>

@@ -70,6 +70,7 @@ class StayQuery(BaseModel):
     min_stars: int | None = Field(None, ge=1, le=5)
     max_total: int | None = Field(None, ge=1, description="Highest price for the whole stay")
     currency: Currency = "PLN"
+    camping: bool = Field(False, description="Campsites for a camper instead of hotels")
 
     @model_validator(mode="after")
     def check(self) -> Self:
@@ -200,7 +201,7 @@ class FlightOffer(OfferBase):
         return first_night, back
 
 
-StayType = Literal["hotel", "aparthotel", "apartment", "guesthouse", "hostel", "resort"]
+StayType = Literal["hotel", "aparthotel", "apartment", "guesthouse", "hostel", "resort", "campsite"]
 
 
 class StayOffer(OfferBase):
@@ -224,6 +225,8 @@ class StayOffer(OfferBase):
     image_url: str | None = None
     amenities: list[str] = []
     conditions: list[str] = []
+    # A campsite: the source has no price, so it is the average of the country.
+    price_estimated: bool = False
 
     @property
     def with_breakfast(self) -> bool:
@@ -309,6 +312,9 @@ Fuel = Literal["petrol", "diesel", "lpg"]
 USUAL_CONSUMPTION = 6.5
 
 
+Vehicle = Literal["car", "camper"]
+
+
 class RoadQuery(BaseModel):
     """A trip in their own car, from home through all the stops and back home, or with a car hired
     at the first stop and given back at the last one: then there is no home."""
@@ -319,6 +325,7 @@ class RoadQuery(BaseModel):
     days: list[date]
     fuel: Fuel = "petrol"
     consumption: float = Field(USUAL_CONSUMPTION, gt=0, le=40, description="Litres for 100 km")
+    vehicle: Vehicle = "car"
 
 
 class RoadLeg(BaseModel):
@@ -338,9 +345,11 @@ class RoadFee(BaseModel):
 
 
 class RoadOffer(OfferBase):
-    """What the car costs on the whole trip. The total is the fuel and the fees together."""
+    """What the car costs on the whole trip. The total is the fuel and the fees together, and the
+    hire of a camper."""
 
     kind: Literal["road"] = "road"
+    vehicle: Vehicle = "car"
     legs: list[RoadLeg]
     fuel: Fuel
     consumption: float
@@ -353,6 +362,10 @@ class RoadOffer(OfferBase):
     # The source could not check everything, in these countries when it says which.
     fees_missing: bool = False
     unchecked: list[str] = []
+    # Only a hired camper. Nobody publishes live prices, so it is an estimate unless they gave one.
+    hire_price: Decimal | None = None
+    hire_days: int | None = None
+    hire_estimated: bool = False
 
     @computed_field
     @property
@@ -526,7 +539,7 @@ class StayResults(BaseModel):
     price_floor_confirmed: bool = Field(
         False, description="True when the source has nothing cheaper for these criteria"
     )
-    airbnb_url: str
+    airbnb_url: str | None = None
     warnings: list[str] = []
 
 

@@ -12,7 +12,7 @@ from app.search.places import Place, PlaceResolver
 from app.search.providers.base import ProviderError
 from app.search.providers.nbp import Rates
 from app.search.providers.openvan import NAME, PAGE, SELLER, OpenVan, Toll, Tolls, Vignette
-from app.search.schemas import RoadFee, RoadLeg, RoadOffer, RoadQuery
+from app.search.schemas import RoadFee, RoadLeg, RoadOffer, RoadQuery, Vehicle
 
 COUNTRIES = {
     "AD": "Andora",
@@ -80,7 +80,7 @@ class RoadSearch:
             asyncio.gather(
                 *(self._source.drive(a, b, query.fuel, query.consumption) for a, b in ends)
             ),
-            asyncio.gather(*(self._tolls(a, b) for a, b in ends)),
+            asyncio.gather(*(self._tolls(a, b, query.vehicle) for a, b in ends)),
         )
         rate = await self._rates.in_pln("EUR") if any(t.items for t in tolls) else Decimal(1)
         # A longer drive goes on the next day, and nobody knows in which country.
@@ -104,6 +104,7 @@ class RoadSearch:
             url=PAGE,
             legs=legs,
             from_home=query.home is not None,
+            vehicle=query.vehicle,
             fuel=query.fuel,
             consumption=query.consumption,
             litres=round(sum(drive.litres for drive in drives)),
@@ -114,9 +115,9 @@ class RoadSearch:
             unchecked=_names(code for t in tolls for code in t.unchecked),
         )
 
-    async def _tolls(self, start: Place, end: Place) -> Tolls:
+    async def _tolls(self, start: Place, end: Place, vehicle: Vehicle) -> Tolls:
         try:
-            return await self._source.tolls(start, end)
+            return await self._source.tolls(start, end, vehicle)
         except ProviderError:
             return Tolls(items=[], partial=True)
 

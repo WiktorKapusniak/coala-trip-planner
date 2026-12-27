@@ -52,6 +52,9 @@ class Settings(BaseSettings):
     # Off: its server turns this app away until its owner agrees.
     use_octotrip: bool = False
     octotrip_mcp_url: str = "https://mcp.octotrip.app/rental-cars/mcp"
+    # Campsites for a camper. Without it they come from OpenStreetMap alone.
+    use_buscatucamping: bool = True
+    campsites_mcp_url: str = "https://www.buscatucamping.com/mcp-guia"
     # Without a key there are no second prices of flights and fewer trains between the stops.
     serpapi_api_key: str | None = None
     # Photos of places. Without a key they come from Wikimedia Commons.

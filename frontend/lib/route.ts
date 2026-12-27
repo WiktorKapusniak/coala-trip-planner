@@ -6,7 +6,8 @@ export const MODES: Record<RideMode, string> = {
   train: "Pociąg",
   bus: "Autobus",
   ferry: "Prom",
-  car: "Samochód",
+  // Their own car, a hired one or a camper.
+  car: "Jazda",
 };
 
 /** The stays of a route in order, or nothing for a trip to one place. */

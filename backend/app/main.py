@@ -23,6 +23,7 @@ from app.search.engine import SearchEngine
 from app.search.places import PlaceResolver
 from app.search.providers.base import PlaceError, ProviderError
 from app.search.providers.beaches import Beaches
+from app.search.providers.campsites import Campsites
 from app.search.providers.ferryhopper import Ferries
 from app.search.providers.google_ways import GoogleWays
 from app.search.providers.kiwi import KiwiFlights
@@ -59,6 +60,7 @@ async def open_engine(config: Settings, client: httpx.AsyncClient) -> AsyncItera
         McpToolCaller(config.virail_mcp_url, timeout) as virail,
         McpToolCaller(config.ferryhopper_mcp_url, timeout) as ferryhopper,
         McpToolCaller(config.octotrip_mcp_url, timeout) as octotrip,
+        McpToolCaller(config.campsites_mcp_url, timeout) as camping,
     ):
         flights = KiwiFlights(kiwi)
         yield SearchEngine(
@@ -80,6 +82,7 @@ async def open_engine(config: Settings, client: httpx.AsyncClient) -> AsyncItera
             ),
             roads=RoadSearch(places, roads, rates) if roads else None,
             hire=OctoTrip(octotrip) if config.use_octotrip else None,
+            campsites=Campsites(client, rates, camping if config.use_buscatucamping else None),
         )
 
 

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { day, plural } from "@/lib/format";
+import { isByRoad } from "@/lib/road";
 import type { Brief, NoteEdit, Stop } from "@/lib/types";
 import { Button, IconButton } from "./button";
 import { Field, Stepper } from "./fields";
@@ -94,7 +95,7 @@ export function RouteFields({ brief, onChange }: Props) {
         <p className="text-small text-pretty text-soft">
           Razem {plural(total, "noc", "noce", "nocy")}
           {start && `, powrót ${day(shift(start, total))}`}.{" "}
-          {brief.transport === "car"
+          {isByRoad(brief.transport)
             ? "Drogę liczę z domu do pierwszego miasta i z ostatniego do domu."
             : "Przylot do pierwszego miasta, powrót z ostatniego."}
         </p>
