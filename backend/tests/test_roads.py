@@ -373,6 +373,8 @@ def test_drive_longer_than_a_day():
         datetime(START.year, START.month, START.day, 23, 59),
         datetime(END.year, END.month, END.day, 2, 30),
     )
-    told = cautions(Pair(None, STAYS[1], road=far))
+    far_pair = Pair(None, STAYS[1], road=far)
+    told = cautions(far_pair)
     assert told[0] == "Gdańsk – Split: 17 h jazdy, przyda się nocleg po drodze"
     assert len([t for t in told if "jazdy" in t]) == 1
+    assert "koszt drogi dla jednego auta, a jedzie 6 osób" in cautions(far_pair, people=6)

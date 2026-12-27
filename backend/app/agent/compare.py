@@ -25,6 +25,7 @@ LOW_RATING = 7
 ONE_BED = 40
 # They have to be at the airport two hours earlier, and there is hardly any transport before six.
 EARLY_RETURN = time(8)
+SEATS = 5
 IN_TOWN = 3000  # more than this is another part of the city or another town
 
 
@@ -84,6 +85,8 @@ def cautions(pair: Pair, people: int = 1) -> list[str]:
             if not time(6) <= (home := flight.inbound[-1].arrival).time() <= LATEST:
                 found.append(f"lądowanie w domu o {home:%H:%M}")
     if pair.road:
+        if people > SEATS:
+            found.append(f"koszt drogi dla jednego auta, a jedzie {people} osób")
         # The way back is mostly the same, and one line about it is enough.
         found += dict.fromkeys(_long_drive(leg) for leg in pair.road.legs if leg.minutes > LONG_DAY)
     if pair.more:
