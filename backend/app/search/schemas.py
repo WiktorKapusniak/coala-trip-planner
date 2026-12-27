@@ -383,6 +383,7 @@ class CityFlight(BaseModel):
 
     city: str
     country: str | None
+    from_city: str | None = None
     from_country: str | None = None
     flight: FlightOffer | None
 

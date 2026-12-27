@@ -167,6 +167,10 @@ docker run --rm -i -e CLOUD_DATABASE_URL postgres:18 sh -c 'pg_restore --clean -
    The same hotel comes twice only with a better flight, so sometimes there are two cards.
    `show_more` finds offers that were on no card yet: first among those already saved, then away from
    the centre, and says what more money would buy.
+   When everything is over the budget, `find_savings` runs once for the trip without being asked. It
+   prices another month, another airport and a shorter trip, and all of them together when none is
+   enough alone. The cards show how much each change saves. Their button changes the trip note
+   without the model, and then the agent searches the changed trip.
 5. The "Wybieram" button saves the choice in the `trips` table without the model. `choose_variant`
    does it for a choice made in words, and the model has to quote them.
 6. `find_matches` reads the league schedule. There is no source for concerts and cups yet, so the
@@ -337,6 +341,13 @@ The start screen has its own twelve photos in `frontend/public/start`, another o
   hotel and counts in its favour, a night in a bus seat counts against it. A ride without a price is
   compared by a guess nobody sees, and variants that leave out different rides are not compared by
   their sums. A car is proposed only when the user wants to drive. A route takes 25–35 seconds.
+- **Savings** compare like with like: the trip as it is now is priced again by the same rough
+  measure as every change, the cheapest good flight plus stays rated 8.0 or more. One question to
+  Kiwi covers half a year of dates and another one all airports within 350 km of home, so a trip to
+  one city takes about four questions and 15 seconds with the usual search, a route about 14 and half
+  a minute. A change has to save at least 100 PLN and 3%, and another airport more than the way there
+  costs. Google is never asked, so this uses nothing from the SerpApi limit. A change that no source
+  could price is named as unknown, not as one that saves nothing.
 - **Tours**: [Viator](https://www.viator.com) has trips from an hour long, TourRadar only from two
   days. Neither needs a key, and only their reading tools are used. Prices are "from": Viator has no
   prices for single dates and TourRadar has. TourRadar does not know PLN, so its euros are changed
@@ -376,6 +387,7 @@ ESLint and `tsc` for the website (`npm run lint`, `npm run typecheck`). They are
 | `app/agent/idea_tools.py`, `explorer.py` | Destinations with rough prices |
 | `app/agent/route_tools.py`, `route_finder.py` | Routes: ideas with rough prices, then exact offers |
 | `app/agent/route.py`, `route_plan.py` | Which ride and stay to take, in what order, and the days |
+| `app/agent/savings.py`, `savings_tools.py` | What would make a trip over the budget cheaper |
 | `app/agent/tour_tools.py`, `tour_card.py` | Tours: search, cards, adding and removing |
 | `app/agent/plan_tools.py` | Matches, the chosen variant and the plan of the days |
 | `app/agent/finder.py` | Searches for a trip note and builds the three variants |

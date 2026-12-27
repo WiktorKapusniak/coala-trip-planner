@@ -22,6 +22,8 @@ PAUSES = (1, 3)
 # six at once it still refused some.
 AT_ONCE = 3
 KEEP_SECONDS = 10 * 60
+# Without a night at an airport and a ride to another one.
+EASY = {"allow_overnight_stopovers": False, "allow_diff_airport_connection": False}
 # After this many failures in a row nobody asks for a while.
 FAILURES = 3
 BREAK_SECONDS = 60
@@ -126,9 +128,8 @@ class KiwiFlights:
     async def explore(self, query: FlightQuery, origin: Place, area: str) -> list[CityFlight]:
         """The cheapest easy flight to each city of a country, an island or a continent."""
         arguments = build_arguments(query, origin, Place(name=area)) | {
+            **EASY,
             "one_for_city": True,
-            "allow_overnight_stopovers": False,
-            "allow_diff_airport_connection": False,
             "locale": "en",
         }
         items = []
@@ -137,18 +138,42 @@ class KiwiFlights:
             checked_at, data = await self._ask(arguments | limit)
             if items := [i for i in data.get("itineraries") or [] if comes_back(i)]:
                 break
-        flights = []
-        for item in items:
-            first, last = item["outbound"]["segments"][0], item["outbound"]["segments"][-1]
-            found = CityFlight(
-                city=last["toCity"],
-                country=last["toCountry"],
-                from_country=first["fromCountry"],
-                flight=parse(item, query, checked_at),
-            )
-            if _in_time(found.flight, query):
-                flights.append(found)
-        return flights
+        return _city_flights(items, query, checked_at)
+
+    async def fares(
+        self, query: FlightQuery, origin: Place, destination: Place
+    ) -> list[CityFlight]:
+        """The cheapest easy flights with the cities on both ends, from one question. It may be
+        about months, or about a circle instead of a city, see `around`."""
+        arguments = build_arguments(query, origin, destination) | EASY | {"locale": "en"}
+        checked_at, data = await self._ask(arguments)
+        items = data.get("itineraries") or []
+        right = [i for i in items if goes_between(i, origin, destination) and comes_back(i)]
+        return _city_flights(right, query, checked_at)
+
+
+def around(place: Place, km: int) -> Place:
+    """Every airport at most so far from here. Kiwi reads such a name. The place has no
+    coordinates, so nobody takes its airports for the wrong ones."""
+    return Place(name=f"{place.latitude:.2f}-{place.longitude:.2f}-{km}km")
+
+
+def _city_flights(
+    items: list[dict[str, Any]], query: FlightQuery, checked_at: datetime
+) -> list[CityFlight]:
+    flights = []
+    for item in items:
+        first, last = item["outbound"]["segments"][0], item["outbound"]["segments"][-1]
+        found = CityFlight(
+            city=last["toCity"],
+            country=last["toCountry"],
+            from_city=first["fromCity"],
+            from_country=first["fromCountry"],
+            flight=parse(item, query, checked_at),
+        )
+        if _in_time(found.flight, query):
+            flights.append(found)
+    return flights
 
 
 def build_arguments(query: FlightQuery, origin: Place, destination: Place) -> dict[str, Any]:

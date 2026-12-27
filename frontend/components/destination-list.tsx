@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { checkedAt, cityOf, days, money, nights, plural } from "@/lib/format";
+import { checkedAt, cityOf, days, nights, plural, roughMoney } from "@/lib/format";
 import type { Idea, Ideas, Photo as PhotoData } from "@/lib/types";
 import { usePhoto } from "@/lib/use-photo";
 import { Button, IconButton } from "./button";
@@ -150,7 +150,7 @@ function Destination(props: CardProps) {
           <>
             <p className="mt-0.5 flex flex-wrap items-baseline gap-x-2 font-medium tabular-nums">
               <span className={open ? "text-card font-semibold @4xl:hidden" : ""}>
-                ok. {rough(idea.total_price)}
+                ok. {roughMoney(idea.total_price)}
               </span>
               <OldPrice idea={idea} className={open ? "@4xl:hidden" : ""} />
             </p>
@@ -189,11 +189,11 @@ function Details({ idea, chosen, busy, onChoose }: Pick<CardProps, "idea" | "cho
       <div className="mt-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
         <div>
           <p className="hidden flex-wrap items-baseline gap-x-2.5 text-head font-semibold tabular-nums @4xl:flex">
-            ok. {rough(idea.total_price)} <OldPrice idea={idea} />
+            ok. {roughMoney(idea.total_price)} <OldPrice idea={idea} />
           </p>
           <p className="text-small tabular-nums">
-            {idea.flight_price && `lot ${rough(idea.flight_price)}, `}
-            nocleg {rough(idea.stay_price)}
+            {idea.flight_price && `lot ${roughMoney(idea.flight_price)}, `}
+            nocleg {roughMoney(idea.stay_price)}
           </p>
         </div>
         {chosen ? (
@@ -222,13 +222,10 @@ function OldPrice({ idea, className = "" }: { idea: Idea; className?: string }) 
   return (
     <s className={`text-small font-normal tabular-nums ${className}`}>
       <span className="sr-only">wcześniej </span>
-      {rough(idea.old_price)}
+      {roughMoney(idea.old_price)}
     </s>
   );
 }
-
-/** A rough price should not look exact: 1337 -> 1340 zł. */
-const rough = (price: string) => money(Math.round(Number(price) / 10) * 10);
 
 const stops = (count: number) =>
   count ? `z ${count === 1 ? "przesiadką" : `${count} przesiadkami`}` : "bez przesiadek";

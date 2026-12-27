@@ -52,6 +52,8 @@ def _answer(messages: list[BaseMessage]) -> AIMessage:
     last = messages[-1]
     if isinstance(last, HumanMessage):
         text = last.content[-1]["text"] if last.content else ""
+        if "Call search_offers" in last.text:
+            return _call("search_offers")
         if "pressed the button" in last.text:
             return AIMessage("Zapisałem Twój wybór.")
         if choice := CHOICE.search(text):
@@ -76,6 +78,10 @@ def _answer(messages: list[BaseMessage]) -> AIMessage:
             sensible=_choice(pairs.get("sensible"), "Dobre oceny i wygodne godziny lotu."),
             comfortable=_choice(pairs.get("comfortable"), "Wyższy standard i mniej przesiadek."),
         )
+    if "Call find_savings" in last.text:
+        return _call("find_savings")
+    if last.name == "find_savings":
+        return AIMessage("Ta podróż przekracza budżet. Sprawdziłem, co obniży jej cenę.")
     if "on the screen" in last.text:
         return AIMessage("Gotowe. Porównaj trzy warianty i napisz, co zmienić.")
     return AIMessage("Coś poszło nie tak przy przygotowaniu propozycji. Spróbuj jeszcze raz.")

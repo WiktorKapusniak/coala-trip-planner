@@ -50,7 +50,15 @@ from app.agent.profile import note_rejected, remember
 from app.agent.route import nights_of, ride_days, route_pairs, usable_rides
 from app.agent.route_finder import find_route_offers
 from app.agent.route_tools import ROUTE_TOOLS
-from app.agent.state import BriefChanges, TripBrief, brief_of, searched_part
+from app.agent.savings_tools import SAVINGS_TOOLS
+from app.agent.state import (
+    BriefChanges,
+    TripBrief,
+    brief_of,
+    places_of,
+    savings_hint,
+    searched_part,
+)
 from app.agent.tour_card import forget_tours
 from app.agent.tour_tools import TOUR_TOOLS
 from app.models import Proposal
@@ -463,6 +471,10 @@ Nothing about the price or budget.
     if other_dates := found.get("other_dates"):
         text += "\nCheaper on other dates. Tell the user and ask if the trip can move:\n"
         text += "\n".join(other_dates)
+    budget = brief.total_budget()
+    if budget and cheapest.total > budget and not brief.tour:
+        if hint := savings_hint(runtime.state, [places_of(brief)]):
+            text += f"\n{hint}"
     # Cards for the same search add up, so that show_more knows what the user has seen.
     found = found | {"shown": [*found.get("shown", []), *variants]}
     found["lowest"] = str(min(cheapest.total, Decimal(found.get("lowest", cheapest.total))))
@@ -486,6 +498,7 @@ TOOLS = [
     search_offers,
     propose_trip,
     show_more,
+    *SAVINGS_TOOLS,
     remember,
     *TOUR_TOOLS,
     *PLAN_TOOLS,

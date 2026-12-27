@@ -24,6 +24,8 @@ from app.agent.idea_tools import latest_idea, with_destination
 from app.agent.plan_tools import Kind, chosen_cost, cost_of_trip, is_outdated, save_choice
 from app.agent.profile import load_profile
 from app.agent.route_tools import RouteCard, saved_route, with_route
+from app.agent.savings import Savings, with_saving
+from app.agent.savings_tools import pressed_saving
 from app.agent.state import Age, BriefChanges, Near, Rating, Stop, TripBrief, brief_of
 from app.agent.tools import out_of_date
 from app.agent.tour_card import TourCard, cost_of, forget_tours, outings_of
@@ -43,7 +45,9 @@ BUSY = "Jeszcze odpowiadam na poprzednią wiadomość. Poczekaj chwilę."
 RETRY_FIRST = "Ostatnia odpowiedź jest przerwana. Najpierw naciśnij „Spróbuj ponownie”."
 WRONG_NOTE = "Tak się nie da. Sprawdź daty i liczbę osób."
 NOTHING_TO_RETRY = "Ta rozmowa nie ma przerwanej odpowiedzi. Napisz, co dalej."
-# What the screen gets ready for while a tool works. The other tools change nothing on it.
+OLD_SAVING = "The note is not the one this change was priced for. Say so and offer to check again."
+# What the screen gets ready for while a tool works. The other tools change nothing on it,
+# and while find_savings works the cards that are too dear stay in sight.
 STAGES = {
     "check_destinations": "ideas",
     "show_destinations": "ideas",
@@ -138,11 +142,12 @@ class ToursView(BaseModel):
 
 
 class Entry(BaseModel):
-    role: Literal["user", "assistant", "ideas", "routes", "proposal", "tours", "plan"]
+    role: Literal["user", "assistant", "ideas", "routes", "proposal", "savings", "tours", "plan"]
     text: str = ""
     ideas: IdeasView | None = None
     routes: RoutesView | None = None
     proposal: ProposalView | None = None
+    savings: Savings | None = None
     tours: ToursView | None = None
     plan: PlanView | None = None
 
@@ -298,6 +303,7 @@ class ChatService:
         tour: str | None = None,
         drop_tour: str | None = None,
         route: str | None = None,
+        saving: str | None = None,
     ) -> AsyncIterator[Event]:
         """Answers a message. The other arguments come from the buttons on the cards."""
 
@@ -332,6 +338,17 @@ class ChatService:
                     "found": {},
                     **forget_tours(before, brief),
                     "chosen": False,
+                }
+            if saving:
+                if (change := pressed_saving(state, saving)) is None:
+                    return {"messages": [_user_message(text, brief, OLD_SAVING)]}
+                before, brief = brief, with_saving(brief, change)
+                message = _user_message(text, brief, _next_step(brief, "change"))
+                update = out_of_date(state, before, brief)
+                return {
+                    **update,
+                    "messages": [message],
+                    "brief": brief.model_dump(mode="json"),
                 }
             if tour or drop_tour:
                 if tour:
@@ -502,6 +519,8 @@ class ChatService:
                 entries.append(Entry(role="ideas", ideas=ideas))
             elif routes := _artifact(message).get("routes"):
                 entries.append(Entry(role="routes", routes=routes))
+            elif savings := _artifact(message).get("savings"):
+                entries.append(Entry(role="savings", savings=savings))
             elif tours := _artifact(message).get("tours"):
                 entries.append(Entry(role="tours", tours=tours))
             elif plan := _artifact(message).get("plan"):

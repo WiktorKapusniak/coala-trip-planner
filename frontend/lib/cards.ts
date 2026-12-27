@@ -1,10 +1,11 @@
-import { countPlaces, money, plural } from "./format";
+import { countPlaces, money, plural, roughMoney } from "./format";
 import type { Entry, Stage } from "./types";
 
 export const STAGE_NAMES: Record<Stage, string> = {
   ideas: "Kierunki",
   routes: "Trasy",
   proposal: "Loty i noclegi",
+  savings: "Zbij cenę",
   tours: "Wycieczki",
   plan: "Plan dni",
 };
@@ -12,8 +13,9 @@ export const STAGE_NAMES: Record<Stage, string> = {
 /** In the order of planning a trip. */
 export const STAGES = Object.keys(STAGE_NAMES) as Stage[];
 
-/** Ideas to choose from. They are about many places, so no single photo stands above them. */
-export const isChoice = (stage: Stage | null) => stage === "ideas" || stage === "routes";
+/** Things to choose from. They are about many places or changes, so no photo stands above them. */
+export const isChoice = (stage: Stage | null) =>
+  stage === "ideas" || stage === "routes" || stage === "savings";
 
 /** The stage whose cards the entry holds, or null for a plain message. */
 export function stageOf(entry: Entry | undefined): Stage | null {
@@ -21,7 +23,7 @@ export function stageOf(entry: Entry | undefined): Stage | null {
 }
 
 /** One line for the conversation. The cards themselves are shown next to it. */
-export function titleOf({ ideas, routes, proposal, tours, plan }: Entry): string {
+export function titleOf({ ideas, routes, proposal, savings, tours, plan }: Entry): string {
   if (ideas) return `${countPlaces(ideas.cards.length)} do wyboru`;
   if (routes) {
     const count = plural(routes.cards.length, "trasa", "trasy", "tras");
@@ -34,18 +36,19 @@ export function titleOf({ ideas, routes, proposal, tours, plan }: Entry): string
     const price = money(lowest.total_price, lowest.currency);
     return `${count}, ${variants.length > 1 ? "od " : ""}${price}`;
   }
+  if (savings) return `Jak zbić cenę, taniej do ok. ${roughMoney(savings.cards[0].saved)}`;
   if (tours) {
     return plural(tours.cards.length, "wycieczka", "wycieczki", "wycieczek");
   }
   return plan ? `Plan na ${plural(plan.days.length, "dzień", "dni", "dni")}` : "";
 }
 
-/** The parts of the trip for the tabs. Routes and tours are an extra, so they show up with the
- *  first ones, and a trip that begins with routes needs no list of single places. */
+/** The parts of the trip for the tabs. Routes, savings and tours are an extra, so they show up with
+ *  the first ones, and a trip that begins with routes needs no list of single places. */
 export function stagesOf(entries: Entry[], making: Stage | null) {
   const isReady = (stage: Stage) =>
     stage === making || entries.some((entry) => entry.role === stage);
-  const extra: Stage[] = isReady("routes") ? ["ideas", "tours"] : ["routes", "tours"];
+  const extra: Stage[] = [isReady("routes") ? "ideas" : "routes", "savings", "tours"];
   return STAGES.map((stage) => ({ stage, ready: isReady(stage) })).filter(
     ({ stage, ready }) => ready || !extra.includes(stage),
   );

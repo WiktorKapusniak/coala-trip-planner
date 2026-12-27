@@ -220,11 +220,49 @@ export type RouteCard = {
 
 export type Routes = { people: number; cards: RouteCard[] };
 
+export type SavingKind = "when" | "airport" | "shorter";
+
+/** One change that makes the trip cheaper, or a few at once. Prices are rough and for everybody. */
+export type Saving = {
+  number: string;
+  kinds: SavingKind[];
+  saved: string;
+  total_price: string;
+  /** What is still missing to fit the budget, else null. */
+  over_budget: string | null;
+  departure: string;
+  back: string;
+  /** The stops that are left, only on a route. */
+  route: Stop[];
+  left_out: string | null;
+  /** Only for another airport. */
+  city: string | null;
+  airport: string | null;
+  km: number | null;
+  /** A new ride without a price anywhere, so the total holds a guess of it. */
+  guessed_ride: string | null;
+};
+
+export type Savings = {
+  people: number;
+  budget: number | null;
+  /** The trip as it is now, counted in the same way as the changes. */
+  departure: string;
+  back: string;
+  total_price: string;
+  cards: Saving[];
+  useless: SavingKind[];
+  /** The sources did not answer about these. */
+  unknown: SavingKind[];
+  checked_at: string;
+};
+
 /** What a button on a card adds to the message, so the server does not have to guess. */
 export type Pressed =
   | { choice: Kind }
   | { destination: string }
   | { route: string }
+  | { saving: string }
   | { tour: string }
   | { drop_tour: string };
 
@@ -234,6 +272,7 @@ export type Entry = {
   ideas: Ideas | null;
   routes: Routes | null;
   proposal: Proposal | null;
+  savings: Savings | null;
   tours: { cards: Tour[] } | null;
   plan: Plan | null;
 };
@@ -297,7 +336,7 @@ export type NoteEdit = Partial<
 > & { forget?: "budget"[] };
 
 /** The cards that have their own place next to the conversation. */
-export type Stage = "ideas" | "routes" | "proposal" | "tours" | "plan";
+export type Stage = "ideas" | "routes" | "proposal" | "savings" | "tours" | "plan";
 
 export type ChatEvent = {
   /** The text of "stage" says which cards are being made. */
