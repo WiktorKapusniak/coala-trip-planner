@@ -1,0 +1,405 @@
+{
+ "id": "e319546a-3706-4489-88a6-c347327dd416",
+ "brief": {
+  "transport": "plane",
+  "car": null,
+  "camper": null,
+  "hired_car": "no",
+  "origins": [
+   "Warszawa"
+  ],
+  "destination": "Barcelona",
+  "route": [],
+  "ride_modes": [],
+  "departure_date": "2027-05-08",
+  "return_date": "2027-05-15",
+  "period": null,
+  "nights": null,
+  "flex_days": 0,
+  "adults": 2,
+  "children_ages": [],
+  "rooms": 1,
+  "cabin_bags": 0,
+  "checked_bags": 0,
+  "max_stops": null,
+  "accept_tiring": false,
+  "min_rating": null,
+  "min_stars": null,
+  "near": [],
+  "budget": 4000,
+  "budget_per_person": false,
+  "style": null,
+  "rejected": [],
+  "tour": null
+ },
+ "missing": [],
+ "entries": [
+  {
+   "role": "user",
+   "text": "Zaplanuj mi tę podróż",
+   "ideas": null,
+   "routes": null,
+   "proposal": null,
+   "savings": null,
+   "tours": null,
+   "plan": null
+  },
+  {
+   "role": "proposal",
+   "text": "",
+   "ideas": null,
+   "routes": null,
+   "proposal": {
+    "id": "ac10702a-2559-4c26-a6f3-83d3c9c6247a",
+    "destination": "Barcelona",
+    "route": [],
+    "variants": [
+     {
+      "kind": "cheapest",
+      "why": "Najniższa cena, blisko dworca",
+      "flight": {
+       "id": "cc15bb0f-46f5-4c73-b5b8-3661e081ae27",
+       "provider": "kiwi",
+       "seller": "Przykład",
+       "total_price": "862",
+       "currency": "PLN",
+       "url": "https://example.com/",
+       "checked_at": "2026-12-27T23:14:55.804300Z",
+       "other_prices": [],
+       "kind": "flight",
+       "outbound": [
+        {
+         "carrier": "LOT",
+         "flight_number": "LO150",
+         "from_airport": "WAW",
+         "to_airport": "FRA",
+         "departure": "2027-05-08T05:00:00",
+         "arrival": "2027-05-08T06:31:00"
+        },
+        {
+         "carrier": "LOT",
+         "flight_number": "LO151",
+         "from_airport": "FRA",
+         "to_airport": "BCN",
+         "departure": "2027-05-08T08:06:00",
+         "arrival": "2027-05-08T09:37:00"
+        }
+       ],
+       "inbound": [
+        {
+         "carrier": "LOT",
+         "flight_number": "LO150",
+         "from_airport": "BCN",
+         "to_airport": "FRA",
+         "departure": "2027-05-15T05:00:00",
+         "arrival": "2027-05-15T06:31:00"
+        },
+        {
+         "carrier": "LOT",
+         "flight_number": "LO151",
+         "from_airport": "FRA",
+         "to_airport": "WAW",
+         "departure": "2027-05-15T08:06:00",
+         "arrival": "2027-05-15T09:37:00"
+        }
+       ],
+       "tickets": [],
+       "outbound_minutes": null,
+       "inbound_minutes": null,
+       "cabin_bags": 0,
+       "checked_bags": 0,
+       "outbound_waits": [
+        {
+         "airport": "FRA",
+         "next_airport": "FRA",
+         "minutes": 95,
+         "overnight": false
+        }
+       ],
+       "inbound_waits": [
+        {
+         "airport": "FRA",
+         "next_airport": "FRA",
+         "minutes": 95,
+         "overnight": false
+        }
+       ]
+      },
+      "stay": {
+       "id": "6ff0f5f4-784a-4dc0-af3d-744aa96dd010",
+       "provider": "trivago",
+       "seller": "Przykład",
+       "total_price": "756",
+       "currency": "PLN",
+       "url": "https://example.com/",
+       "checked_at": "2026-12-27T23:14:55.730359Z",
+       "other_prices": [],
+       "kind": "stay",
+       "name": "Hostel Plecak Barcelona",
+       "city": "Barcelona",
+       "stay_type": "hostel",
+       "check_in": "2027-05-08",
+       "check_out": "2027-05-15",
+       "stars": 1,
+       "rating": 7.1,
+       "reviews": 420,
+       "latitude": 41.38879,
+       "longitude": 2.15899,
+       "location_hint": "poniżej 100 m od centrum",
+       "centre_m": 0,
+       "beach_m": null,
+       "image_url": null,
+       "amenities": [],
+       "conditions": [],
+       "price_estimated": false
+      },
+      "after": null,
+      "tour": null,
+      "more": [],
+      "rides": [],
+      "road": null,
+      "hire": null,
+      "total_price": "1618",
+      "currency": "PLN",
+      "over_budget": null,
+      "extra_price": null,
+      "gains": [],
+      "cautions": [
+       "wylot już o 05:00",
+       "powrót o 05:00, na lotnisku trzeba być 2 h wcześniej",
+       "hostel albo wspólne mieszkanie"
+      ],
+      "airline_links": [],
+      "other_prices": [
+       {
+        "seller": "Google Flights",
+        "route": null,
+        "url": "https://www.google.com/travel/flights/booking?tfs=CBwQAhpgEgoyMDI3LTA1LTA4Ih8KA1dBVxIKMjAyNy0wNS0wOBoDRlJBKgJMTzIDMTUwIh8KA0ZSQRIKMjAyNy0wNS0wOBoDQkNOKgJMTzIDMTUxagcIARIDV0FXcgcIARIDQkNOGmASCjIwMjctMDUtMTUiHwoDQkNOEgoyMDI3LTA1LTE1GgNGUkEqAkxPMgMxNTAiHwoDRlJBEgoyMDI3LTA1LTE1GgNXQVcqAkxPMgMxNTFqBwgBEgNCQ05yBwgBEgNXQVdAAUABSAFwAZgBAQ&hl=pl&gl=pl&curr=PLN",
+        "total_price": null
+       }
+      ]
+     },
+     {
+      "kind": "sensible",
+      "why": "Wygodny lot przed południem i dobrze oceniany hotel",
+      "flight": {
+       "id": "70e228a5-c2bf-414a-ab85-c9eef37c633d",
+       "provider": "kiwi",
+       "seller": "Przykład",
+       "total_price": "1649",
+       "currency": "PLN",
+       "url": "https://example.com/",
+       "checked_at": "2026-12-27T23:14:55.804347Z",
+       "other_prices": [],
+       "kind": "flight",
+       "outbound": [
+        {
+         "carrier": "LOT",
+         "flight_number": "LO200",
+         "from_airport": "WAW",
+         "to_airport": "BCN",
+         "departure": "2027-05-08T10:00:00",
+         "arrival": "2027-05-08T13:03:00"
+        }
+       ],
+       "inbound": [
+        {
+         "carrier": "LOT",
+         "flight_number": "LO200",
+         "from_airport": "BCN",
+         "to_airport": "WAW",
+         "departure": "2027-05-15T10:00:00",
+         "arrival": "2027-05-15T13:03:00"
+        }
+       ],
+       "tickets": [],
+       "outbound_minutes": null,
+       "inbound_minutes": null,
+       "cabin_bags": 0,
+       "checked_bags": 0,
+       "outbound_waits": [],
+       "inbound_waits": []
+      },
+      "stay": {
+       "id": "eb53150a-0d4e-4574-ae5f-af3e6dc6dbf1",
+       "provider": "trivago",
+       "seller": "Przykład",
+       "total_price": "2347",
+       "currency": "PLN",
+       "url": "https://example.com/",
+       "checked_at": "2026-12-27T23:14:55.730466Z",
+       "other_prices": [],
+       "kind": "stay",
+       "name": "Apartament Taras Barcelona",
+       "city": "Barcelona",
+       "stay_type": "apartment",
+       "check_in": "2027-05-08",
+       "check_out": "2027-05-15",
+       "stars": null,
+       "rating": 8.9,
+       "reviews": 180,
+       "latitude": 41.40479,
+       "longitude": 2.15899,
+       "location_hint": "1,8 km od centrum",
+       "centre_m": 1781,
+       "beach_m": null,
+       "image_url": null,
+       "amenities": [],
+       "conditions": [],
+       "price_estimated": false
+      },
+      "after": null,
+      "tour": null,
+      "more": [],
+      "rides": [],
+      "road": null,
+      "hire": null,
+      "total_price": "3996",
+      "currency": "PLN",
+      "over_budget": null,
+      "extra_price": "2378",
+      "gains": [
+       "lot bez przesiadek",
+       "wygodniejsze godziny lotu",
+       "nocleg bez dzielenia go z obcymi",
+       "ocena gości 8,9 zamiast 7,1"
+      ],
+      "cautions": [],
+      "airline_links": [],
+      "other_prices": [
+       {
+        "seller": "Google Flights",
+        "route": null,
+        "url": "https://www.google.com/travel/flights/booking?tfs=CBwQAho_EgoyMDI3LTA1LTA4Ih8KA1dBVxIKMjAyNy0wNS0wOBoDQkNOKgJMTzIDMjAwagcIARIDV0FXcgcIARIDQkNOGj8SCjIwMjctMDUtMTUiHwoDQkNOEgoyMDI3LTA1LTE1GgNXQVcqAkxPMgMyMDBqBwgBEgNCQ05yBwgBEgNXQVdAAUABSAFwAZgBAQ&hl=pl&gl=pl&curr=PLN",
+        "total_price": null
+       }
+      ]
+     },
+     {
+      "kind": "comfortable",
+      "why": "Dla tych, którzy chcą odpocząć",
+      "flight": {
+       "id": "f8df90b4-b556-4413-86fc-eb000a0b2e90",
+       "provider": "kiwi",
+       "seller": "Przykład",
+       "total_price": "1728",
+       "currency": "PLN",
+       "url": "https://example.com/",
+       "checked_at": "2026-12-27T23:14:55.804378Z",
+       "other_prices": [],
+       "kind": "flight",
+       "outbound": [
+        {
+         "carrier": "LOT",
+         "flight_number": "LO250",
+         "from_airport": "WAW",
+         "to_airport": "BCN",
+         "departure": "2027-05-08T15:00:00",
+         "arrival": "2027-05-08T18:03:00"
+        }
+       ],
+       "inbound": [
+        {
+         "carrier": "LOT",
+         "flight_number": "LO250",
+         "from_airport": "BCN",
+         "to_airport": "WAW",
+         "departure": "2027-05-15T15:00:00",
+         "arrival": "2027-05-15T18:03:00"
+        }
+       ],
+       "tickets": [],
+       "outbound_minutes": null,
+       "inbound_minutes": null,
+       "cabin_bags": 0,
+       "checked_bags": 0,
+       "outbound_waits": [],
+       "inbound_waits": []
+      },
+      "stay": {
+       "id": "39014272-0374-4c10-a951-7f0554132ad3",
+       "provider": "trivago",
+       "seller": "Przykład",
+       "total_price": "3974",
+       "currency": "PLN",
+       "url": "https://example.com/",
+       "checked_at": "2026-12-27T23:14:55.730495Z",
+       "other_prices": [],
+       "kind": "stay",
+       "name": "Hotel Panorama Barcelona",
+       "city": "Barcelona",
+       "stay_type": "hotel",
+       "check_in": "2027-05-08",
+       "check_out": "2027-05-15",
+       "stars": 4,
+       "rating": 9.1,
+       "reviews": 1500,
+       "latitude": 41.41279,
+       "longitude": 2.15899,
+       "location_hint": "2,7 km od centrum",
+       "centre_m": 2672,
+       "beach_m": null,
+       "image_url": null,
+       "amenities": [],
+       "conditions": [],
+       "price_estimated": false
+      },
+      "after": null,
+      "tour": null,
+      "more": [],
+      "rides": [],
+      "road": null,
+      "hire": null,
+      "total_price": "5702",
+      "currency": "PLN",
+      "over_budget": "1702",
+      "extra_price": "4084",
+      "gains": [
+       "lot bez przesiadek",
+       "wygodniejsze godziny lotu",
+       "nocleg bez dzielenia go z obcymi",
+       "ocena gości 9,1 zamiast 7,1",
+       "4 gwiazdki"
+      ],
+      "cautions": [],
+      "airline_links": [],
+      "other_prices": [
+       {
+        "seller": "Google Flights",
+        "route": null,
+        "url": "https://www.google.com/travel/flights/booking?tfs=CBwQAho_EgoyMDI3LTA1LTA4Ih8KA1dBVxIKMjAyNy0wNS0wOBoDQkNOKgJMTzIDMjUwagcIARIDV0FXcgcIARIDQkNOGj8SCjIwMjctMDUtMTUiHwoDQkNOEgoyMDI3LTA1LTE1GgNXQVcqAkxPMgMyNTBqBwgBEgNCQ05yBwgBEgNXQVdAAUABSAFwAZgBAQ&hl=pl&gl=pl&curr=PLN",
+        "total_price": null
+       }
+      ]
+     }
+    ],
+    "airbnb_url": "https://www.airbnb.pl/s/Barcelona%2C%20Spain/homes?checkin=2027-05-08&checkout=2027-05-15&adults=2&children=0",
+    "warnings": [
+     "Ceny lotów są bez porównania z Google Flights"
+    ],
+    "checked_at": "2026-12-27T23:14:55.730359Z"
+   },
+   "savings": null,
+   "tours": null,
+   "plan": null
+  },
+  {
+   "role": "assistant",
+   "text": "Najtańszy leci z przesiadką, a rozsądny bezpośrednio.",
+   "ideas": null,
+   "routes": null,
+   "proposal": null,
+   "savings": null,
+   "tours": null,
+   "plan": null
+  }
+ ],
+ "chosen": null,
+ "outings": {
+  "cards": [],
+  "total_price": "0"
+ },
+ "can_retry": false,
+ "answers": [],
+ "search_needed": false
+}

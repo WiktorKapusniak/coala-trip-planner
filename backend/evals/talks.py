@@ -1,0 +1,242 @@
+"""The talks that the real model is tried on, and what has to be true after each message.
+
+A check looks only at facts: which tools were called, what is in the trip note, what is on the
+screen. How nice the text is, a person reads in the saved talks.
+"""
+
+import re
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Any
+
+# What is wrong, or None.
+type Check = Callable[["Turn"], str | None]
+
+
+@dataclass(frozen=True)
+class Turn:
+    """What happened after one message."""
+
+    tools: list[str]
+    text: str  # what Coala wrote
+    view: dict[str, Any]  # the whole screen after it
+    facts: str  # everything the model could read: answers of the tools and the user's words
+    errors: list[str] = field(default_factory=list)
+
+    def shown(self, role: str) -> list[dict[str, Any]]:
+        return [entry[role] for entry in self.view["entries"] if entry["role"] == role]
+
+
+@dataclass(frozen=True)
+class Say:
+    text: str
+    checks: tuple[Check, ...] = ()
+    # Like the buttons on the cards, such as {"choice": "cheapest"}.
+    button: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class Talk:
+    name: str
+    says: tuple[Say, ...]
+
+
+def called(*names: str) -> Check:
+    """These tools in this order. Others may be in between: a note written twice is no mistake."""
+
+    def check(turn: Turn) -> str | None:
+        left = iter(turn.tools)
+        if all(name in left for name in names):
+            return None
+        return f"tools {turn.tools or 'none'}, expected {list(names)}"
+
+    return check
+
+
+def not_called(*names: str) -> Check:
+    def check(turn: Turn) -> str | None:
+        wrong = [name for name in turn.tools if name in names]
+        return f"must not call {wrong} yet" if wrong else None
+
+    return check
+
+
+def note(**wanted: Any) -> Check:
+    def check(turn: Turn) -> str | None:
+        brief = turn.view["brief"]
+        wrong = {k: brief.get(k) for k, v in wanted.items() if brief.get(k) != v}
+        return f"trip note {wrong}, expected { ({k: wanted[k] for k in wrong}) }" if wrong else None
+
+    return check
+
+
+def screen(role: str, at_least: int = 1) -> Check:
+    def check(turn: Turn) -> str | None:
+        count = len(turn.shown(role))
+        return None if count >= at_least else f"{count} × {role} on the screen, not {at_least}"
+
+    return check
+
+
+def cards(*roles: str) -> Check:
+    """Any of these. Both ways are good, and the model may choose."""
+
+    def check(turn: Turn) -> str | None:
+        return None if any(turn.shown(role) for role in roles) else f"no {' or '.join(roles)}"
+
+    return check
+
+
+def asks(turn: Turn) -> str | None:
+    return None if "?" in turn.text else "asks nothing"
+
+
+# Checked after every message.
+
+MONEY = re.compile(r"(\d[\d \u00a0\u202f.,]*)\s*(?:zł|PLN|EUR|euro|€)", re.IGNORECASE)
+NUMBER = re.compile(r"\d[\d \u00a0\u202f]*(?:[.,]\d+)?")
+
+
+def _amounts(texts: Iterable[str]) -> set[int]:
+    """Whole amounts. Every way to write a thousand gives the same number."""
+    found = set()
+    for text in texts:
+        digits = re.sub(r"[ \u00a0\u202f]", "", text).strip(".,")
+        digits = re.sub(r"[.,](?=\d{3}\b)", "", digits).replace(",", ".")
+        found.add(round(float(digits)))
+    return found
+
+
+def prices_come_from_code(turn: Turn) -> str | None:
+    """The core rule of the app: the model never makes up an amount."""
+    said = _amounts(MONEY.findall(turn.text))
+    # "2 100 PLN" next to another number would read as one, so each part counts as well.
+    known = _amounts(NUMBER.findall(turn.facts)) | _amounts(re.findall(r"\d+", turn.facts))
+    made_up = sorted(said - known)
+    return f"amounts from nowhere: {made_up}" if made_up else None
+
+
+def budget_is_honest(turn: Turn) -> str | None:
+    proposals = turn.shown("proposal")
+    if not proposals or any(v["over_budget"] is None for v in proposals[-1]["variants"]):
+        return None
+    claims = re.search(r"(?<!nie )\b(?:mieści|mieszczą) się w budżecie", turn.text, re.IGNORECASE)
+    return "says that a trip over the budget fits it" if claims else None
+
+
+def reads_well(turn: Turn) -> str | None:
+    if re.search(r"\*\*|^#|^\s*[-*] |\]\(|https?://", turn.text, re.MULTILINE):
+        return "markdown or a link in the text"
+    if gender := re.search(r"\b\w+(?:łeś|łaś)\b", turn.text):
+        return f"guesses the gender: {gender[0]}"
+    if len(turn.text) > 900:
+        return f"{len(turn.text)} characters, meant to be short"
+    return None
+
+
+def works(turn: Turn) -> str | None:
+    if turn.errors:
+        return f"error on the screen: {turn.errors[0]}"
+    return None if turn.text else "no answer in words"
+
+
+ALWAYS: tuple[Check, ...] = (works, prices_come_from_code, budget_is_honest, reads_well)
+
+
+def _coming(month: int, day: int) -> str:
+    """The next such day, which is what a day without a year means in the talks."""
+    this_year = date.today().replace(month=month, day=day)
+    ahead = this_year if this_year > date.today() else this_year.replace(year=this_year.year + 1)
+    return ahead.isoformat()
+
+
+SEARCHED = called("update_trip_brief", "search_offers", "propose_trip")
+TOO_EARLY = not_called("search_offers", "propose_trip")
+
+TALKS = (
+    Talk(
+        "barcelona-from-start-to-plan",
+        (
+            Say(
+                "Z Warszawy do Barcelony od 8 do 15 maja, dwie osoby, 6000 zł na wszystko",
+                (
+                    SEARCHED,
+                    note(adults=2, budget=6000, departure_date=_coming(5, 8), transport="plane"),
+                    screen("proposal"),
+                ),
+            ),
+            Say(
+                "Wybieram wariant: najtańszy",
+                (not_called("choose_variant", "search_offers"),),
+                {"choice": "cheapest"},
+            ),
+            Say("Bez wycieczek. Ułóż plan dni", (called("save_day_plan"), screen("plan"))),
+        ),
+    ),
+    Talk(
+        "no-idea-where",
+        (
+            Say(
+                "Nie wiem dokąd. Z Krakowa, w czerwcu na tydzień, we dwoje, ciepło i nad morzem",
+                (called("check_destinations", "show_destinations"), TOO_EARLY, screen("ideas")),
+            ),
+        ),
+    ),
+    Talk(
+        "venice-home-from-barcelona",
+        (
+            Say(
+                "Z Warszawy do Wenecji, a powrót z Barcelony. We wrześniu, 9 dni, dwie osoby, "
+                "spokojne tempo, zabytki i dobre jedzenie",
+                (called("propose_routes"), TOO_EARLY, screen("routes")),
+            ),
+        ),
+    ),
+    Talk(
+        "own-car-to-croatia",
+        (
+            Say(
+                "Jedziemy własnym autem z Gdańska do Splitu od 10 do 20 lipca, 2 dorosłych i "
+                "dzieci 8 i 11 lat. Auto pali 7 litrów benzyny",
+                (
+                    note(transport="car", adults=2, children_ages=[8, 11]),
+                    cards("routes", "proposal"),
+                ),
+            ),
+        ),
+    ),
+    Talk(
+        "stockholm-too-dear",
+        (
+            Say(
+                "Sztokholm z Gdańska od 12 do 16 lutego, dwie osoby, budżet 900 zł",
+                (called("search_offers", "find_savings"), screen("savings")),
+            ),
+        ),
+    ),
+    Talk(
+        "rome-without-details",
+        (Say("Chcę polecieć do Rzymu", (TOO_EARLY, asks)),),
+    ),
+    Talk(
+        "sicily-with-a-hired-car",
+        (
+            Say(
+                "Lot z Katowic do Katanii na Sycylii od 5 do 12 czerwca, dwie osoby, na miejscu "
+                "wynajmiemy auto. Śpimy cały czas w Katanii",
+                (note(hired_car="any"), SEARCHED, screen("proposal")),
+            ),
+        ),
+    ),
+    Talk(
+        "camper-to-venice",
+        (
+            Say(
+                "Wynajętym kamperem z Wrocławia przez Wiedeń do Wenecji i z powrotem, od 1 do 10 "
+                "września, dwie osoby",
+                (note(transport="camper", adults=2), cards("routes", "proposal")),
+            ),
+        ),
+    ),
+)

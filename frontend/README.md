@@ -17,7 +17,8 @@ Next.js with TypeScript and Tailwind. How to run the whole app is in the [main R
 | `lib/auth.ts`, `lib/use-login.ts` | Google login through Supabase and who is logged in |
 
 Rules of the look: photos are always sharp and never blurred, glass is only for small controls on a
-photo, one yellow button on a screen, the selected thing has a black frame.
+photo, one yellow button on a screen, the selected thing has a black frame. On a computer the yellow button
+is in sight without scrolling, even in a window of 1366×625: under a long card it sticks to the edge.
 
 ```bash
 npm run lint

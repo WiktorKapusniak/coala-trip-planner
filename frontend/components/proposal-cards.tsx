@@ -89,7 +89,7 @@ export function ProposalCards(props: Props) {
 
   return (
     <section aria-label="Propozycje podróży" className="flex flex-col gap-4 lg:gap-3">
-      <div className="hidden gap-3 @4xl:grid @4xl:grid-cols-[repeat(3,minmax(0,37rem))] @4xl:grid-rows-[repeat(5,auto)]">
+      <div className="hidden gap-3 @4xl:grid @4xl:grid-cols-[repeat(3,minmax(0,37rem))] @4xl:grid-rows-[repeat(4,auto)_7rem] @min-[66rem]:grid-rows-[repeat(4,auto)_4rem]">
         {variants.map((variant) => (
           <article
             key={variant.kind}
@@ -97,7 +97,7 @@ export function ProposalCards(props: Props) {
               variant.kind === (selected ?? recommended.kind) ? "ring-2" : ""
             }`}
           >
-            <header className="pb-3">
+            <header className="col-start-1 row-start-1 pb-3">
               <div className="flex items-baseline justify-between gap-3">
                 <Name variant={variant} badge={badge(variant)} />
                 <Price variant={variant} className="text-price" />
@@ -106,17 +106,22 @@ export function ProposalCards(props: Props) {
               <ExtraMoney variant={variant} />
             </header>
             {/* Stays empty when nobody knows how they travel, so that the rows below still match. */}
-            <div className={variant.flight || variant.road ? "border-t border-line py-3" : ""}>
+            <div className={`col-start-1 row-start-2 ${variant.flight || variant.road ? "border-t border-line py-3" : ""}`}>
               {variant.flight && <Legs flight={variant.flight} />}
               {variant.hire && <HireLine hire={variant.hire} />}
               {variant.road && <RoadLine road={variant.road} />}
             </div>
-            <Stays variant={variant} />
-            <div className="flex flex-col justify-between">
+            <div className="col-start-1 row-start-3 grid">
+              <Stays variant={variant} />
+            </div>
+            <div className="col-start-1 row-start-4 flex flex-col justify-between">
               <Facts variant={variant} />
               {withTours(variant)}
             </div>
-            <div className="flex flex-wrap items-end gap-1">
+            {/* Over all the rows, because a sticky element never leaves its own cell. In a low window
+                the button of a long card stays in sight. The last row keeps the room for it, and more of it
+                where the two buttons don't fit side by side. */}
+            <div className="sticky -bottom-4 col-start-1 row-span-full -mx-1 -mb-2 flex flex-wrap items-end gap-1 self-end bg-fill px-1 pt-2 pb-3">
               <div className="flex min-w-0 grow basis-42 flex-col empty:hidden">
                 {choice(variant, variant === recommended, true)}
               </div>
