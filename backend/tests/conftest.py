@@ -54,16 +54,27 @@ class FakePlaces:
         return {"Warszawa": WARSAW, "Barcelona": BARCELONA}[text]
 
 
+class _AnyDate(type):
+    def __instancecheck__(cls, value: object) -> bool:
+        return isinstance(value, date)
+
+
+class FixedDate(date, metaclass=_AnyDate):
+    @classmethod
+    def today(cls) -> date:
+        return cls(2026, 12, 23)
+
+
+# Some test files make a query while they are loaded, before any fixture runs.
+schemas.date = FixedDate
+
+
 @pytest.fixture(autouse=True)
 def fixed_today(monkeypatch: pytest.MonkeyPatch) -> None:
     """The recorded answers are for May 2027, so the tests must not depend on the clock."""
-
-    class FixedDate(date):
-        @classmethod
-        def today(cls) -> date:
-            return cls(2026, 12, 23)
-
-    monkeypatch.setattr(schemas, "date", FixedDate)
+    for name, module in list(sys.modules.items()):
+        if name.startswith(("app.", "evals.")) and getattr(module, "date", None) is date:
+            monkeypatch.setattr(module, "date", FixedDate)
 
 
 @pytest.fixture(autouse=True)

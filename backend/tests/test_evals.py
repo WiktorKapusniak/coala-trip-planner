@@ -6,12 +6,9 @@ from decimal import Decimal
 import pytest
 
 from app import db
-from app.agent import state
 from app.agent.stand_in import StandInModel
-from app.search import schemas
 from app.search.places import Place
 from app.search.schemas import FlightQuery, HireQuery, RideQuery, RoadQuery
-from evals import world
 from evals.talker import problems, run_all
 from evals.talks import (
     Say,
@@ -27,12 +24,6 @@ from evals.world import build
 from tests.conftest import BARCELONA, WARSAW
 
 START, END = date(2027, 5, 8), date(2027, 5, 15)
-
-
-@pytest.fixture(autouse=True)
-def same_day_in_the_world(fixed_today, monkeypatch: pytest.MonkeyPatch) -> None:
-    for module in (world, state):
-        monkeypatch.setattr(module, "date", schemas.date)
 
 
 class Places:
