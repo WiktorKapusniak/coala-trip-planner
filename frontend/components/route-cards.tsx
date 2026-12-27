@@ -94,6 +94,7 @@ function Route({ card, place, chosen, main, busy, onChoose, onPhoto }: RouteProp
         <ol className="flex flex-col">
           {card.stops.map((stop, index) => {
             const ride = card.rides[index - 1];
+            const left = stop.nights_there ?? stop.nights;
             const { text, price } = ride ? roughly(ride.mode, ride.minutes, ride.price) : {};
             return (
               <li key={index}>
@@ -104,14 +105,19 @@ function Route({ card, place, chosen, main, busy, onChoose, onPhoto }: RouteProp
                   <span className="grid size-12 shrink-0 place-items-center rounded-tile bg-white shadow-[0_0_0_0.5px_rgb(0_0_0/0.14)]">
                     <span className="text-center text-xs text-muted">
                       <span className="block text-body leading-5 font-semibold text-ink tabular-nums">
-                        {stop.nights}
+                        {left}
                       </span>
-                      {plural(stop.nights, "noc", "noce", "nocy").split(" ")[1]}
+                      {plural(left, "noc", "noce", "nocy").split(" ")[1]}
                     </span>
                   </span>
                   <div className="min-w-0">
                     <h3 className="font-semibold">{cityOf(stop.city)}</h3>
                     <p className="text-small text-pretty text-soft">{stop.see}</p>
+                    {left < stop.nights && (
+                      <p className="text-small text-pretty text-soft">
+                        {left === stop.nights - 1 ? "Jedna noc mija" : "Część nocy mija"} w drodze.
+                      </p>
+                    )}
                   </div>
                 </div>
               </li>

@@ -3,6 +3,7 @@
 import asyncio
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from itertools import pairwise
 from typing import Annotated, Any
 
 from langchain.tools import tool
@@ -16,7 +17,7 @@ from app.agent.route import nights_of, pick_rides, shorter_order, total_nights
 from app.agent.route_finder import dates_from, find_rides, route_flights
 from app.agent.state import BriefChanges, Stop, TripBrief, brief_of
 from app.search.engine import SearchEngine
-from app.search.providers.base import ProviderError
+from app.search.providers.base import PlaceError, ProviderError
 from app.search.schemas import FlightOffer, RideMode, RideOffer, StayOffer
 
 # One slow idea must not hold back the others.
@@ -55,6 +56,8 @@ class RouteStop(BaseModel):
     nights: int
     see: str
     by: RideMode | None = None
+    # How many are left there after a night on the way, when it is fewer than planned.
+    nights_there: int | None = None
 
 
 class RouteRide(BaseModel):
@@ -115,7 +118,7 @@ Their nights have to fit the trip note.
         return_exceptions=True,
     )
     known = dict(runtime.state.get("routes") or {})
-    cards, lines = [], []
+    cards, lines, shown = [], [], []
     for idea, found in zip(routes, answers, strict=True):
         if isinstance(found, ProviderError | ValueError | TimeoutError):
             reason = str(found) or "the sources did not answer in time"
@@ -124,27 +127,41 @@ Their nights have to fit the trip note.
         if isinstance(found, BaseException):
             raise found
         card, notes = found
+        places = [(stop.city, stop.nights) for stop in card.stops]
+        if same := next((c for c in shown if c[1] == places), None):
+            lines.append(f"NOT SHOWN {idea.name}: in a good order it is the same as {same[0]}")
+            continue
+        shown.append((idea.name, places))
         card.number = f"R{len(known) + 1}"
         known[card.number] = card.model_dump(mode="json")
         cards.append(known[card.number])
         lines += [_line(card, brief), *notes]
     if not cards:
         advice = "Correct it."
-        if all(isinstance(found, ProviderError | TimeoutError) for found in answers):
+        silent = [
+            isinstance(found, ProviderError | TimeoutError) and not isinstance(found, PlaceError)
+            for found in answers
+        ]
+        if all(silent):
             advice = (
                 "The sources of prices do not answer, so other routes will not help now. Say so "
                 "and offer to try again in a few minutes. Do NOT say that there are no flights."
             )
         return answer(runtime, "\n".join(["Nothing on the screen.", *lines, advice]))
     people = (brief.adults or 2) + len(brief.children_ages)
+    if all(card["over_budget"] for card in cards):
+        lines.append(
+            "Every route is over the budget. Say so first, and name one change that would really "
+            "lower the cost: fewer nights, a nearer region, another month or a shorter flight."
+        )
     if brief.adults is None:
         lines.append("Two people are assumed. Ask how many will go.")
     lines.append(
         "The routes are on the screen. The prices are rough. Say in two or three sentences how the "
         "routes differ and which one you would take, and ask which one they choose."
     )
-    shown = {"routes": {"people": people, "cards": cards}}
-    return answer(runtime, "\n".join(lines), artifact=shown, routes=known)
+    screen = {"routes": {"people": people, "cards": cards}}
+    return answer(runtime, "\n".join(lines), artifact=screen, routes=known)
 
 
 async def _price(
@@ -158,7 +175,7 @@ async def _price(
         RouteStop(city=name, **stop.model_dump(exclude={"city", "country"}))
         for name, stop in zip(names, idea.stops, strict=True)
     ]
-    await _check_order(engine, idea, names)
+    stops, notes = await _in_order(engine, stops)
     trip = _trip(brief, stops, when)
     flights: list[FlightOffer] = []
     if trip.transport == "plane":
@@ -183,6 +200,13 @@ async def _price(
     )
     if missing := [s.city for s, stay in zip(stops, stays, strict=True) if stay is None]:
         raise ValueError(f"no well rated stays with a price in {', '.join(missing)}")
+    for stop, dates in zip(stops, nights, strict=True):
+        if (left := (dates[1] - dates[0]).days) < stop.nights:
+            stop.nights_there = left
+            notes.append(
+                f"a night on the way there leaves {left} of the {stop.nights} nights in "
+                f"{stop.city}: tell the user"
+            )
     stay_price = sum((stay.total_price for stay in stays), Decimal())
     total = stay_price + sum((r.total_price for r in rides), Decimal())
     total += flight.total_price if flight else 0
@@ -203,8 +227,9 @@ async def _price(
         total_price=total,
         over_budget=budget is not None and total > budget,
     )
-    notes = [f"{idea.name}: turned round, because the flights are cheaper"] if turned else []
-    return card, [*notes, *(f"{idea.name}: {warning}" for warning in silent)]
+    if turned:
+        notes.append("turned round, because the flights are cheaper")
+    return card, [f"{idea.name}: {note}" for note in (*notes, *silent)]
 
 
 def _trip(brief: TripBrief, stops: list[RouteStop], when: When | None) -> TripBrief:
@@ -224,14 +249,23 @@ def _trip(brief: TripBrief, stops: list[RouteStop], when: When | None) -> TripBr
     return trip
 
 
-async def _check_order(engine: SearchEngine, idea: RouteIdea, names: list[str]) -> None:
-    points = await asyncio.gather(*(engine.where(name) for name in names))
-    if names[0] == names[-1] or None in points:
-        return
-    if better := shorter_order(points):
-        order, saved = better
-        better_names = " - ".join(idea.stops[i].city for i in order)
-        raise ValueError(f"it goes back and forth. {better_names} is {saved} km shorter")
+async def _in_order(
+    engine: SearchEngine, stops: list[RouteStop]
+) -> tuple[list[RouteStop], list[str]]:
+    """The stops without going back and forth, and what was changed. The model used to get such a
+    route back to correct, and often did not, so the user saw fewer routes."""
+    points = await asyncio.gather(*(engine.where(stop.city) for stop in stops))
+    if stops[0].city == stops[-1].city or None in points or not (better := shorter_order(points)):
+        return stops, []
+    order, saved = better
+    # The way to travel belongs to two neighbours, and they may have been parted.
+    ways = {frozenset(pair): stops[pair[1]].by for pair in pairwise(range(len(stops)))}
+    ordered = [stops[order[0]].model_copy(update={"by": None})] + [
+        stops[after].model_copy(update={"by": ways.get(frozenset((before, after)))})
+        for before, after in pairwise(order)
+    ]
+    names = " - ".join(stop.city for stop in ordered)
+    return ordered, [f"the order is now {names}, {saved} km shorter than as you wrote it"]
 
 
 async def _cheaper_way(

@@ -546,6 +546,14 @@ def test_card_warns_about_what_hurts_later():
     ]
 
 
+def test_price_of_one_bed_is_not_taken_for_the_group():
+    dorm = stay(365, 8.7).model_copy(update={"stay_type": "hostel"})
+    assert "bardzo niska cena, sprawdź, czy nie jest za jedno łóżko" in cautions(
+        Pair(None, dorm), 4
+    )
+    assert cautions(Pair(None, dorm)) == ["hostel albo wspólne mieszkanie"]
+
+
 def test_one_more_star_is_not_worth_a_third_of_the_budget():
     cheap = [Pair(flight(500), stay(price, 8.0)) for price in (1000, 1100)]
     flat = Pair(flight(500), stay(4500, 9.5, stars=0))

@@ -112,7 +112,7 @@ def _burden(kind: str, ride: RideOffer) -> Decimal:
 def shorter_order(points: Sequence[Point]) -> tuple[list[int], int] | None:
     """A better order of the stops and the kilometres it saves, or None when this one is fine.
 
-    The first and the last one may change as well: they decide only about the flights.
+    The first and the last one change only when that alone is not enough.
     """
     if not 3 <= len(points) <= 7:
         return None
@@ -124,6 +124,11 @@ def shorter_order(points: Sequence[Point]) -> tuple[list[int], int] | None:
     best = min(permutations(range(len(points))), key=length)
     if mine < length(best) * DETOUR:
         return None
+    # The user may have named where they land and where they fly home from.
+    first, *middle, last = range(len(points))
+    same_ends = min(((first, *way, last) for way in permutations(middle)), key=length)
+    if length(same_ends) < length(best) * DETOUR:
+        return list(same_ends), round(mine - length(same_ends))
     # The same way back to front is as short, so keep the one closer to what was asked for.
     return list(best if best[0] < best[-1] else best[::-1]), round(mine - length(best))
 

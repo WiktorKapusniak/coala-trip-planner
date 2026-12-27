@@ -21,6 +21,8 @@ from app.search.schemas import RideOffer, StayOffer
 RATING_STEP = 0.3
 CLOSER = 400  # metres
 LOW_RATING = 7
+# PLN for a person and a night. A bed for less is more often a mistake of the source.
+ONE_BED = 40
 # They have to be at the airport two hours earlier, and there is hardly any transport before six.
 EARLY_RETURN = time(8)
 IN_TOWN = 3000  # more than this is another part of the city or another town
@@ -66,7 +68,7 @@ def _average_rating(pair: Pair) -> float | None:
     return round(sum(rated) / len(rated), 1) if len(rated) == len(pair.stays) else None
 
 
-def cautions(pair: Pair) -> list[str]:
+def cautions(pair: Pair, people: int = 1) -> list[str]:
     """What the user should know before choosing, in Polish, for the card. The model was asked to
     say it and praised a flight at 5:45 without a word about the hour. The card itself shows long
     waits, another airport and the distance to the centre."""
@@ -83,9 +85,10 @@ def cautions(pair: Pair) -> list[str]:
                 found.append(f"lądowanie w domu o {home:%H:%M}")
     if pair.more:
         found += [text for ride in pair.rides for text in _ride_cautions(ride)]
-        stays = ((_town(s.city or s.name), _stay_cautions(s)) for s in pair.stays)
+        stays = ((_town(s.city or s.name), _stay_cautions(s, people)) for s in pair.stays)
         return found + [f"{town}: {', '.join(told)}" for town, told in stays if told]
-    return found + list(dict.fromkeys(c for stay in pair.stays for c in _stay_cautions(stay)))
+    told = (c for stay in pair.stays for c in _stay_cautions(stay, people))
+    return found + list(dict.fromkeys(told))
 
 
 def _ride_cautions(ride: RideOffer) -> list[str]:
@@ -105,10 +108,14 @@ def _town(city: str) -> str:
     return city.split(",")[0]
 
 
-def _stay_cautions(stay: StayOffer) -> list[str]:
+def _stay_cautions(stay: StayOffer, people: int) -> list[str]:
     found = []
     if is_shared(stay):
         found.append("hostel albo wspólne mieszkanie")
+        # A price for one bed looks the same for two people and for four.
+        nights = (stay.check_out - stay.check_in).days or 1
+        if people > 1 and stay.total_price / nights / people < ONE_BED:
+            found.append("bardzo niska cena, sprawdź, czy nie jest za jedno łóżko")
     if stay.rating is None:
         found.append("nocleg bez ocen gości")
     elif stay.rating < LOW_RATING:

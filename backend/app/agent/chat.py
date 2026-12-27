@@ -619,7 +619,7 @@ def _proposal_view(row: Proposal, offers: dict[uuid.UUID, AnyOffer]) -> Proposal
                 if pair is not cheapest and same_unpriced(pair, cheapest)
                 else None,
                 gains=gains(pair, cheapest) if pair is not cheapest else [],
-                cautions=cautions(pair),
+                cautions=cautions(pair, (brief.adults or 1) + len(brief.children_ages)),
                 airline_links=airline_links(flight, brief.adults or 1, brief.children_ages)
                 if flight
                 else [],
