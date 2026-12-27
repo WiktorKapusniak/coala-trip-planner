@@ -220,12 +220,5 @@
     }
    ]
   }
- ],
- "drive": [
-  {
-   "travel_mode": "Driving",
-   "via": "Rv7",
-   "duration": 25800
-  }
  ]
 }

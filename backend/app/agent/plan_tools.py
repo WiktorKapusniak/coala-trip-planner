@@ -30,11 +30,13 @@ from app.agent.opening import (
     said,
     sights_of,
 )
+from app.agent.road import LEAVE, time_there
 from app.agent.route_plan import (
     add_towns,
     duration,
     ride_item,
     rides_of,
+    road_note,
     stops_for_model,
     with_towns,
 )
@@ -46,7 +48,7 @@ from app.search.providers.base import ProviderError
 from app.search.providers.openfootball import League, Match
 from app.search.providers.sights import Sight
 from app.search.repository import load_offers
-from app.search.schemas import FlightOffer, RideOffer
+from app.search.schemas import FlightOffer, RideOffer, RoadLeg, RoadOffer
 
 Kind = Literal["cheapest", "sensible", "comfortable"]
 Clock = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
@@ -106,7 +108,7 @@ class PlanDay(BaseModel):
         "none, never give a place from another day",
     )
     items: Annotated[list[PlanItem], Field(max_length=8)] = Field(
-        description="Without the flights: code adds the landing and the flight home itself"
+        description="Without the flights and the way from home by car: code adds them itself"
     )
 
 
@@ -220,6 +222,11 @@ async def save_choice(context: AgentContext, brief: TripBrief, kind: Kind) -> tu
         )
     if chosen.flight:
         lines.append(f"They land {first:%Y-%m-%d %H:%M} and fly home {last:%Y-%m-%d %H:%M}.")
+    if chosen.road:
+        lines.append(
+            f"They drive from {chosen.road.legs[0].start}, get there about {first:%Y-%m-%d %H:%M} "
+            f"and leave for home about {last:%Y-%m-%d %H:%M}. The code adds both to the plan."
+        )
     if (age := datetime.now(UTC) - proposal.created_at) > OLD_PRICES:
         lines.append(
             f"The prices were checked {age // timedelta(hours=1)} hours ago and may be different "
@@ -282,6 +289,8 @@ saved one, send only the days that change, each of them whole: the others stay a
         plan = build_plan(
             days, matches, brief.destination or "", chosen.flight, outings, away, rides_of(chosen)
         )
+        if chosen.road:
+            add_way_from_home(plan, chosen.road)
         add_towns(plan, chosen)
         add_notes(plan, notes)
         trip.plan = plan
@@ -392,7 +401,10 @@ async def cost_of_trip(session: AsyncSession, trip: Trip) -> Decimal:
 
 
 def _time_there(chosen: Pair) -> tuple[datetime, datetime]:
-    """From landing to the flight home. Without a flight: both days from morning to night."""
+    """From landing to the flight home, or between the ways from home and back by car. When nobody
+    knows how they travel: both days from morning to night."""
+    if chosen.road:
+        return time_there(chosen.road)
     if chosen.flight is None:
         first, last = chosen.dates
         return datetime.combine(first, time.min), datetime.combine(last, time.max)
@@ -509,7 +521,7 @@ def _day_problems(
         if not first <= moment <= last:
             yield (
                 f"'{item.what}' at {day.day} {hour} does not fit: they are free from "
-                f"{first:%Y-%m-%d %H:%M} to {last:%Y-%m-%d %H:%M}, counting time at the airport"
+                f"{first:%Y-%m-%d %H:%M} to {last:%Y-%m-%d %H:%M}, counting the way and the airport"
             )
 
 
@@ -580,6 +592,24 @@ def build_plan(
             )
         )
     return {"days": result}
+
+
+def add_way_from_home(plan: dict[str, Any], road: RoadOffer) -> None:
+    there, back = road.legs[0], road.legs[-1]
+    reached, leaving = time_there(road)
+    at = f"na miejscu około {reached:%H:%M}"
+    if (reached.hour, reached.minute) == (23, 59):
+        at = "to za dużo na jeden dzień, zaplanuj nocleg po drodze"
+    plan["days"][0]["items"].insert(
+        0, _fact(f"{LEAVE:%H:%M}", _way(there), f"{road_note(there)}, {at}") | {"ride": "car"}
+    )
+    plan["days"][-1]["items"].append(
+        _fact(f"{leaving:%H:%M}", _way(back), road_note(back)) | {"ride": "car"}
+    )
+
+
+def _way(leg: RoadLeg) -> str:
+    return f"Samochodem: {leg.start.split(',')[0]} – {leg.end.split(',')[0]}"
 
 
 def _meals(text: str) -> str:

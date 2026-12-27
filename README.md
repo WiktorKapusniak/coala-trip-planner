@@ -261,8 +261,7 @@ Example body for `/api/search/trips`:
   changes and the operator. The question is about a usual Tuesday soon, because timetables for later
   dates are not there yet, so the card gives no hours. The answer for a pair of towns is saved in the
   `known_ways` table for 120 days, so it costs one of the 250 questions. The last 50 of a month are
-  left for flights. Without the key only the trains of Virail are left. For a trip by car it gives
-  the time on the road.
+  left for flights. Without the key only the trains of Virail are left.
 - [Virail](https://www.virail.com) for buses and some trains, with hours and prices. It limits the
   number of questions, so after a refusal it rests for 15 minutes. `USE_VIRAIL=false`.
 - [Ferryhopper](https://www.ferryhopper.com) for ferries, with the exact price for the group. Only its
@@ -283,6 +282,24 @@ Skiplagged limits questions as well (HTTP 429) and gets the same treatment. With
 come from Google and Skiplagged, and when the dates may move, Skiplagged's calendar of fares chooses
 them. The cards also link to the same flight on the airline's own site: the airlines forbid checking
 their prices automatically.
+
+**The way in their own car.** When the note says they go by car, the search looks for no flights. It
+counts one road from home through all stops and back, and every variant holds it:
+
+- [OpenVan.camp](https://openvan.camp/) gives the kilometres, the time, the price of fuel in every
+  country on the way, the vignettes and the tolls. It needs no key. Its data is under CC BY 4.0, so
+  the card and the PDF link to it. `USE_OPENVAN=false` switches it off.
+- The fuel is counted for petrol and 6.5 l per 100 km until they say what their car burns. That can
+  be saved in the profile.
+- OpenVan picks a vignette for each drive separately. `app/search/roads.py` finds the cheapest set for
+  all days in a country, so a week in Vienna gets one vignette of ten days and not two of one day.
+- Tolls paid in only one direction are asked about in the other one too. When a part of the fees is
+  not known, the card names the countries to check. Parking is never in the sum.
+- The plan starts with leaving home at 7:00 and ends with being back by 22:00, with a break of 15
+  minutes after every two hours. A drive of more than nine hours gets a warning, and the agent can
+  offer a route with a night on the way.
+
+The time by car between the stops of other trips comes from OpenVan too.
 
 ## Photos of places
 

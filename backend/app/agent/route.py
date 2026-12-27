@@ -68,6 +68,8 @@ def nights_of(
 
 
 def allowed_modes(brief: TripBrief) -> set[RideMode]:
+    if brief.transport == "car":
+        return {"car"}
     if brief.ride_modes:
         return set(brief.ride_modes)
     return {"car"} if brief.transport == "own" else {"plane", "train", "bus", "ferry"}
@@ -156,8 +158,8 @@ def route_pairs(
     for stay in stays:
         beds.setdefault((stay.city or "", stay.check_in, stay.check_out), []).append(stay)
     pairs: dict[tuple[object, ...], Pair] = {}
-    own = brief.transport == "own"
-    for flight in [None] if own else best_flights(f for f in flights if f.dates[1] == end):
+    by_plane = brief.transport == "plane"
+    for flight in best_flights(f for f in flights if f.dates[1] == end) if by_plane else [None]:
         landing = flight.dates[0] if flight else start
         for picked in ways.values():
             nights = nights_of(route, start, landing, picked)

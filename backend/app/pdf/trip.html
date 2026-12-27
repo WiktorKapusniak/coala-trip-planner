@@ -82,7 +82,19 @@
     {% endif %}
     {{ price_row(label, stay.seller, stay.total_price, stay.currency, stay.url) }}
     {% endfor %}
-    {% for ride in rides %}
+    {% if road %}
+    <tr>
+      <td>Paliwo <span class="muted">{{ road.litres }} l, {{ road | burns }}</span></td>
+      <td class="price">{{ road.fuel_price | money }}</td>
+    </tr>
+    {% for fee in road.fees %}
+    <tr>
+      <td>{{ link(fee.url, fee.name) }}</td>
+      <td class="price">{{ fee.total_price | money }}</td>
+    </tr>
+    {% endfor %}
+    {% endif %}
+    {% for ride in rides if not ride.in_road %}
     {% if ride.price_known %}
     {{ price_row(ride | ride_name, ride.seller, ride.total_price, ride.currency, ride.url) }}
     {% else %}
@@ -107,9 +119,12 @@
   </p>
   <p class="muted small">
     Ceny za wszystkich, sprawdzone {{ checked_at | checked }}. U sprzedawcy mogą się zmienić.
-    Nie obejmują dojazdu z lotniska, opłaty miejscowej ani jedzenia.
+    Nie obejmują {{ "parkingów" if road else "dojazdu z lotniska" }}, opłaty miejscowej ani jedzenia.
     {% if rides | rejectattr("price_known") | list %}
     Suma nie zawiera przejazdów, przy których nie ma kwoty.
+    {% endif %}
+    {% if road and road.fees_missing %}
+    {{ road | unknown_fees }}.
     {% endif %}
     {% if tours %}
     Cena wycieczki to najtańsza opcja. Zależy od dnia i wielkości grupy.
@@ -147,10 +162,24 @@
 </section>
 {% endif %}
 
-{% if rides %}
+{% if road %}
+<section class="stay">
+  <h2>Droga autem</h2>
+  {% for leg in road.legs %}
+  <h3>{{ leg.start | town }} – {{ leg.end | town }}</h3>
+  <p>{{ leg.day | weekday }}, {{ leg.day | day }}, {{ leg.km }} km, około {{ leg.minutes | duration }} jazdy</p>
+  {% endfor %}
+  <p class="muted small">
+    Czas bez postojów i korków. Razem {{ road.km }} km. Trasa, paliwo i opłaty:
+    <a href="{{ road.url }}">OpenVan.camp</a> (CC BY 4.0). Winiety i opłaty sprawdź przed wyjazdem.
+  </p>
+</section>
+{% endif %}
+
+{% if rides | rejectattr("in_road") | list %}
 <section class="stay">
   <h2>Przejazdy</h2>
-  {% for ride in rides %}
+  {% for ride in rides if not ride.in_road %}
   <h3>{{ link(ride.url, ride | ride_name) }}</h3>
   <p>{{ ride.day | weekday }}, {{ ride.day | day }}, {{ ride | ride_time }}</p>
   <p class="muted">

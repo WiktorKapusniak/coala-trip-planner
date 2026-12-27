@@ -15,11 +15,12 @@ from app.agent.chat import Outings, PlanView, Variant
 from app.agent.route_plan import MODES
 from app.agent.state import TripBrief
 from app.agent.tour_card import TourCard
-from app.search.schemas import FlightOffer, RideOffer, Segment, Wait
+from app.search.schemas import FlightOffer, Fuel, RideOffer, RoadOffer, Segment, Wait
 
 HERE = Path(__file__).parent
 WARSAW = ZoneInfo("Europe/Warsaw")
 SYMBOLS = {"PLN": "zł", "EUR": "€", "USD": "$", "GBP": "£"}
+FUELS: dict[Fuel, str] = {"petrol": "benzyna", "diesel": "diesel", "lpg": "LPG"}
 WEEKDAYS = ["poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"]
 MONTHS = [
     "stycznia",
@@ -55,7 +56,7 @@ def render_trip(
     tours = [variant.tour] if variant.tour else []
     tours += outings.cards
     stays = [variant.stay, *([variant.after] if variant.after else []), *variant.more]
-    offers = [variant.flight, *stays, *variant.rides, *tours]
+    offers = [variant.flight, variant.road, *stays, *variant.rides, *tours]
     html = pages.get_template("trip.html").render(
         place=brief.destination or variant.stay.name,
         route=route_title(variant),
@@ -64,6 +65,7 @@ def render_trip(
         flight=variant.flight,
         stays=stays,
         rides=variant.rides,
+        road=variant.road,
         tours=tours,
         total=variant.total_price + outings.total_price,
         plan=plan,
@@ -88,6 +90,16 @@ def town(city: str | None) -> str:
 
 def ride_name(ride: RideOffer) -> str:
     return f"{MODES[ride.mode]} {town(ride.start)} – {town(ride.end)}"
+
+
+def burns(road: RoadOffer) -> str:
+    """ "benzyna, 6,5 l na 100 km" """
+    return f"{FUELS[road.fuel]}, {road.consumption:g}".replace(".", ",") + " l na 100 km"
+
+
+def unknown_fees(road: RoadOffer) -> str:
+    where = f": {', '.join(road.unchecked)}" if road.unchecked else ""
+    return f"Części opłat drogowych lub promów nie dało się sprawdzić{where}"
 
 
 def ride_time(ride: RideOffer) -> str:
@@ -212,6 +224,7 @@ pages = Environment(loader=FileSystemLoader(HERE), autoescape=True, undefined=St
 pages.trim_blocks = pages.lstrip_blocks = True
 pages.filters |= {
     "bags": bags,
+    "burns": burns,
     "checked": checked,
     "day": day,
     "duration": duration,
@@ -224,6 +237,7 @@ pages.filters |= {
     "sentence": sentence,
     "stops": stops,
     "town": town,
+    "unknown_fees": unknown_fees,
     "waiting": waiting,
     "web": web,
     "weekday": weekday,

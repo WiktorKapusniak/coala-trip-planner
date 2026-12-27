@@ -14,11 +14,11 @@ from app.agent.context import Runtime, answer
 from app.agent.explorer import RATING, typical
 from app.agent.period import When
 from app.agent.route import nights_of, pick_rides, shorter_order, total_nights
-from app.agent.route_finder import dates_from, find_rides, route_flights
+from app.agent.route_finder import dates_from, find_way, route_flights
 from app.agent.state import BriefChanges, Stop, TripBrief, brief_of, savings_hint
 from app.search.engine import SearchEngine
 from app.search.providers.base import PlaceError, ProviderError
-from app.search.schemas import FlightOffer, RideMode, RideOffer, StayOffer
+from app.search.schemas import FlightOffer, RideMode, RideOffer, RoadLeg, StayOffer
 
 # One slow idea must not hold back the others.
 PATIENCE = 45
@@ -66,6 +66,8 @@ class RouteRide(BaseModel):
     seller: str
     # None when nobody knows the price. The total does not include it then.
     price: Decimal | None
+    # In their own car: the price is in road_price of the card.
+    in_road: bool = False
 
 
 class RouteCard(BaseModel):
@@ -82,6 +84,11 @@ class RouteCard(BaseModel):
     lands_at: str | None = None
     leaves_from: str | None = None
     flight_price: Decimal | None = None
+    # The whole way in their own car, from home and back: the fuel and the tolls.
+    road_price: Decimal | None = None
+    road_km: int | None = None
+    way_there: RoadLeg | None = None
+    way_home: RoadLeg | None = None
     stay_price: Decimal
     total_price: Decimal
     over_budget: bool
@@ -97,7 +104,8 @@ async def propose_routes(
     """Price up to three routes through several places and show them as cards. Takes 20-40 s.
 
     The code finds the flight to the first stop and home from the last one, the rides between them
-    and typical stays, and turns a route round when that is cheaper.
+    and typical stays, and turns a route round when that is cheaper. With their own car it counts
+    the whole way from home and back instead, so the stops should make a loop.
 
     Args:
         routes: Routes that really differ: other places, another pace or another way to travel. \
@@ -105,13 +113,14 @@ Their nights have to fit the trip note.
         when: Only if the note has no time at all: a likely one.
     """
     brief = brief_of(runtime.state)
-    if brief.transport == "plane" and not brief.origins:
+    if brief.needs_home and not brief.origins:
         return answer(runtime, "Not checked. Ask which city they can start from.")
 
     def report(text: str) -> None:
         runtime.stream_writer({"status": text})
 
-    report("Sprawdzam trasy: loty, przejazdy i noclegi")
+    by_car = brief.transport == "car"
+    report(f"Sprawdzam trasy: {'drogę autem' if by_car else 'loty, przejazdy'} i noclegi")
     engine = runtime.context.engine
     answers = await asyncio.gather(
         *(asyncio.wait_for(_price(engine, brief, idea, when), PATIENCE) for idea in routes),
@@ -188,7 +197,7 @@ async def _price(
             stops = stops[::-1]
     else:
         turned = False
-    legs, silent = await find_rides(engine, trip, quick=True)
+    road, legs, silent = await find_way(engine, trip, quick=True)
     if not all(legs):
         raise ValueError("no way to travel between two of the stops")
     rides = pick_rides("sensible", legs, trip)
@@ -211,7 +220,7 @@ async def _price(
             )
     stay_price = sum((stay.total_price for stay in stays), Decimal())
     total = stay_price + sum((r.total_price for r in rides), Decimal())
-    total += flight.total_price if flight else 0
+    total += sum(offer.total_price for offer in (flight, road) if offer)
     budget = trip.total_budget()
     card = RouteCard(
         number="",
@@ -225,6 +234,10 @@ async def _price(
         lands_at=flight.outbound[-1].to_airport if flight else None,
         leaves_from=flight.inbound[0].from_airport if flight else None,
         flight_price=flight.total_price if flight else None,
+        road_price=road.total_price if road else None,
+        road_km=road.km if road else None,
+        way_there=road.legs[0] if road else None,
+        way_home=road.legs[-1] if road else None,
         stay_price=stay_price,
         total_price=total,
         over_budget=budget is not None and total > budget,
@@ -316,7 +329,8 @@ def _ride(ride: RideOffer) -> RouteRide:
         mode=ride.mode,
         minutes=ride.minutes,
         seller=ride.seller,
-        price=ride.total_price if ride.price_known else None,
+        price=ride.total_price if ride.price_known and not ride.in_road else None,
+        in_road=ride.in_road,
     )
 
 
@@ -324,21 +338,31 @@ def _line(card: RouteCard, brief: TripBrief) -> str:
     """The route as the card shows it, for the model."""
     way = card.stops[0].city + f" {card.stops[0].nights} nights"
     for ride, stop in zip(card.rides, card.stops[1:], strict=True):
-        price = f"{ride.price:.0f} PLN" if ride.price is not None else "PRICE UNKNOWN"
-        time = f"{ride.minutes // 60}h{ride.minutes % 60:02}"
-        way += f" -> {ride.mode} {time}, {price} -> {stop.city} {stop.nights} nights"
+        price = f", {ride.price:.0f} PLN" if ride.price is not None else ", PRICE UNKNOWN"
+        price = "" if ride.in_road else price
+        way += f" -> {ride.mode} {_hours(ride)}{price} -> {stop.city} {stop.nights} nights"
     parts = [f"{card.number} {card.name}", f"{card.departure} to {card.back}", way]
     if card.flight_price is not None:
         parts.append(
             f"flights {card.flight_price:.0f} PLN: {card.from_airport} to {card.lands_at}, home "
             f"from {card.leaves_from}"
         )
+    if card.road_price is not None:
+        there, home = card.way_there, card.way_home
+        parts.append(
+            f"by car from {there.start} {_hours(there)}, home {_hours(home)}, {card.road_km} km "
+            f"in all, fuel and tolls {card.road_price:.0f} PLN"
+        )
     parts += [f"stays {card.stay_price:.0f} PLN", f"together {card.total_price:.0f} PLN"]
-    if any(ride.price is None for ride in card.rides):
+    if any(ride.price is None and not ride.in_road for ride in card.rides):
         parts.append("the rides without a price are NOT in the sum")
     if budget := brief.total_budget():
         parts.append(f"{'OVER' if card.over_budget else 'within'} the budget of {budget} PLN")
     return " | ".join(parts)
+
+
+def _hours(way: RouteRide | RoadLeg) -> str:
+    return f"{way.minutes // 60}h{way.minutes % 60:02}"
 
 
 def with_route(brief: TripBrief, card: RouteCard) -> TripBrief:

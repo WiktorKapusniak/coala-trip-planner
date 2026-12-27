@@ -34,6 +34,7 @@ from app.agent.finder import (
     splits,
     standard,
     strengths,
+    with_road,
 )
 from app.agent.idea_tools import (
     IDEA_TOOLS,
@@ -47,7 +48,7 @@ from app.agent.idea_tools import (
 from app.agent.period import long_weekends
 from app.agent.plan_tools import PLAN_TOOLS, was_said
 from app.agent.profile import note_rejected, remember
-from app.agent.route import nights_of, ride_days, route_pairs, usable_rides
+from app.agent.route import LONG_DAY, nights_of, ride_days, route_pairs, usable_rides
 from app.agent.route_finder import find_route_offers
 from app.agent.route_tools import ROUTE_TOOLS
 from app.agent.savings_tools import SAVINGS_TOOLS
@@ -65,7 +66,15 @@ from app.models import Proposal
 from app.search.engine import SearchEngine
 from app.search.providers.base import PlaceError, ProviderError
 from app.search.repository import AnyOffer, load_offers, load_searches, save_search
-from app.search.schemas import FlightOffer, RideOffer, Segment, StayOffer, TourOffer, Wait
+from app.search.schemas import (
+    FlightOffer,
+    RideOffer,
+    RoadOffer,
+    Segment,
+    StayOffer,
+    TourOffer,
+    Wait,
+)
 
 # Fewer well rated hotels than this are not worth showing before looking further.
 ENOUGH_HOTELS = 3
@@ -232,6 +241,8 @@ async def search_offers(runtime: Runtime) -> Command:
         "warnings": found.warnings,
         "other_dates": [_nearby_line(f, found.flights) for f in found.nearby],
     }
+    if found.road:
+        saved["road"] = str(found.road.id)
     if found.dates:
         saved["dates"] = [day.isoformat() for day in found.dates]
     return answer(runtime, _describe(found, _by_id(offers), brief), found=saved)
@@ -249,7 +260,7 @@ async def show_more(what: Literal["stays", "flights"], runtime: Runtime) -> Comm
     if not found.get("offers"):
         return answer(runtime, "No current offers. Call search_offers first.")
     brief = _on_days(brief_of(runtime.state), found)
-    if what == "flights" and brief.transport == "own":
+    if what == "flights" and brief.transport != "plane":
         return answer(runtime, "They do not fly on this trip.")
     tour = await _tour_of(runtime, brief)
     offers_seen = await _offers_of(runtime, found)
@@ -316,7 +327,7 @@ def _by_id(offers: dict[str, str]) -> dict[str, str]:
 async def _offers_of(runtime: Runtime, found: dict[str, Any]) -> dict[uuid.UUID, AnyOffer]:
     """The offers with a number, and the tour of the trip."""
     ids = [*found["offers"].values()]
-    ids += [v["tour_id"] for v in found.get("shown", []) if v.get("tour_id")]
+    ids += [v[key] for v in found.get("shown", []) for key in ("tour_id", "road_id") if v.get(key)]
     async with runtime.context.sessions() as session:
         return await load_offers(session, map(uuid.UUID, ids))
 
@@ -344,10 +355,12 @@ def _others(what: str, pool: list[AnyOffer], cards: list[Pair]) -> list[AnyOffer
 
 def _pairs_of(offers: list[AnyOffer], brief: TripBrief, tour: TourOffer | None) -> list[Pair]:
     flights = [o for o in offers if isinstance(o, FlightOffer)]
+    stays = [o for o in offers if isinstance(o, StayOffer)]
+    road = next((o for o in offers if isinstance(o, RoadOffer)), None)
     if brief.route:
-        stays = [o for o in offers if isinstance(o, StayOffer)]
-        return route_pairs(flights, stays, [o for o in offers if isinstance(o, RideOffer)], brief)
-    return pair_up(flights, [o for o in offers if isinstance(o, StayOffer)], brief, tour)
+        rides = [o for o in offers if isinstance(o, RideOffer)]
+        return with_road(route_pairs(flights, stays, rides, brief), road)
+    return pair_up(flights, stays, brief, tour, road)
 
 
 def _not_shown(what: str, pairs: list[Pair], cards: list[Pair]) -> list[Pair]:
@@ -408,7 +421,9 @@ Nothing about the price or budget.
     brief = _on_days(brief_of(runtime.state), found)
     tour = await _tour_of(runtime, brief)
     async with runtime.context.sessions() as session:
-        by_id = await load_offers(session, [uuid.UUID(i) for i in numbers.values()])
+        ids = [*numbers.values(), *([found["road"]] if found.get("road") else [])]
+        by_id = await load_offers(session, map(uuid.UUID, ids))
+        road = by_id[uuid.UUID(found["road"])] if found.get("road") else None
         offers = {number: by_id[uuid.UUID(i)] for number, i in numbers.items()}
         # After show_more only the new offers count, unless the user goes back to an old one.
         latest = found.get("latest") or list(numbers)
@@ -420,7 +435,7 @@ Nothing about the price or budget.
         }
         compared = latest if wanted <= {*latest, None} else list(numbers)
         allowed = [offers[number] for number in compared if number not in (exclude or [])]
-        pairs = _pairs_of(allowed, brief, tour)
+        pairs = _pairs_of([*allowed, *([road] if road else [])], brief, tour)
         if not pairs:
             return answer(runtime, "Nothing is left after these exclusions. Search again.")
         cheapest = min(pairs, key=lambda p: p.likely_total)
@@ -436,6 +451,7 @@ Nothing about the price or budget.
                     pair = _route_pair(kind, choice, offers, brief, best)
                 else:
                     pair = _pair(choice, offers, brief, tour)
+                [pair] = with_road([pair], road)
                 _check_standard(kind, pair, best, offers, brief)
             except ValueError as error:
                 return answer(runtime, f"Not shown. {kind}: {error}")
@@ -524,7 +540,7 @@ def _pair(
     stay = offers.get(choice.stay)
     if not isinstance(stay, StayOffer):
         raise ValueError(f"there is no stay {choice.stay} in the latest results")
-    if brief.transport == "own":
+    if brief.transport != "plane":
         return Pair(None, stay)
     flight = offers.get(choice.flight or "")
     if not isinstance(flight, FlightOffer):
@@ -603,7 +619,7 @@ def _pair_with_tour(
     if not all(isinstance(stay, StayOffer) for stay in stays):
         raise ValueError("give stay and second_stay from the latest results: before and after")
     flight = offers.get(choice.flight or "")
-    if brief.transport == "own":
+    if brief.transport != "plane":
         flight = None
     elif not isinstance(flight, FlightOffer):
         raise ValueError(f"there is no flight {choice.flight} in the latest results")
@@ -669,6 +685,8 @@ def _card_line(kind: str, pair: Pair, people: int) -> str:
         parts += [_ride_line(ride), f"{stay.city}: {_stay_line(stay)}"]
     parts += [_stay_line(pair.after)] if pair.after else []
     line = f"{kind}: {' + '.join(parts)}"
+    if pair.road:
+        line += f" + the way by car {pair.road.total_price:.0f} PLN"
     if warned := cautions(pair, people):
         line += f" | the card warns: {'; '.join(warned)}"
     return line
@@ -684,10 +702,13 @@ def _budget_note(kind: str, pair: Pair, brief: TripBrief) -> str | None:
     if budget is None:
         return None
     left = budget - pair.total
+    by_car = brief.transport == "car" and not pair.road
     note = f"{kind}: {'within' if left >= 0 else 'OVER'} budget by {abs(left)} PLN"
     if pair.unpriced:
         rides = ", ".join(f"{r.mode} {r.start} to {r.end}" for r in pair.unpriced)
         note += f", but WITHOUT the price of: {rides}. Say that this comes on top"
+    elif by_car:
+        note += ", but WITHOUT the fuel and the tolls. Say that they come on top"
     return f"{note}."
 
 
@@ -714,8 +735,10 @@ def describe_route(found: Found, numbers: dict[str, str], brief: TripBrief) -> s
     lines = ["A variant is one flight, one stay at every stop and one ride for every move."]
     if found.dates and brief.flex_days:
         lines.append(f"The cheapest days for the flights: {found.dates[0]} to {found.dates[1]}.")
-    lines += ["== Flights there and home =="]
-    lines += [f"{numbers[str(f.id)]} | {_flight_line(f)}" for f in found.flights]
+    if brief.transport == "plane":
+        lines += ["== Flights there and home =="]
+        lines += [f"{numbers[str(f.id)]} | {_flight_line(f)}" for f in found.flights]
+    lines += _road_lines(found.road, brief)
     late = [f for f in found.flights if f.dates[0] > trip.departure_date]
     if late:
         first = trip.route[0]
@@ -749,6 +772,8 @@ def describe(found: Found, numbers: dict[str, str], brief: TripBrief) -> str:
     flights = {numbers[str(f.id)]: f for f in found.flights}
     stays = {numbers[str(s.id)]: s for s in found.stays}
     lines = ["A flight and a stay fit together only within one block of dates."]
+    if brief.transport != "plane":
+        lines = ["They do not fly, so a variant is a stay alone."]
     if brief.tour:
         lines = [
             f"The tour {brief.tour.name} takes {brief.tour.days} days, so a variant has two stays: "
@@ -758,6 +783,7 @@ def describe(found: Found, numbers: dict[str, str], brief: TripBrief) -> str:
                 for n, f in flights.items()
             ),
         ]
+    lines += _road_lines(found.road, brief)
     for dates in dict.fromkeys((s.check_in, s.check_out) for s in found.stays):
         lines.append(f"== {dates[0]} to {dates[1]} ==")
         if not brief.tour:
@@ -771,6 +797,37 @@ def describe(found: Found, numbers: dict[str, str], brief: TripBrief) -> str:
     lines += [f"Warning: {w}" for w in found.warnings]
     lines += _nearby_lines(found)
     return "\n".join(lines)
+
+
+def _road_lines(road: RoadOffer | None, brief: TripBrief) -> list[str]:
+    """The way by car, for the model. It is the same in every variant."""
+    if road is None:
+        return []
+    fees = ", ".join(f"{_plain(fee.name)} {fee.total_price:.0f}" for fee in road.fees)
+    lines = [
+        "== The way by car, already in the sum of every variant ==",
+        *(
+            f"{leg.day}: {leg.start} to {leg.end}, {leg.km} km, "
+            f"{leg.minutes // 60}h{leg.minutes % 60:02} of driving"
+            for leg in road.legs
+        ),
+        f"Fuel {road.fuel_price:.0f} PLN: {road.litres} l of {road.fuel}, "
+        f"{road.consumption:g} l for 100 km. Tolls {road.fees_price:.0f} PLN: {fees or 'none'}",
+    ]
+    if brief.car is None:
+        lines.append(
+            "Nobody said what the car burns, so this is an average one with petrol. Say it and ask "
+            "what theirs is."
+        )
+    if road.fees_missing:
+        where = f" in {', '.join(road.unchecked)}" if road.unchecked else ""
+        lines.append(f"Some tolls or ferries{where} are NOT known, so not in the sum. Say so.")
+    if any(leg.minutes > LONG_DAY for leg in road.legs):
+        lines.append(
+            "A day with more than 9 hours of driving is too much. Offer a route with a night in a "
+            "town on the way, there and back, and name it."
+        )
+    return lines
 
 
 def _suggested_lines(found: Found, numbers: dict[str, str], brief: TripBrief) -> list[str]:
@@ -870,7 +927,9 @@ def _ride_line(ride: RideOffer) -> str:
     if ride.departure and ride.arrival:
         when = f"{ride.departure:%m-%d %H:%M} to {ride.arrival:%m-%d %H:%M}"
     parts = [
-        f"{ride.total_price} PLN"
+        "in the sum of the way by car"
+        if ride.in_road
+        else f"{ride.total_price} PLN"
         if ride.price_known
         else "PRICE UNKNOWN, on the page of the seller",
         f"{ride.mode} {ride.start} to {ride.end}",

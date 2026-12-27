@@ -7,11 +7,21 @@ from pydantic import BaseModel, Field
 
 from app.agent.period import Period, When, resolve, weekend_starts
 from app.search.places import plain
-from app.search.schemas import FlightQuery, PlaceName, RideMode, StayQuery
+from app.search.schemas import (
+    USUAL_CONSUMPTION,
+    FlightQuery,
+    Fuel,
+    PlaceName,
+    RideMode,
+    StayQuery,
+)
 
 Rating = Literal["7.0", "7.5", "8.0", "8.5"]
 Near = Literal["beach", "centre"]
 Age = Annotated[int, Field(ge=0, le=17)]
+Transport = Literal["plane", "car", "own"]
+# Litres for 100 km, when they name only the fuel.
+CONSUMPTION: dict[Fuel, float] = {"petrol": USUAL_CONSUMPTION, "diesel": 5.5, "lpg": 9.0}
 
 
 class Rejected(BaseModel):
@@ -41,13 +51,30 @@ class Stop(BaseModel):
     )
 
 
+class Car(BaseModel):
+    """What they drive. The cost of the way depends on it."""
+
+    fuel: Fuel = "petrol"
+    consumption: float | None = Field(
+        None, ge=2, le=30, description="Litres for 100 km, only when they say it"
+    )
+
+    @property
+    def litres(self) -> float:
+        return self.consumption or CONSUMPTION[self.fuel]
+
+
 class TripBrief(BaseModel):
     """The trip note: everything known so far about the trip being planned.
 
     Searches read it instead of trusting the model to repeat every detail in each question.
     """
 
-    transport: Literal["plane", "own"] = "plane"
+    # By car the code adds the way from home and back. "own" is a train or a coach they arrange
+    # themselves: then only the stays are looked for.
+    transport: Transport = "plane"
+    car: Car | None = None
+    # Where they fly from, or home for a trip by car.
     origins: list[PlaceName] = []
     destination: PlaceName | None = None
     # A trip through several places. They land in the first one, which is also the destination
@@ -79,6 +106,14 @@ class TripBrief(BaseModel):
     # Written only by code, when the user adds such a tour.
     tour: LongTour | None = None
 
+    @property
+    def needs_home(self) -> bool:
+        return self.transport != "own"
+
+    @property
+    def car_or_usual(self) -> Car:
+        return self.car or Car()
+
     def total_budget(self) -> int | None:
         """The limit for the whole group, also when the user gave one for each person."""
         if self.budget is None or not self.budget_per_person:
@@ -89,7 +124,7 @@ class TripBrief(BaseModel):
         """What we still have to ask about before a search makes sense."""
         dates = ["departure_date", "return_date"] if self.period is None else ["nights"]
         needed = ["destination", *(dates if not self.return_date else []), "adults"]
-        if self.transport == "plane":
+        if self.needs_home:
             needed.insert(0, "origins")
         return [name for name in needed if not getattr(self, name)]
 
@@ -286,14 +321,21 @@ NOT_IN_NOTE = {
 class BriefChanges(BaseModel):
     """What the model may write down. A field left out keeps its value."""
 
-    transport: Literal["plane", "own"] | None = Field(
-        None, description="'own' when they go by car, train or coach and need only a stay"
+    transport: Transport | None = Field(
+        None,
+        description="'car' when they drive their own car all the way: the code then adds the way "
+        "from home, the fuel and the tolls. 'own' when they go by train or coach and need only a "
+        "stay. 'plane' also when they hire a car on the spot",
+    )
+    car: Car | None = Field(
+        None, description="Their own car, when they say what it burns. Always the whole of it"
     )
     origins: list[PlaceName] | None = Field(
         None,
         min_length=1,
         max_length=3,
-        description="Cities they can fly from, basic form of the name: Warszawa, not Warszawy. "
+        description="Cities they can fly from, or the one they drive from, basic form of the name: "
+        "Warszawa, not Warszawy. "
         "For one exact airport its code, such as WMI",
     )
     destination: PlaceName | None = Field(
@@ -313,7 +355,7 @@ class BriefChanges(BaseModel):
     ride_modes: list[RideMode] | None = Field(
         None,
         description="Only when the user limits how they travel between the stops: only trains, no "
-        "planes. car means a hired one, or their own with transport own. [] for anything",
+        "planes. car means a hired one. Not for transport car. [] for anything",
     )
     departure_date: date | None = Field(
         None,
@@ -406,7 +448,10 @@ def brief_of(state: dict[str, Any]) -> TripBrief:
 
 def searched_part(brief: TripBrief) -> dict[str, Any]:
     """The part of the note the offers depend on. A change here makes the old ones useless."""
-    return brief.model_dump(exclude={"budget", "budget_per_person", "style", "rejected"})
+    ignored = {"budget", "budget_per_person", "style", "rejected"}
+    if brief.transport != "car":
+        ignored.add("car")
+    return brief.model_dump(exclude=ignored)
 
 
 def places_of(brief: TripBrief) -> list[str | None]:

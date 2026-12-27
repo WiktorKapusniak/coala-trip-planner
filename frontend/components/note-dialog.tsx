@@ -3,13 +3,16 @@
 import { useState } from "react";
 import { ApiError } from "@/lib/api";
 import { when, type FactKey } from "@/lib/brief";
-import type { Brief, NoteEdit } from "@/lib/types";
+import { TRANSPORTS } from "@/lib/road";
+import type { Brief, NoteEdit, Transport } from "@/lib/types";
 import { Button } from "./button";
+import { CarFields } from "./car-fields";
 import { Dialog } from "./dialog";
-import { citiesOf, Field, PeopleFields } from "./fields";
+import { Choice, citiesOf, Field, PeopleFields } from "./fields";
 import { RouteFields, toEdit } from "./route-fields";
 
 const TITLES: Record<FactKey, string> = {
+  transport: "Czym jedziesz?",
   origins: "Skąd ruszasz?",
   destination: "Dokąd?",
   dates: "Kiedy?",
@@ -77,8 +80,16 @@ type FieldsProps = {
 
 function Fields({ fact, brief, edit, onChange }: FieldsProps) {
   switch (fact) {
+    case "transport":
+      return <TransportFields brief={brief} edit={edit} onChange={onChange} />;
     case "origins":
-      return <Origins cities={brief.origins} onChange={(origins) => onChange({ origins })} />;
+      return (
+        <Origins
+          cities={brief.origins}
+          byCar={brief.transport === "car"}
+          onChange={(origins) => onChange({ origins })}
+        />
+      );
     case "destination":
       return <RouteFields brief={brief} onChange={onChange} />;
     case "dates":
@@ -95,19 +106,50 @@ function Fields({ fact, brief, edit, onChange }: FieldsProps) {
   }
 }
 
-type OriginsProps = { cities: string[]; onChange: (cities: string[]) => void };
+const ABOUT: Record<Transport, string> = {
+  plane: "Porównam loty i noclegi.",
+  car: "Policzę całą drogę z domu i z powrotem: kilometry, paliwo, winiety i opłaty.",
+  own: "Pociąg albo autokar we własnym zakresie. Poszukam tylko noclegów.",
+};
 
-function Origins({ cities, onChange }: OriginsProps) {
+function TransportFields({ brief, edit, onChange }: Omit<FieldsProps, "fact">) {
+  const transport = edit.transport ?? brief.transport;
+  return (
+    <div className="flex flex-col gap-4">
+      <Choice
+        label="Czym jedziesz"
+        options={TRANSPORTS}
+        value={transport}
+        onChange={(next) => onChange({ ...edit, transport: next })}
+      />
+      <p className="text-small text-pretty text-soft">{ABOUT[transport]}</p>
+      {transport === "car" && (
+        <CarFields car={edit.car ?? brief.car} onChange={(car) => onChange({ transport, car })} />
+      )}
+    </div>
+  );
+}
+
+type OriginsProps = { cities: string[]; byCar: boolean; onChange: (cities: string[]) => void };
+
+function Origins({ cities, byCar, onChange }: OriginsProps) {
+  const most = byCar ? 1 : MAX_ORIGINS;
   return (
     <Field
       label="Miasto"
-      hint="Możesz podać do trzech, po przecinku. Porównam loty ze wszystkich."
+      hint={
+        byCar
+          ? "Stąd liczę drogę autem i tu się kończy."
+          : "Możesz podać do trzech, po przecinku. Porównam loty ze wszystkich."
+      }
       autoFocus
       required
-      defaultValue={cities.join(", ")}
+      defaultValue={cities.slice(0, most).join(", ")}
       onChange={(event) => {
         const typed = citiesOf(event.target.value);
-        event.target.setCustomValidity(typed.length > MAX_ORIGINS ? "Podaj najwyżej trzy miasta." : "");
+        event.target.setCustomValidity(
+          typed.length > most ? `Podaj ${byCar ? "jedno miasto" : "najwyżej trzy miasta"}.` : "",
+        );
         onChange(typed);
       }}
     />
@@ -175,24 +217,12 @@ function Budget({ brief, onChange }: Pick<FieldsProps, "brief" | "onChange">) {
         value={amount}
         onChange={(event) => update(event.target.value, each)}
       />
-      <fieldset className="flex gap-1 rounded-full bg-fill p-1">
-        <legend className="sr-only">Kwota jest</legend>
-        {[false, true].map((perPerson) => (
-          <label
-            key={String(perPerson)}
-            className="flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-full text-small font-medium has-checked:bg-ink has-checked:text-white has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
-          >
-            <input
-              type="radio"
-              name="each"
-              checked={each === perPerson}
-              onChange={() => update(amount, perPerson)}
-              className="sr-only"
-            />
-            {perPerson ? "Na osobę" : "Razem"}
-          </label>
-        ))}
-      </fieldset>
+      <Choice
+        label="Kwota jest"
+        options={{ all: "Razem", each: "Na osobę" }}
+        value={each ? "each" : "all"}
+        onChange={(kind) => update(amount, kind === "each")}
+      />
     </div>
   );
 }
@@ -200,6 +230,8 @@ function Budget({ brief, onChange }: Pick<FieldsProps, "brief" | "onChange">) {
 /** What is sent when the user changes nothing. */
 function startOf(brief: Brief, fact: FactKey): NoteEdit {
   switch (fact) {
+    case "transport":
+      return { transport: brief.transport };
     case "origins":
       return { origins: brief.origins };
     case "destination":

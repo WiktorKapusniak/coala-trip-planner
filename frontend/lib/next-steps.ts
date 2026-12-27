@@ -16,6 +16,10 @@ export function nextSteps(chat: ReturnType<typeof useChat>): NextStep[] {
 }
 
 export function searchAgain({ transport }: Brief): NextStep {
-  const label = transport === "plane" ? "Sprawdź loty i noclegi" : "Sprawdź noclegi";
+  const label = {
+    plane: "Sprawdź loty i noclegi",
+    car: "Policz drogę i sprawdź noclegi",
+    own: "Sprawdź noclegi",
+  }[transport];
   return { label, text: `${label} dla danych z notatki` };
 }

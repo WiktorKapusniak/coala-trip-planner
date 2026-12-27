@@ -24,10 +24,15 @@ export function hoursOf({ departure, arrival, minutes }: RideOffer): string {
   return `${time(departure)} – ${time(arrival)}${nextDay ? " (+1\u00a0dzień)" : ""}`;
 }
 
+/** In their own car the cost of the whole way stands in one place, so here is only its length. */
 export const priceOf = (ride: RideOffer) =>
-  ride.price_known ? money(ride.total_price, ride.currency) : noPrice(ride.mode);
+  ride.in_road
+    ? `${ride.road_km} km`
+    : ride.price_known
+      ? money(ride.total_price, ride.currency)
+      : noPrice(ride.mode);
 
-/** Nobody sells a ride in the user's own or rented car. */
+/** Nobody sells a ride in a rented car. */
 export const noPrice = (mode: RideMode) =>
   mode === "car" ? "koszt auta osobno" : "cena u przewoźnika";
 

@@ -18,9 +18,11 @@ from app.agent.finder import (
     find_beaches,
     shortlist,
     unique_by_id,
+    with_road,
     without_tiring,
     worth_keeping,
 )
+from app.agent.road import find_road, rides_on
 from app.agent.route import (
     KINDS,
     allowed_modes,
@@ -35,7 +37,14 @@ from app.agent.state import Stop, TripBrief
 from app.search.engine import SearchEngine, is_direct, measure_beach, merge_flights
 from app.search.providers.base import ProviderError
 from app.search.providers.serpapi import NAME as GOOGLE
-from app.search.schemas import FlightOffer, FlightQuery, RideOffer, RideQuery, StayOffer
+from app.search.schemas import (
+    FlightOffer,
+    FlightQuery,
+    RideOffer,
+    RideQuery,
+    RoadOffer,
+    StayOffer,
+)
 from app.search.tickets import pair_tickets
 
 # Days that get an exact question in both directions when the dates may move.
@@ -59,8 +68,11 @@ async def find_route_offers(engine: SearchEngine, brief: TripBrief, report: Repo
             return Found(warnings=warnings)
     # Everything below is about these exact days.
     trip = brief.model_copy(update=dates_from(start, route))
-    report("Porównuję pociągi, autobusy, promy i loty między miastami")
-    legs, silent = await find_rides(engine, trip)
+    if brief.transport == "car":
+        report("Liczę drogę autem, paliwo i opłaty")
+    else:
+        report("Porównuję pociągi, autobusy, promy i loty między miastami")
+    road, legs, silent = await find_way(engine, trip)
     warnings += silent
     if gaps := [
         f"{a.city} – {b.city}" for (a, b), leg in zip(pairwise(route), legs, strict=True) if not leg
@@ -70,12 +82,13 @@ async def find_route_offers(engine: SearchEngine, brief: TripBrief, report: Repo
     stays, problems = await _stays(engine, trip, _nights_needed(trip, flights, legs))
     warnings += problems
     rides = [ride for leg in legs for ride in leg]
-    pairs = route_pairs(flights, stays, rides, trip)
+    pairs = with_road(route_pairs(flights, stays, rides, trip), road)
     if not pairs:
         return Found(flights=flights[:3], rides=rides, warnings=warnings)
     found = shortlist(pairs, trip)
     found.rides = rides
-    found.pool = [*flights, *rides, *worth_keeping(stays, found.stays)]
+    found.road = road
+    found.pool = [*flights, *rides, *worth_keeping(stays, found.stays), *([road] if road else [])]
     found.warnings = list(dict.fromkeys(warnings))
     found.dates = trip.departure_date, trip.return_date
     return found
@@ -339,6 +352,18 @@ def _worth_pairing(offers: Iterable[FlightOffer]) -> list[FlightOffer]:
     google = [o for o in offers if sold_by(o, GOOGLE)]
     direct = list(filter(is_direct, offers))
     return unique_by_id([*offers[:WAYS_KEPT], *direct[:DIRECT_KEPT], *google[:GOOGLE_KEPT]])
+
+
+async def find_way(
+    engine: SearchEngine, brief: TripBrief, quick: bool = False
+) -> tuple[RoadOffer | None, list[list[RideOffer]], list[str]]:
+    """The road of their own car with its parts between the stops, or every other way to travel
+    there, and warnings."""
+    road, warnings = await find_road(engine, brief)
+    if road:
+        return road, rides_on(road), warnings
+    legs, silent = await find_rides(engine, brief, quick)
+    return None, legs, [*warnings, *silent]
 
 
 async def find_rides(

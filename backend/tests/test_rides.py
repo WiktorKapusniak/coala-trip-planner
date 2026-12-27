@@ -83,14 +83,13 @@ def cabin(kind: str, capacity: int, cents: int, category: str = "CABIN") -> dict
 
 
 def test_reads_trains_from_google_maps():
-    [train] = best_ways(WAYS["oslo_bergen"], "public")
+    [train] = best_ways(WAYS["oslo_bergen"])
     # From door to door, and the day train rather than the longer night one.
     assert (train.mode, train.minutes, train.carriers, train.changes) == ("train", 410, ["Vy"], 0)
     assert train.url == "https://www.vy.no/"
-    [change] = best_ways(WAYS["copenhagen_stockholm"], "public")
+    [change] = best_ways(WAYS["copenhagen_stockholm"])
     assert (change.changes, change.carriers) == (1, ["Øresundståg", "Snälltåget"])
     assert change.url is None  # two tickets, so no single page sells them
-    assert [(w.mode, w.minutes) for w in best_ways(WAYS["drive"], "car")] == [("car", 430)]
 
 
 def test_nobody_runs_between_trains_in_four_minutes():
@@ -249,14 +248,10 @@ async def test_buses_are_asked_about_in_a_rough_search_only_without_trains(sessi
         assert len(tool.calls) == asked and offers
 
 
-async def test_drivers_get_the_real_time_and_others_a_guess_as_the_last_resort(sessions):
+async def test_guess_about_the_road_is_the_last_resort():
     [car], _ = await RideSearch(Places(), NoFlights()).search(QUERY)
     assert (car.mode, car.price_known, car.provider) == ("car", False, "estimate")
     assert 480 < car.minutes < 620
-    ways = GoogleWays(Google(WAYS["drive"]), "key", sessions)
-    query = RideQuery(start="Oslo", end="Bergen", day=date(2027, 5, 9), by_car=True)
-    [car], _ = await RideSearch(Places(), NoFlights(), ways).search(query)
-    assert (car.minutes, car.provider) == (430, "google_maps")
     assert "travelmode=driving" in car.url
 
 

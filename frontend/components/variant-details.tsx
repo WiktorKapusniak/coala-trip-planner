@@ -17,6 +17,7 @@ import { Dialog } from "./dialog";
 import { Icon } from "./icon";
 import { Legs } from "./legs";
 import { OfferLink } from "./offer-link";
+import { RoadDetails } from "./road";
 import { SellerPhoto } from "./seller-photo";
 import { Conditions, ExtraMoney, Facts, NAMES, Rating } from "./variant-parts";
 
@@ -32,7 +33,7 @@ type Props = {
 
 /** Everything about one variant, with the links to the sellers. */
 export function VariantDetails({ variant, outings, checkedAt, onClose, children }: Props) {
-  const { flight, stay, after, tour, rides } = variant;
+  const { flight, stay, after, tour, rides, road } = variant;
   const stays = staysOf(variant);
   const name = NAMES[variant.kind];
   return (
@@ -50,6 +51,8 @@ export function VariantDetails({ variant, outings, checkedAt, onClose, children 
             <Legs flight={flight} full />
           </div>
         )}
+
+        {road && <RoadDetails road={road} />}
 
         {stays.length ? (
           <>
@@ -100,7 +103,7 @@ export function VariantDetails({ variant, outings, checkedAt, onClose, children 
             ))}
           {stays.map((one, index) => (
             <Fragment key={index}>
-              {rides[index - 1] && (
+              {rides[index - 1] && !rides[index - 1].in_road && (
                 <OfferLink
                   label={nameOf(rides[index - 1])}
                   offer={rides[index - 1]}
