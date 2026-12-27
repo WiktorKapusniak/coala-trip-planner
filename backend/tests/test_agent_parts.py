@@ -16,7 +16,7 @@ from app.agent.guard import Guard
 from app.agent.model import build_model, choose_model
 from app.agent.stand_in import read_trip
 from app.agent.state import BriefChanges, TripBrief
-from app.agent.tools import _nearby_line, describe
+from app.agent.tools import _check_standard, _nearby_line, describe
 from app.config import Settings
 from app.search.places import Place
 from app.search.providers.base import PlaceError, ProviderError
@@ -581,3 +581,24 @@ def test_the_same_hotel_comes_back_only_with_a_better_flight():
     assert gains(morning, dawn) == ["wygodniejsze godziny lotu"]
     fewer = Pair(flight(700, stops=1), hotel), Pair(flight(500, stops=2), hotel)
     assert gains(*fewer)[0] == "mniej przesiadek w jedną stronę: 1 zamiast 2"
+
+
+def test_small_budget_does_not_push_a_dear_hotel():
+    """In Stockholm the cheapest pair fitted 1300 PLN, and code allowed nothing below 2943 as the
+    sensible one, so the user saw a card for 1261 and another for 3672."""
+    brief = BRIEF.model_copy(update={"budget": 1300})
+    dawn, day = flight(280, hour=5), flight(504)
+    cheap, flat, hotel = stay(981, 8.6), stay(1030, 9.5), stay(2439, 8.6)
+    flat.name, hotel.name, flat.reviews = "Studio", "Hotel", 37
+    pairs = pair_up([dawn, day], [cheap, flat, hotel], brief)
+    chosen = suggest(pairs, brief)
+    assert chosen["cheapest"].total == 1261
+    assert chosen["sensible"].stay is flat and chosen["sensible"].total == 1310
+
+    def check(pair: Pair, best: Pair) -> None:
+        _check_standard("sensible", pair, best, {"F": day, "S": hotel}, brief)
+
+    check(Pair(dawn, flat), Pair(day, hotel))
+    # A bad stay far over the budget is still refused.
+    with pytest.raises(ValueError, match="is better"):
+        check(Pair(day, stay(1500, 5)), Pair(day, hotel))

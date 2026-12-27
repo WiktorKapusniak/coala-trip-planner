@@ -249,6 +249,19 @@ def test_going_back_and_forth_is_noticed():
     assert shorter_order(points)[0] == [0, 2, 1, 3]
 
 
+def test_loop_by_car_ends_close_to_home():
+    """Without the home the shortest way ended in Rovinj, 15 hours from Gdańsk, and good routes of
+    the model never reached the screen."""
+    gdansk = (54.35, 18.65)
+    bratislava, rovinj, salzburg, brno = (48.15, 17.11), (45.08, 13.64), (47.8, 13.05), (49.2, 16.6)
+    loop = [bratislava, rovinj, salzburg, brno]
+    order, _ = shorter_order(loop)
+    assert 1 in (order[0], order[-1])
+    assert shorter_order(loop, gdansk) is None
+    order, _ = shorter_order([rovinj, bratislava, brno, salzburg], gdansk)
+    assert 0 in order[1:-1]
+
+
 async def test_stops_are_put_in_order_instead_of_refused():
     stops = [
         RouteStop(city=CPH, nights=2, see="Nyhavn"),

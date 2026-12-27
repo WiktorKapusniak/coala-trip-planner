@@ -58,6 +58,8 @@ def _route_gains(pair: Pair, cheapest: Pair) -> list[str]:
     mine, other = _average_rating(pair), _average_rating(cheapest)
     if mine and other and mine - other >= RATING_STEP:
         found.append(f"średnia ocena noclegów {_number(mine)} zamiast {_number(other)}")
+    elif mine and other is None:
+        found.append(f"średnia ocena noclegów {_number(mine)}, a w najtańszym jest nocleg bez ocen")
     for text, test in (
         ("śniadania w cenie", lambda s: s.with_breakfast),
         ("bezpłatne anulowanie", lambda s: s.free_cancellation),

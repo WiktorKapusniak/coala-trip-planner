@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agent.chat import BUSY, Busy, ChatService, ChatView, Event, NoteEdit, NoteNotChanged
 from app.agent.costs import STAND_IN, spent_this_month
 from app.agent.plan_tools import Kind
-from app.agent.state import TripBrief
+from app.agent.state import TripBrief, main_place
 from app.auth import CurrentPerson, get_person
 from app.config import settings
 from app.db import get_session
@@ -139,7 +139,7 @@ async def list_conversations(session: Session, user_key: UserKey, chat: Chat) ->
                 id=conversation.id,
                 title=conversation.title,
                 updated_at=conversation.updated_at,
-                destination=brief.destination,
+                destination=main_place(brief),
                 route=[stop.city for stop in brief.route],
                 departure_date=brief.departure_date,
                 return_date=brief.return_date,

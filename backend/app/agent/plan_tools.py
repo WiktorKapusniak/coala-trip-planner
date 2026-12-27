@@ -32,6 +32,8 @@ from app.agent.opening import (
 )
 from app.agent.road import LEAVE, time_there
 from app.agent.route_plan import (
+    CAMPER,
+    MODES,
     add_towns,
     duration,
     ride_item,
@@ -298,7 +300,14 @@ saved one, send only the days that change, each of them whole: the others stay a
             )
             return answer(runtime, text, draft=draft)
         plan = build_plan(
-            days, matches, brief.destination or "", chosen.flight, outings, away, rides_of(chosen)
+            days,
+            matches,
+            brief.destination or "",
+            chosen.flight,
+            outings,
+            away,
+            rides_of(chosen),
+            camper=brief.transport == "camper",
         )
         if chosen.hire:
             add_hire(plan, chosen.hire)
@@ -468,11 +477,15 @@ def _repeats(days: list[PlanDay]) -> Iterator[str]:
         for place, item in {plain(i.place): i for i in day.items}.items():
             if not (item.again or item.tour or item.match or item.ride):
                 seen.setdefault(place, (item.place, []))[1].append(day.day)
-    repeated = [f"{name} on {', '.join(map(str, d))}" for name, d in seen.values() if len(d) > 1]
+    repeated = [
+        f"{name} on {', '.join(map(str, d[1:]))}, already on {d[0]}"
+        for name, d in seen.values()
+        if len(d) > 1
+    ]
     if repeated:
         yield (
-            f"Repeated: {'; '.join(repeated)}. Put something else there, or again: true if they "
-            "really come back"
+            f"Repeated: {'; '.join(repeated)}. Leave the first day as it is and put something "
+            "else on the later one, or again: true if they really come back"
         )
 
 
@@ -565,6 +578,7 @@ def build_plan(
     outings: dict[str, TourCard],
     away: dict[date, dict[str, Any]],
     rides: Mapping[str, RideOffer] = MappingProxyType({}),
+    camper: bool = False,
 ) -> dict[str, Any]:
     """What the screen shows. Links and facts about matches are written by code, not the model."""
     result = []
@@ -575,7 +589,7 @@ def build_plan(
                 items.append(_outing(item, outings[item.tour], item.town or city))
                 continue
             if item.ride:
-                items.append(ride_item(rides[item.ride], item.hour))
+                items.append(ride_item(rides[item.ride], item.hour, camper))
                 continue
             match = Match.model_validate(matches[item.match]) if item.match else None
             items.append(
@@ -638,7 +652,7 @@ def add_hire(plan: dict[str, Any], hire: HireOffer) -> None:
 
 
 def _way(leg: RoadLeg, road: RoadOffer) -> str:
-    by = "Kamperem" if road.vehicle == "camper" else "Samochodem"
+    by = CAMPER if road.vehicle == "camper" else MODES["car"]
     return f"{by}: {leg.start.split(',')[0]} – {leg.end.split(',')[0]}"
 
 

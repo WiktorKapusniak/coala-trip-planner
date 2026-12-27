@@ -296,8 +296,8 @@ counts one road from home through all stops and back, and every variant holds it
 - Tolls paid in only one direction are asked about in the other one too. When a part of the fees is
   not known, the card names the countries to check. Parking is never in the sum.
 - The plan starts with leaving home at 7:00 and ends with being back by 22:00, with a break of 15
-  minutes after every two hours. A drive of more than nine hours gets a warning, and the agent can
-  offer a route with a night on the way.
+  minutes after every two hours. A drive of more than nine hours gets a warning. A proposed route
+  with one goes back to the agent, which adds a night on the way, unless the user wants long drives.
 
 The time by car between the stops of other trips comes from OpenVan too.
 

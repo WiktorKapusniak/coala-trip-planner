@@ -17,6 +17,7 @@ MODES: dict[RideMode, str] = {
     "ferry": "Prom",
     "car": "Samochodem",
 }
+CAMPER = "Kamperem"
 # To the station and with a little to spare. A flight counts the airports already.
 BEFORE = timedelta(minutes=30)
 AIRPORT = timedelta(hours=2)
@@ -104,8 +105,9 @@ def _busy(chosen: Pair, day: date) -> list[tuple[datetime, datetime, RideOffer]]
     ]
 
 
-def ride_item(ride: RideOffer, hour: str) -> dict[str, Any]:
+def ride_item(ride: RideOffer, hour: str, camper: bool = False) -> dict[str, Any]:
     """The line of the plan about a move."""
+    by = CAMPER if camper and ride.mode == "car" else MODES[ride.mode]
     start, end = (city.split(",")[0] for city in (ride.start, ride.end))
     about = [ride.seller, f"około {duration(ride.minutes)} od drzwi do drzwi"]
     if ride.arrival:
@@ -119,7 +121,7 @@ def ride_item(ride: RideOffer, hour: str) -> dict[str, Any]:
         about.insert(1, f"z: {ride.from_place}")
     return {
         "hour": hour,
-        "what": f"{MODES[ride.mode]}: {start} – {end}",
+        "what": f"{by}: {start} – {end}",
         "note": ", ".join(filter(None, about)),
         "place": None,
         "map_url": None,

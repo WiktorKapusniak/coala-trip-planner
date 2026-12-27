@@ -12,13 +12,14 @@ from app.agent.explorer import explore
 from app.agent.finder import find_offers
 from app.agent.road import HIGH_SEASON, LOW_SEASON, road_query, usual_hire
 from app.agent.route_finder import find_route_offers
+from app.agent.route_plan import ride_item
 from app.agent.savings import find_savings
 from app.agent.state import BriefChanges, Camper, TripBrief, searched_part
 from app.search.places import Place
 from app.search.providers.base import ProviderError
 from app.search.providers.campsites import Campsites
 from app.search.providers.openvan import OpenVan
-from app.search.schemas import StayOffer, StayQuery, StayResults
+from app.search.schemas import RideOffer, StayOffer, StayQuery, StayResults
 from tests.test_agent_parts import END, START, FakeEngine
 from tests.test_chat import Script, call, talk  # noqa: F401
 from tests.test_ideas import areas
@@ -282,6 +283,15 @@ async def test_from_the_note_to_the_plan(talk):  # noqa: F811
     for words in ("Droga kamperem", "Wynajem kampera 8 dób, szacunek", "Kemping"):
         assert words in text
     assert "https://guide.example/Near" in links(reader)
+
+
+def test_plan_names_the_camper_between_the_stops_too():
+    ride = RideOffer.model_construct(
+        mode="car", start="Wiedeń, Austria", end="Wenecja, Włochy", road_km=580, minutes=400
+    )
+    ride.seller, ride.arrival, ride.from_place = "", None, None
+    assert ride_item(ride, "08:00", camper=True)["what"] == "Kamperem: Wiedeń – Wenecja"
+    assert ride_item(ride, "08:00")["what"] == "Samochodem: Wiedeń – Wenecja"
 
 
 async def test_camper_in_the_note_by_hand(talk):  # noqa: F811

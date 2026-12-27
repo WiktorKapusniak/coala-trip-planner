@@ -40,6 +40,12 @@ export function placeOf({ destination, route }: Pick<Brief, "destination" | "rou
   return destination && cityOf(destination);
 }
 
+/** The town of the longest stay, for the photo. The first stop may be only a night on the way. */
+export function mainPlace({ destination, route }: Pick<Brief, "destination" | "route">): string | null {
+  if (!route.length) return destination;
+  return route.reduce((best, stop) => (stop.nights > best.nights ? stop : best)).city;
+}
+
 /** Whether both are about the same places in the same order. */
 export const samePlaces = (one: Stop[], other: Stop[]) =>
   one.map((stop) => stop.city).join() === other.map((stop) => stop.city).join();

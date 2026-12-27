@@ -568,6 +568,9 @@ async def test_island_is_not_saved_as_a_city(talk):
     view = (await talk(model).say("na Kretę"))[-1]["view"]
     assert "duża wyspa" in model.seen[-1][-1].text
     assert view["brief"]["destination"] is None
+    # Only the place is wrong, so nobody has to ask about the rest again.
+    assert view["brief"]["origins"] == NOTE["origins"]
+    assert view["missing"] == ["destination"]
 
 
 def excursion(days=1) -> TourOffer:

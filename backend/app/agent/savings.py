@@ -293,10 +293,9 @@ class _Search:
         return [Change(("airport",), priced, city=city, fare=best)]
 
     async def shorter(self, skip: str | None) -> list[Change]:
-        """The same start without one stop, or with fewer nights when there are only two."""
+        """The same start without one stop, or with fewer nights when none can be left out."""
         route, cut, left_out = self.trip.route, 0, None
-        if len(route) > 2:
-            index = await self._least_needed(skip)
+        if (index := await self._least_needed(skip)) is not None:
             left_out, cut = route[index].city, route[index].nights
             route = [stop for i, stop in enumerate(route) if i != index]
             # How they wanted to get there may make no sense from another town.
@@ -452,16 +451,20 @@ class _Search:
             rides.append(ride)
         return rides
 
-    async def _least_needed(self, skip: str | None) -> int:
+    async def _least_needed(self, skip: str | None) -> int | None:
         """The stop that the model named, or the one between the first and the last with the
-        dearest stay: people often come for the town where they land."""
+        dearest stay: people often come for the town where they land. None when there is no such
+        stop: in Vienna - Pula - Vienna the one in the middle is what the trip is for."""
         cities = [stop.city for stop in self.trip.route]
+        if len(cities) < 3:
+            return None
         for index, city in enumerate(cities):
             if skip and skip.casefold() in (city.casefold(), city.split(",")[0].casefold()):
                 return index
         now = await self.now
         prices = {i: stay.total_price for i, stay in enumerate(now.stays)} if now else {}
-        return max(range(1, len(cities) - 1), key=lambda i: prices.get(i, 0))
+        between = [i for i in range(1, len(cities) - 1) if cities[i - 1] != cities[i + 1]]
+        return max(between, key=lambda i: prices.get(i, 0), default=None)
 
     def _way_to(self, fare: NearbyFare) -> Decimal:
         """About what the way to that airport and back costs. It only says if it is worth it."""

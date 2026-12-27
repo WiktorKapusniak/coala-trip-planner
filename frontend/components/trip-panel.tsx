@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { placeOf, samePlaces, summary } from "@/lib/brief";
+import { mainPlace, placeOf, samePlaces, summary } from "@/lib/brief";
 import { isChoice, nameOfStage, stagesOf, titleOf } from "@/lib/cards";
 import { cityOf, days, money, plural, roughMoney } from "@/lib/format";
 import { nextSteps, searchAgain } from "@/lib/next-steps";
@@ -48,7 +48,8 @@ export function TripPanel({ chat, view, cards, index, onPick, onTalk, className 
   const { pressed } = chat;
   const next = pressed && placePressed(pressed, entries);
   const place = entry?.proposal?.destination ?? next ?? view?.brief.destination ?? null;
-  const photo = usePhoto(place);
+  const about = entry?.proposal ?? view?.brief;
+  const photo = usePhoto(about?.destination === place ? mainPlace(about) : place);
 
   if (chat.loading) return <LoadingTrip className={className} />;
   if (!stage) return <NothingYet chat={chat} className={className} />;
@@ -303,7 +304,7 @@ function headingOf(
 function NothingYet({ chat, className }: { chat: Chat; className: string }) {
   const brief = chat.view?.brief;
   const [today] = useState(photoOfTheDay);
-  const place = brief?.destination ?? null;
+  const place = brief ? mainPlace(brief) : null;
   const photo = usePhoto(place);
   return (
     <main className={`min-w-0 flex-1 p-3 max-lg:hidden ${className}`}>

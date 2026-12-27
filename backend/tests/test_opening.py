@@ -126,7 +126,7 @@ async def test_plan_is_corrected_by_single_days(talk):  # noqa: F811
     await chat.say("hej")
     view = (await chat.say("wybieram rozsądny"))[-1]["view"]
     answers = [m.text for m in model.seen[-1] if isinstance(m, ToolMessage)][-3:]
-    assert "Repeated: Zoo on 2027-05-09, 2027-05-12" in answers[0]
+    assert "Repeated: Zoo on 2027-05-12, already on 2027-05-09" in answers[0]
     assert "Picasso on Monday" in answers[0]
     # Another closed place is refused as well, not only the first one.
     assert "Prado on Monday" in answers[1] and "Repeated" not in answers[1]
