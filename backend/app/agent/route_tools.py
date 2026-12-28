@@ -133,8 +133,8 @@ with nights on the way has come back once already. Its card then has a warning.
 stops. Never their home. Empty when they did not say it.
         ends_in: The stop the user said they want to go home from: Barcelona in "do Wenecji, a \
 powrót z Barcelony". Empty when they did not say it.
-        keep_order: true only when the user named two or more of the stops and their order. Never \
-for the order you chose yourself.
+        keep_order: true only when the user said the order of two or more stops, or asked to keep \
+or reverse the order of a route they have seen. Never for the order you chose yourself.
     """
     brief = brief_of(runtime.state)
     if brief.needs_home and not brief.origins:
@@ -259,7 +259,9 @@ async def _price(
     if road and not long_drives and (far := [d for d in road.legs if d.minutes > TOO_LONG_DAY]):
         raise ValueError(
             f"{'; '.join(f'{d.start} to {d.end} is {_hours(d)} of driving' for d in far)}, too "
-            "much for one day. Add a night in a town on the way, there and back"
+            "much for one day. Add a night in a town on the way, there and back. When there are "
+            "such towns already, take others, nearer the middle of that drive, and do not take "
+            "nights from the destination"
         )
     rides = pick_rides("sensible", legs, trip)
     flight = flights[0] if flights else None
