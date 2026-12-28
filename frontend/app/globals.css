@@ -148,7 +148,7 @@ body {
     content: "";
     position: absolute;
     z-index: -1;
-    inset: calc(var(--reach, 5rem) * -1) 0 0;
+    inset: calc(var(--reach, 5rem) * -1) var(--right, 0px) var(--bottom, 0px) var(--left, 0px);
     pointer-events: none;
     mask-image: var(--fade, none);
     background: linear-gradient(

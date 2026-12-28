@@ -100,7 +100,7 @@ export function TripList({ email, current, onOpen, onNew, onBack }: Props) {
       <main className="flex flex-1 flex-col">
         <div
           // The sheet covers its last 2rem, and the shade has to reach under the round corners.
-          className={`relative isolate flex min-h-[27rem] flex-1 flex-col justify-end pt-20 text-white sm:min-h-[max(19rem,54vh)] ${
+          className={`relative isolate flex min-h-[27rem] flex-1 flex-col justify-end overflow-clip pt-20 text-white sm:min-h-[max(19rem,54vh)] ${
             others.length || loading ? "[--under:2rem]" : ""
           }`}
         >
@@ -151,9 +151,12 @@ const PILL = "glass rounded-full pr-3.5 pl-2 sm:pr-4.5 sm:pl-2.5";
 const ACTION =
   "glass press flex min-h-11 items-center gap-2 rounded-full px-4.5 text-small font-semibold hover:bg-white";
 const BOTTOM = "pb-[calc(1.625rem+var(--under,0rem))]";
-/** Measured from where WIDTH begins, which on a very wide screen is not the edge of the window. */
-const LEFT_ONLY =
-  "[--start:max(0px,(100vw-110rem)/2)] sm:[--fade:linear-gradient(to_right,black_calc(var(--start)+32rem),transparent_calc(var(--start)+52rem))]";
+/** On a phone the button lies under the text, so the shade is as wide as the photo. Elsewhere it belongs
+ *  to the text: dark under all of it, however long, and gone 26rem further, so that a bright sun in the
+ *  middle of the photo does not turn grey. */
+const SHADE_ROW = "max-sm:shade";
+const SHADE_TEXT =
+  "sm:shade sm:[--bottom:calc(-1.625rem-var(--under,0rem))] sm:[--left:-50vw] sm:[--right:-26rem] sm:[--fade:linear-gradient(to_left,transparent,rgb(0_0_0/0.15)_7rem,rgb(0_0_0/0.5)_14rem,rgb(0_0_0/0.85)_21rem,black_26rem)]";
 const TITLE = "text-[clamp(2.75rem,4.5vw,5rem)] leading-[1.02] font-semibold tracking-[-0.045em]";
 
 type NextProps = { trip: TripSummary; today: string; onOpen: () => void };
@@ -172,11 +175,11 @@ function NextTrip({ trip, today, onOpen }: NextProps) {
           <Photo photo={photo} first sizes="100vw" />
         )}
       </div>
-      <div className={`${BOTTOM} ${photo === undefined ? "" : "shade"} ${long ? "" : LEFT_ONLY}`}>
+      <div className={`${BOTTOM} ${photo === undefined ? "" : SHADE_ROW}`}>
         <div
           className={`flex flex-wrap items-end justify-between gap-x-6 gap-y-4 max-sm:px-5 ${WIDTH}`}
         >
-          <div className="min-w-0">
+          <div className={`min-w-0 ${photo === undefined ? "" : SHADE_TEXT}`}>
             <h2
               className={`break-words ${long ? "text-title font-semibold" : TITLE}`}
             >
@@ -203,7 +206,7 @@ function NextTrip({ trip, today, onOpen }: NextProps) {
   );
 }
 
-/** Longer titles are smaller and may need the shade on the whole photo. */
+/** Longer titles are smaller. */
 const LONG = 16;
 
 /** With no trip ahead there is the photo from the start screen. */
@@ -214,10 +217,12 @@ function Cover({ children }: { children: React.ReactNode }) {
       <div className="absolute inset-0 -z-10 overflow-hidden">
         <StartPhoto photo={photo} low />
       </div>
-      <div className={`shade ${BOTTOM} ${LEFT_ONLY}`}>
+      <div className={`${BOTTOM} ${SHADE_ROW}`}>
         <div className={`relative max-sm:px-5 ${WIDTH}`}>
-          <h1 className={TITLE}>Moje podróże</h1>
-          {children}
+          <div className={`w-fit max-sm:w-full ${SHADE_TEXT}`}>
+            <h1 className={TITLE}>Moje podróże</h1>
+            {children}
+          </div>
           <StartPhotoCredit photo={photo} className="absolute right-7 bottom-1 max-sm:hidden" />
         </div>
       </div>
