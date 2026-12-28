@@ -2,9 +2,9 @@
 
 Usage: uv run python -m evals.run [--max-usd 0.10] [--only NAME ...] [--model stand-in]
 
-It costs real money, about 0.01 USD for a talk, so ask the owner before running it. It needs the
-key of the model in .env and `docker compose up -d db`: it makes its own database, coala_evals. The
-app's own guard stops it at --max-usd. The talks are saved in evals/out/ to be read.
+It costs real money, 0.016 USD for all the talks with gpt-6-luna, so ask the owner before running
+it. It needs the key of the model in .env and `docker compose up -d db`: it makes its own database,
+coala_evals. The app's own guard stops it at --max-usd. The talks are saved in evals/out/.
 """
 
 import argparse

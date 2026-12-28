@@ -8,7 +8,8 @@ description: Hold fixed test conversations with the real language model and chec
 The tests in `backend/tests` use a scripted model, so they cannot tell whether the real one follows
 the instructions. `backend/evals/` can: eight talks, invented offers, real model.
 
-1. **Ask for consent with an amount.** A whole run is limited to 0.10 USD, one talk costs about 0.01.
+1. **Ask for consent with an amount.** A whole run is limited to 0.10 USD. The first one cost 0.016
+   with `gpt-6-luna`, and one talk is about 0.002.
    A consent is for one run, unless the owner said otherwise. Skip the question only when they have
    already agreed to this very run.
 2. **Pick the talks.** For a small change run only those it concerns: `--only NAME`. The names are in

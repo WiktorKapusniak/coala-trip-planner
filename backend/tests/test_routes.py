@@ -545,6 +545,31 @@ async def test_other_hotels_on_a_route_leave_the_shown_ones_out(talk):  # noqa: 
     assert "Oslo 8.2" in more and "Oslo 6.5" not in more
 
 
+async def test_a_route_that_nobody_chose_is_not_searched_at_once(talk):  # noqa: F811
+    changes = {
+        "origins": ["Warszawa"],
+        "adults": 2,
+        "route": [s.model_dump(exclude_none=True) for s in ROUTE],
+        "departure_date": str(START),
+    }
+    more = [*changes["route"][:-1], changes["route"][-1] | {"nights": 4}]
+    model = Script(
+        lines=[
+            call("update_trip_brief", changes=changes),
+            call("propose_routes", routes=IDEAS),
+            AIMessage("Którą trasę wybierasz?"),
+            call("update_trip_brief", changes={"route": more}),
+            AIMessage("Dłużej w Bergen"),
+        ]
+    )
+    chat = talk(model, monthly_limit_per_user_usd=100, monthly_limit_usd=100)
+    chat.service._engine = RouteEngine()
+    await chat.say("Do Kopenhagi, a powrót z Bergen")
+    assert "the route is not settled: call propose_routes" in model.seen[1][-1].text
+    await chat.say("Noc dłużej w Bergen")
+    assert model.seen[-1][-1].text.endswith("Complete: call search_offers.")
+
+
 def test_pair_is_read_back_from_the_database():
     way = CPH, OSL, START + 2 * DAY
     stays = [
