@@ -382,7 +382,7 @@ def test_drive_longer_than_a_day():
 
 async def test_route_with_too_long_a_drive_goes_back_for_a_night(talk, monkeypatch):  # noqa: F811
     """A family chose a card and only then read that its first day was nine hours at the wheel."""
-    monkeypatch.setattr("app.agent.route_tools.LONG_DAY", 7 * 60)
+    monkeypatch.setattr("app.agent.route_tools.TOO_LONG_DAY", 7 * 60)
     stops = [
         {"city": s.city, "country": c, "nights": s.nights, "see": "Starówka"}
         for s, c in zip(LOOP, ("Austria", "Włochy", "Austria"), strict=True)

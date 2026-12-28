@@ -9,6 +9,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field, computed_field
 
+from app.agent.compare import stay_cautions
+from app.agent.finder import is_shared
 from app.agent.hire import find_hires
 from app.agent.road import find_road
 from app.agent.state import TripBrief
@@ -62,6 +64,8 @@ class Idea(BaseModel):
     # They want a car there, and nobody knows its price, so it is not in the total.
     hire_missing: bool = False
     stay_price: Decimal
+    # What to check about the stay behind the price, in Polish.
+    cautions: list[str] = []
     # What the card showed before the trip note changed.
     old_price: Decimal | None = None
     checked_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
@@ -172,6 +176,7 @@ async def _with_stay(
     if stay is None or (trip.by_road and road is None):
         return None
     known = {"name": name, "city": place.city, "country": place.country}
+    known["cautions"] = stay_cautions(stay, (trip.adults or 2) + len(trip.children_ages))
     if flight is None:
         days = {"departure": check_in, "back": check_out}
         return Idea(**known, **days, **_by_car(road), stay_price=stay.total_price)
@@ -202,10 +207,11 @@ def _by_car(road: RoadOffer | None) -> dict[str, Any]:
 
 
 def typical(stays: list[StayOffer]) -> StayOffer | None:
-    """The cheapest one that many guests rated well, close to the later sensible variant."""
+    """The cheapest one that many guests rated well, close to the later sensible variant. A hostel
+    or a mere stop for a camper only when there is nothing else."""
     # Nobody rates campsites here, and the nearest open one comes first.
     known = [s for s in stays if s.stay_type == "campsite" or (s.reviews or 0) >= MIN_REVIEWS]
-    return min(known, key=lambda s: s.total_price, default=None)
+    return min(known, key=lambda s: (is_shared(s), s.stopover, s.total_price), default=None)
 
 
 async def _answers[T](tasks: Iterable[Awaitable[T]]) -> list[T | None]:

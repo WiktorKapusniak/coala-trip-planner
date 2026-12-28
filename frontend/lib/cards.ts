@@ -47,7 +47,10 @@ export function titleOf({ ideas, routes, proposal, savings, tours, plan }: Entry
     const price = money(lowest.total_price, lowest.currency);
     return `${count}, ${variants.length > 1 ? "od " : ""}${price}`;
   }
-  if (savings) return `Jak zbić cenę, taniej do ok. ${roughMoney(savings.cards[0].saved)}`;
+  if (savings) {
+    const most = Math.max(...savings.cards.map((card) => Number(card.saved)));
+    return `Jak zbić cenę, taniej do ok. ${roughMoney(most)}`;
+  }
   if (tours) {
     return plural(tours.cards.length, "wycieczka", "wycieczki", "wycieczek");
   }

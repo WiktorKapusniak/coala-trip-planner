@@ -76,9 +76,9 @@
     {% endif %}
     {% for stay in stays %}
     {% if route %}
-    {% set label = ("Kemping, " if stay.stay_type == "campsite" else "Nocleg, ") ~ (stay.city | town) %}
+    {% set label = ("Postój, " if stay.stopover else "Kemping, " if stay.stay_type == "campsite" else "Nocleg, ") ~ (stay.city | town) %}
     {% else %}
-    {% set label = "Kemping" if stay.stay_type == "campsite" else "Nocleg" if loop.length == 1 else ["Nocleg przed wycieczką", "Nocleg po wycieczce"][loop.index0] %}
+    {% set label = "Postój" if stay.stopover else "Kemping" if stay.stay_type == "campsite" else "Nocleg" if loop.length == 1 else ["Nocleg przed wycieczką", "Nocleg po wycieczce"][loop.index0] %}
     {% endif %}
     {{ price_row(label, stay.seller ~ (", szacunek" if stay.price_estimated else ""), stay.total_price, stay.currency, stay.url) }}
     {% endfor %}
@@ -133,7 +133,7 @@
     Suma nie zawiera przejazdów, przy których nie ma kwoty.
     {% endif %}
     {% if stays | selectattr("price_estimated") | list %}
-    Kemping to średnia cena kraju w sezonie dla dwojga dorosłych z dzieckiem (PiNCAMP, 2026).
+    Cena kempingu to szacunek ze średniej w kraju, pory roku i gwiazdek (PiNCAMP i ACSI, 2026){{ ", a postoju dla kamperów połowa tej średniej" if stays | selectattr("stopover") | list }}.
     {% endif %}
     {% if road and road.hire_estimated %}
     Wynajem kampera to szacunek z polskich cenników (kb.pl, 2026).
@@ -232,7 +232,7 @@
   </p>
   <p class="muted">
     {% if stay.stars %}{{ plural(stay.stars, "gwiazdka", "gwiazdki", "gwiazdek") }}, {% endif %}
-    {% if stay.rating %}ocena {{ stay.rating | string | replace(".", ",") }}{% elif stay.stay_type == "campsite" %}kemping{% else %}bez ocen gości{% endif %},
+    {% if stay.rating %}ocena {{ stay.rating | string | replace(".", ",") }}{% elif stay.stopover %}postój dla kamperów{% elif stay.stay_type == "campsite" %}kemping{% else %}bez ocen gości{% endif %},
     {% if stay.location_hint %}{{ stay.location_hint }}, {% endif %}
     {{ link(map_url(stay.name, stay.city or place), "zobacz na mapie") }}
   </p>

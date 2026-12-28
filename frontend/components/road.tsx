@@ -5,7 +5,7 @@ import { Icon } from "./icon";
 
 /** Nobody sells campers and campsites online in one place. */
 export const ESTIMATES =
-  "Wynajem kampera to szacunek, o ile nie masz swojej ceny, a kemping to średnia cena kraju w sezonie.";
+  "Wynajem kampera to szacunek, o ile nie masz swojej ceny, a cena kempingu wynika ze średniej w kraju.";
 
 /** The way by car in two lines, for a card. */
 export function RoadLine({ road }: { road: RoadOffer }) {
@@ -131,7 +131,8 @@ function HireSource() {
 export function CampsiteSource({ stays }: { stays: StayOffer[] }) {
   return (
     <>
-      Kemping to średnia cena kraju w sezonie dla dwojga dorosłych z dzieckiem, według{" "}
+      Cena kempingu to szacunek ze średniej w kraju, pory roku i gwiazdek, a postoju połowa tej
+      średniej. Średnie są dla rodziny, według{" "}
       <a
         href="https://urlaubszeit.de/camping/camping-kosten-europa/"
         target="_blank"

@@ -164,7 +164,7 @@ def long_weekends(when: When | None = None) -> list[tuple[date, date]]:
     the months of `when`, or all within about a year."""
     year = date.today().year
     years = [when.year] if when and when.year else [year, year + 1]
-    free = {day: _holidays(y).get(day) for y in {*years, year, year + 1} for day in _free_days(y)}
+    free = {day: holidays_of(y).get(day) for y in {*years, year, year + 1} for day in _free_days(y)}
     runs = []
     for _, run in groupby(enumerate(sorted(free)), lambda pair: pair[1] - pair[0] * DAY):
         days = [day for _, day in run]
@@ -185,19 +185,19 @@ def _free_days(year: int) -> set[date]:
     """Weekends and holidays, with a single working day between them taken off."""
     first = date(year, 1, 1)
     days = [first + timedelta(days=i) for i in range((date(year + 1, 1, 1) - first).days)]
-    free = [d for d in days if d.weekday() >= SATURDAY or d in _holidays(year)]
+    free = [d for d in days if d.weekday() >= SATURDAY or d in holidays_of(year)]
     return {*free, *(a + DAY for a, b in pairwise(free) if b - a == 2 * DAY)}
 
 
-def _holidays(year: int) -> dict[date, bool]:
-    easter = _easter(year)
+def holidays_of(year: int) -> dict[date, bool]:
+    easter = easter_of(year)
     corpus_christi = easter + timedelta(days=60)
     fixed = "01-01 01-06 05-01 05-03 08-15 11-01 11-11 12-24 12-25 12-26"
     days = [date.fromisoformat(f"{year}-{day}") for day in fixed.split()]
     return dict.fromkeys([easter, easter + DAY, corpus_christi, *days], True)
 
 
-def _easter(year: int) -> date:
+def easter_of(year: int) -> date:
     """The anonymous Gregorian algorithm."""
     a, b, c = year % 19, year // 100, year % 100
     d = (19 * a + b - b // 4 - (b - (b + 8) // 25 + 1) // 3 + 15) % 30

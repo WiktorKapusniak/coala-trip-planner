@@ -225,8 +225,10 @@ class StayOffer(OfferBase):
     image_url: str | None = None
     amenities: list[str] = []
     conditions: list[str] = []
-    # A campsite: the source has no price, so it is the average of the country.
+    # A campsite: the source has no price, so it comes from the average of the country.
     price_estimated: bool = False
+    # A place for a night in a camper without the showers and the rest of a campsite.
+    stopover: bool = False
 
     @property
     def with_breakfast(self) -> bool:

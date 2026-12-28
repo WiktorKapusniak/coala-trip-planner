@@ -1,11 +1,16 @@
 """Campsites for a camper, from BuscaTuCamping or, where it knows none, from OpenStreetMap.
 
-Neither of them sells a night, so the price is the average of the country and says so. A price
-"from" is a note only: it is the lowest one of the year, and a sum of such prices would be too low.
+Neither of them sells a night, so the price is an estimate and says so: the average of the country,
+less out of the season, more with five stars, half of it for a mere place to stop. A price "from" is
+the lowest one of the year, so it only keeps the estimate from being too low.
 """
 
 import logging
+import re
+from collections.abc import Callable
+from datetime import timedelta
 from decimal import Decimal
+from functools import partial
 from typing import Any
 from urllib.parse import urlencode
 
@@ -31,22 +36,48 @@ IN_GUIDE = {
     "switzerland",
 }
 # EUR for a night of two adults and a child in the high season of 2026, by PiNCAMP:
-# https://urlaubszeit.de/camping/camping-kosten-europa/. Out of the season it is less.
+# https://urlaubszeit.de/camping/camping-kosten-europa/. Czechia, Poland and Slovenia, which are not
+# there, by ACSI for a family of four: https://www.promobil.de/uebernachtungstipps/camping-2026-wo-sie-sparen-und-wo-sie-fast-80-pro-nacht-zahlen/
 A_NIGHT = {
     "austria": 56,
     "croatia": 73,
+    "czechia": 29,
     "denmark": 51,
     "france": 46,
     "germany": 41,
     "italy": 63,
     "netherlands": 43,
     "norway": 38,
+    "poland": 24,
+    "slovenia": 60,
     "spain": 58,
     "sweden": 40,
     "switzerland": 61,
     "united kingdom": 53,
 }
 IN_EUROPE = 49
+# How much of it goes away out of the high season, and a night with five stars in EUR, both by
+# https://www.pincamp.de/unternehmen/camping-statistik/grosser-pincamp-preisvergleich-europa/
+OUT_OF_SEASON = {
+    "austria": Decimal("0.20"),
+    "croatia": Decimal("0.53"),
+    "germany": Decimal("0.11"),
+    "italy": Decimal("0.38"),
+    "spain": Decimal("0.38"),
+}
+USUALLY_OFF = Decimal("0.29")
+FIVE_STARS = {"austria": 92, "croatia": 95, "germany": 57, "italy": 91, "spain": 98}
+FIVE_STARS_MORE = Decimal("1.5")
+HIGH_SEASON = (7, 8)
+# A guess: there are no averages of such places, and those in German lists cost 9 to 25 EUR.
+STOPOVER = Decimal("0.5")
+STOPOVERS = re.compile(
+    r"\b(area (di )?sosta|sosta camper|(wohnmobil)?stellplatz|wohnmobil(park|hafen)\w*|camper ?stop"
+    r"|aires? (de )?(camping|services?|autocaravanas?)|[aá]rea (de )?autocaravanas?|parking)\b",
+    re.I,
+)
+# "Camping Aire Libre" is a full campsite, and "aire de camping-car" is not.
+FULL = re.compile(r"\bcamping(?![- ]?cars?\b)", re.I)
 RADIUS_KM = 30
 MOST = 20
 QUERY = (
@@ -62,6 +93,8 @@ SEASON = {
 OPEN = "abierto"
 # The map is often busy. The price does not need it, so nobody has to wait a minute for it.
 ROUNDS = 2
+
+Price = Callable[..., Decimal]
 
 log = logging.getLogger(__name__)
 
@@ -83,10 +116,8 @@ class Campsites:
             raise ProviderError("Nie wiem, gdzie szukać kempingów")
         country = country_key(place.country)
         found: list[StayOffer] = []
-        rate = await self._rates.in_pln("EUR")
-        price = (A_NIGHT.get(country, IN_EUROPE) * query.nights * rate).quantize(Decimal(1))
+        price = partial(_price, country, query, await self._rates.in_pln("EUR"))
         shared = {
-            "total_price": price,
             "price_estimated": True,
             "currency": "PLN",
             "stay_type": "campsite",
@@ -95,17 +126,17 @@ class Campsites:
         }
         if self._guide and country in IN_GUIDE:
             try:
-                found = await self._from_guide(query, place, shared)
+                found = await self._from_guide(query, place, price, shared)
             except ProviderError as error:
                 log.warning("The guide of campsites does not answer: %s", error)
         try:
-            return found or await self._from_map(place, shared)
+            return found or await self._from_map(place, price, shared)
         except ProviderError as error:
             log.warning("Nobody knows the campsites near %s now: %s", place.name, error)
-            return [_to_find(place, shared)]
+            return [_to_find(place, shared | {"total_price": price()})]
 
     async def _from_guide(
-        self, query: StayQuery, place: Place, shared: dict[str, Any]
+        self, query: StayQuery, place: Place, price: Price, shared: dict[str, Any]
     ) -> list[StayOffer]:
         question = {
             "lat": place.latitude,
@@ -124,6 +155,11 @@ class Campsites:
             return [
                 StayOffer(
                     **shared,
+                    total_price=price(
+                        stopover=_is_named_stopover(site["nombre"]),
+                        least=_lowest(site.get("precio_desde")),
+                    ),
+                    stopover=_is_named_stopover(site["nombre"]),
                     provider=GUIDE,
                     seller="BuscaTuCamping",
                     url=site["url"],
@@ -142,7 +178,9 @@ class Campsites:
         except (KeyError, TypeError, ValueError) as error:
             raise ProviderError("BuscaTuCamping odpowiada w nieznany sposób") from error
 
-    async def _from_map(self, place: Place, shared: dict[str, Any]) -> list[StayOffer]:
+    async def _from_map(
+        self, place: Place, price: Price, shared: dict[str, Any]
+    ) -> list[StayOffer]:
         here = place.latitude, place.longitude
         query = QUERY.format(radius=RADIUS_KM * 1000, lat=here[0], lon=here[1])
         elements = await ask_overpass(
@@ -159,6 +197,8 @@ class Campsites:
         return [
             StayOffer(
                 **shared,
+                total_price=price(stars=_stars(tags), stopover=_is_stopover(tags)),
+                stopover=_is_stopover(tags),
                 provider=MAP,
                 seller="© OpenStreetMap",
                 url=_page(element),
@@ -181,6 +221,26 @@ class Campsites:
         ]
 
 
+def _price(
+    country: str,
+    query: StayQuery,
+    rate: Decimal,
+    stars: int | None = None,
+    stopover: bool = False,
+    least: Decimal | None = None,
+) -> Decimal:
+    """For all nights in PLN. The season of every night counts, not only of the first one."""
+    night = Decimal(A_NIGHT.get(country, IN_EUROPE))
+    if stopover:
+        night *= STOPOVER
+    elif stars == 5:
+        night = Decimal(FIVE_STARS.get(country, night * FIVE_STARS_MORE))
+    low = max(night * (1 - OUT_OF_SEASON.get(country, USUALLY_OFF)), least or 0)
+    days = (query.check_in + timedelta(days=n) for n in range(query.nights))
+    nights = (max(night, low) if day.month in HIGH_SEASON else low for day in days)
+    return (sum(nights, Decimal()) * rate).quantize(Decimal(1))
+
+
 def _to_find(place: Place, shared: dict[str, Any]) -> StayOffer:
     question = {
         "api": 1,
@@ -198,8 +258,23 @@ def _to_find(place: Place, shared: dict[str, Any]) -> StayOffer:
 
 def _from_price(text: str | None) -> list[str]:
     """ "Desde 37 €/noche" is the lowest price of the year."""
-    amount = (text or "").removeprefix("Desde ").removesuffix(" €/noche")
-    return [f"Ceny od {amount} € za noc"] if amount.replace(",", "").isdigit() else []
+    lowest = _lowest(text)
+    return [f"Ceny od {str(lowest).replace('.', ',')} € za noc"] if lowest else []
+
+
+def _lowest(text: str | None) -> Decimal | None:
+    amount = (text or "").removeprefix("Desde ").removesuffix(" €/noche").replace(",", ".")
+    return Decimal(amount) if re.fullmatch(r"\d+(\.\d+)?", amount) else None
+
+
+def _is_stopover(tags: dict[str, str]) -> bool:
+    if FULL.search(tags["name"]):
+        return False
+    return tags.get("tourism") == "caravan_site" or _is_named_stopover(tags["name"])
+
+
+def _is_named_stopover(name: str) -> bool:
+    return bool(STOPOVERS.search(name)) and not FULL.search(name)
 
 
 def _is_closed(tags: dict[str, str]) -> bool:

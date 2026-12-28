@@ -24,6 +24,7 @@ from app.agent.period import weekend_starts
 from app.agent.road import find_road, rides_on
 from app.agent.route import nights_of, pick_rides, ride_days
 from app.agent.route_finder import dates_from, find_rides, find_way, route_flights
+from app.agent.school import lessons_lost, may_be_winter_break
 from app.agent.state import BriefChanges, Stop, TripBrief, with_nights
 from app.search.engine import NearbyFare, SearchEngine
 from app.search.providers.base import ProviderError
@@ -81,6 +82,9 @@ class Saving(BaseModel):
     km: int | None = None
     # A new ride has no price anywhere, so the total holds a guess of it.
     guessed_ride: str | None = None
+    # Days of lessons that the children miss, and whether it may be their winter break instead.
+    lessons_lost: int = 0
+    winter_break: bool = False
 
 
 class Savings(BaseModel):
@@ -152,7 +156,7 @@ async def find_savings(
         raise ProviderError("Nie da się teraz wycenić noclegów na tej trasie")
     answers = dict(zip(search.kinds, found, strict=True))
     best = {kind: found for kind, changes in answers.items() if (found := _best(now, changes))}
-    budget = trip.total_budget()
+    budget, now_lost = trip.total_budget(), _lessons(now.trip)
     cards = [_saving(now, change, budget) for change in best.values()]
     if budget and len(best) > 1 and all(card.over_budget for card in cards):
         report("Liczę te zmiany razem")
@@ -161,13 +165,19 @@ async def find_savings(
             card = _saving(now, change, budget)
             if card.saved >= max(c.saved for c in cards) + WORTH:
                 cards.append(card)
+    # The cheapest days are often in school time. A family sees them next to those in the holidays.
+    # Added last, so that cheap school days do not hide what the other changes give together.
+    cheapest = max(_worth(now, answers.get("when")), key=partial(_saved, now), default=None)
+    if cheapest and cheapest is not best["when"]:
+        cards.append(_saving(now, cheapest, budget))
     return Savings(
         people=trip.adults + len(trip.children_ages),
         budget=budget,
         departure=trip.departure_date,
         back=trip.return_date,
         total_price=now.total,
-        cards=sorted(cards, key=lambda card: -card.saved),
+        # The first card has the main button, so time out of school is not there when others are.
+        cards=sorted(cards, key=lambda card: (card.lessons_lost > now_lost, -card.saved)),
         useless=[k for k, found in answers.items() if found is not None and k not in best],
         unknown=[k for k, found in answers.items() if found is None],
     )
@@ -241,14 +251,18 @@ class _Search:
                     "start_weekdays": weekend_starts(self._nights) if weekend else [],
                 }
             )
-            months = set()
-            fares = await self.engine.fares(query)
-            for flight in sorted(fares, key=lambda f: f.total_price):
-                day = flight.outbound[0].departure.date()
-                month = day.year, day.month
-                if self._is_another_time(day) and month not in months:
-                    months.add(month)
-                    flights[day] = flight
+            by_month: dict[tuple[int, int, bool], FlightOffer] = {}
+            for flight in sorted(await self.engine.fares(query), key=lambda f: f.total_price):
+                day = _leaves(flight)
+                if self._is_another_time(day):
+                    # The holidays may hold only a few days of a month, so they count apart.
+                    key = day.year, day.month, self._takes_lessons(day)
+                    by_month.setdefault(key, flight)
+            options = list(by_month.values())
+            # Only a few times are priced, so the cheapest one in the holidays goes first.
+            free = next((f for f in options if not self._takes_lessons(_leaves(f))), None)
+            options.sort(key=lambda f: f is not free)
+            flights = {_leaves(flight): flight for flight in options}
         else:
             days = [start - FOUR_WEEKS, start + FOUR_WEEKS]
             flights = {d: None for d in days if d >= first and self._is_another_time(d)}
@@ -258,6 +272,11 @@ class _Search:
         if found and not any(found):
             raise ProviderError("Brak lotów albo noclegów w innym terminie")
         return [Change(("when",), priced) for priced in found if priced]
+
+    def _takes_lessons(self, day: date) -> bool:
+        """More of them than the trip as it is."""
+        lost = lessons_lost(day, day + timedelta(days=self._nights), self.trip.children_ages)
+        return lost > _lessons(self.trip)
 
     async def other_airport(self) -> list[Change]:
         """The same days from the town around home with the cheapest flights."""
@@ -485,16 +504,30 @@ def _stops(trip: TripBrief) -> Sequence[Stop]:
 
 
 def _best(now: Priced, changes: Iterable[Change] | None) -> Change | None:
-    """The change that saves the most, if it is worth the trouble."""
+    """The change that saves the most, if it is worth the trouble. A family gets one that takes no
+    more lessons than now, when there is one."""
+    worth = _worth(now, changes)
+    free = [c for c in worth if _lessons(c.priced.trip) <= _lessons(now.trip)]
+    return max(free or worth, key=partial(_saved, now), default=None)
+
+
+def _worth(now: Priced, changes: Iterable[Change] | None) -> list[Change]:
     least = max(WORTH, now.total * WORTH_PART)
+    return [c for c in _comparable(now, changes) if _saved(now, c) >= least]
+
+
+def _saved(now: Priced, change: Change) -> Decimal:
     people = now.trip.adults + len(now.trip.children_ages)
+    way = _cost_of_way(change.fare, people) if change.fare else 0
+    return now.total - _total(now, change.priced)[0] - way
 
-    def saved(change: Change) -> Decimal:
-        way = _cost_of_way(change.fare, people) if change.fare else 0
-        return now.total - _total(now, change.priced)[0] - way
 
-    best = max(_comparable(now, changes), key=saved, default=None)
-    return best if best and saved(best) >= least else None
+def _leaves(flight: FlightOffer) -> date:
+    return flight.outbound[0].departure.date()
+
+
+def _lessons(trip: TripBrief) -> int:
+    return lessons_lost(trip.departure_date, trip.return_date, trip.children_ages)
 
 
 def _comparable(now: Priced, changes: Iterable[Change] | None) -> list[Change]:
@@ -537,6 +570,8 @@ def _saving(now: Priced, change: Change, budget: int | None) -> Saving:
         airport=fare.airport if fare else None,
         km=fare.km if fare else None,
         guessed_ride=guessed,
+        lessons_lost=_lessons(priced.trip),
+        winter_break=may_be_winter_break(priced.trip.departure_date, priced.trip.return_date),
     )
 
 
