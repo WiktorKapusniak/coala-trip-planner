@@ -51,7 +51,7 @@ from app.agent.idea_tools import (
     with_old_prices,
 )
 from app.agent.period import long_weekends
-from app.agent.plan_tools import PLAN_TOOLS, was_named, was_said
+from app.agent.plan_tools import PLAN_TOOLS, was_said
 from app.agent.profile import note_rejected, remember
 from app.agent.road import find_road
 from app.agent.route import LONG_DAY, nights_of, ride_days, route_pairs, usable_rides
@@ -60,6 +60,7 @@ from app.agent.route_tools import ROUTE_TOOLS
 from app.agent.savings_tools import SAVINGS_TOOLS, better_time
 from app.agent.school import lessons_lost, may_be_winter_break
 from app.agent.settled import choose_first, had_a_choice, sleep_on_the_way
+from app.agent.spoken import was_named
 from app.agent.state import (
     BriefChanges,
     TripBrief,

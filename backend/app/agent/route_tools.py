@@ -1,12 +1,14 @@
 """Ideas for a trip through several places: the model proposes, the code prices and compares."""
 
 import asyncio
+from collections.abc import Sequence
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from itertools import pairwise
 from typing import Annotated, Any
 
 from langchain.tools import tool
+from langchain_core.messages import AnyMessage
 from langgraph.types import Command
 from pydantic import BaseModel, Field
 
@@ -16,6 +18,7 @@ from app.agent.hire import find_hires
 from app.agent.period import When
 from app.agent.route import TOO_LONG_DAY, nights_of, pick_rides, shorter_order, total_nights
 from app.agent.route_finder import dates_from, find_way, route_flights
+from app.agent.spoken import was_ordered
 from app.agent.state import BriefChanges, Stop, TripBrief, brief_of, savings_hint
 from app.search.engine import SearchEngine
 from app.search.providers.base import PlaceError, ProviderError
@@ -113,8 +116,9 @@ async def propose_routes(
     """Price up to three routes through several places and show them as cards. Takes 20-40 s.
 
     The code finds the flight to the first stop and home from the last one, the rides between them
-    and typical stays, and turns a route round when that is cheaper. With their own
-    car or a camper it counts the whole way from home and back, so the stops should make a loop.
+    and typical stays. It turns a route round when that is cheaper, unless the user said which town
+    is first or last: then write the stops in that order. With their own car or a camper it counts
+    the whole way from home and back, so the stops should make a loop.
     With a hired car it adds the hire, the fuel and the tolls between the stops. Such a route has \
 to start and end in the same town, one with an airport.
 
@@ -136,9 +140,10 @@ with nights on the way has come back once already. Its card then has a warning.
     by_car = brief.by_road
     report(f"Sprawdzam trasy: {'drogę autem' if by_car else 'loty, przejazdy'} i noclegi")
     engine = runtime.context.engine
+    said = runtime.state["messages"]
     answers = await asyncio.gather(
         *(
-            asyncio.wait_for(_price(engine, brief, idea, when, long_drives), PATIENCE)
+            asyncio.wait_for(_price(engine, brief, idea, when, long_drives, said), PATIENCE)
             for idea in routes
         ),
         return_exceptions=True,
@@ -187,6 +192,9 @@ with nights on the way has come back once already. Its card then has a warning.
     lines.append(
         "The routes are on the screen. The prices are rough. Say in two or three sentences how the "
         "routes differ and which one you would take, and ask which one they choose."
+        if len(cards) > 1
+        else "One route is on the screen, with a rough price. Say in two sentences what is good in "
+        "it and ask whether to take it. The ready answers: taking it, and one or two real changes."
     )
     screen = {"routes": {"people": people, "cards": cards}}
     return answer(runtime, "\n".join(lines), artifact=screen, routes=known)
@@ -198,6 +206,7 @@ async def _price(
     idea: RouteIdea,
     when: When | None,
     long_drives: bool = False,
+    said: Sequence[AnyMessage] = (),
 ) -> tuple[RouteCard, list[str]]:
     """The card and what the model should know about it. Raises ValueError when it cannot be."""
     names = await asyncio.gather(*(engine.polish_name(s.city, s.country) for s in idea.stops))
@@ -207,11 +216,13 @@ async def _price(
         RouteStop(city=name, **stop.model_dump(exclude={"city", "country"}))
         for name, stop in zip(names, idea.stops, strict=True)
     ]
-    stops, notes = await _in_order(engine, stops, brief.origins[0] if brief.by_road else None)
+    ordered = was_ordered(names, said)
+    home = brief.origins[0] if brief.by_road else None
+    stops, notes = await _in_order(engine, stops, home, ordered)
     trip = _trip(brief, stops, when)
     flights: list[FlightOffer] = []
     if trip.transport == "plane":
-        flights, trip, turned = await _cheaper_way(engine, trip)
+        flights, trip, turned = await _cheaper_way(engine, trip, ordered)
         if not flights:
             hint = (
                 ". With a hired car the route can end in the town where it starts, so that they "
@@ -282,7 +293,7 @@ async def _price(
         over_budget=budget is not None and total > budget,
     )
     if turned:
-        notes.append("turned round, because the flights are cheaper")
+        notes.append("turned round, because the flights are cheaper: tell the user")
     return card, [f"{idea.name}: {note}" for note in (*notes, *silent, *no_car)]
 
 
@@ -304,7 +315,7 @@ def _trip(brief: TripBrief, stops: list[RouteStop], when: When | None) -> TripBr
 
 
 async def _in_order(
-    engine: SearchEngine, stops: list[RouteStop], home: str | None = None
+    engine: SearchEngine, stops: list[RouteStop], home: str | None = None, keep_ends: bool = False
 ) -> tuple[list[RouteStop], list[str]]:
     """The stops without going back and forth, and what was changed. The model used to get such a
     route back to correct, and often did not, so the user saw fewer routes."""
@@ -313,7 +324,7 @@ async def _in_order(
     if stops[0].city == stops[-1].city or None in points:
         return stops, []
     start = points.pop() if home else None
-    if not (better := shorter_order(points, start)):
+    if not (better := shorter_order(points, start, keep_ends)):
         return stops, []
     order, saved = better
     # The way to travel belongs to two neighbours, and they may have been parted.
@@ -327,10 +338,11 @@ async def _in_order(
 
 
 async def _cheaper_way(
-    engine: SearchEngine, trip: TripBrief
+    engine: SearchEngine, trip: TripBrief, ordered: bool = False
 ) -> tuple[list[FlightOffer], TripBrief, bool]:
     """Flights for the route or for the same one back to front, and which of them it is."""
-    fixed = any(stop.by for stop in trip.route) or trip.route[0].city == trip.route[-1].city
+    loop = trip.route[0].city == trip.route[-1].city
+    fixed = ordered or loop or any(stop.by for stop in trip.route)
     ways = [trip]
     if not fixed:
         back = trip.route[::-1]

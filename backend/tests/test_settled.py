@@ -48,12 +48,12 @@ def test_after_a_choice_or_two_tries_the_way_is_free():
     assert choose_first(said("Wenecja i Barcelona", *tries), brief) is None
 
 
-@pytest.mark.parametrize(("minutes", "refused"), [(1075, True), (500, False)])
+@pytest.mark.parametrize(("minutes", "refused"), [(1075, True), (590, False)])
 def test_a_long_drive_needs_a_night_on_the_way(minutes, refused):
     leg = RoadLeg(start="Gdańsk", end="Split", day=date(2027, 7, 10), km=1600, minutes=minutes)
     road = RoadOffer.model_construct(legs=[leg])
     brief = TripBrief(transport="car", destination="Split, Chorwacja")
     told = sleep_on_the_way(said("Autem do Splitu"), brief, road)
     assert bool(told) == refused
-    assert not refused or "17h55" in told
+    assert not refused or ("17h55" in told and "at least 2 night" in told)
     assert sleep_on_the_way(said("Autem do Splitu"), brief, None) is None

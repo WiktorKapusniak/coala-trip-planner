@@ -184,31 +184,6 @@ def was_said(words: str, messages: list[AnyMessage]) -> bool:
     return bool(quote) and quote in said
 
 
-# How the last letter of a name changes: w Pradze, w Madrycie, w Majorce.
-SOFTER = {"g": "dz", "k": "c", "t": "c", "d": "dz", "r": "rz"}
-
-
-def was_named(city: str, messages: list[AnyMessage]) -> bool:
-    """Whether the user wrote the name of a town, in any form: "w Pradze" is Praga."""
-    names = re.findall(r"\w+", plain(city.split(",")[0]))
-    long = [form for name in names if len(name) > 3 for form in _forms(name)]
-    # An ending has up to three letters, so "bardzo" is not Bari and "male" is not Malaga.
-    name = "|".join([rf"(?:{'|'.join(long)})\w{{0,3}}"] if long else map(re.escape, names))
-    said = (plain(m.content[-1]["text"]) for m in messages if isinstance(m, HumanMessage))
-    return any(re.search(rf"\b(?:{name})\b", text) for text in said)
-
-
-def _forms(name: str) -> set[str]:
-    """What stays the same in all the cases of a Polish name, without the marks over letters."""
-    stem = name[:-1] if name[-1] in "ay" or name.endswith("no") else name
-    forms = {stem}
-    if softer := SOFTER.get(stem[-1]):
-        forms.add(stem[:-1] + softer)
-    if name.endswith("en"):  # Wieden, do Wiednia
-        forms.add(name[:-2] + "n")
-    return forms
-
-
 async def save_choice(context: AgentContext, brief: TripBrief, kind: Kind) -> tuple[str, TripBrief]:
     """Saves the choice. Returns what the model should know about it and the note with its dates.
 

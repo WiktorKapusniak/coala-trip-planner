@@ -106,36 +106,70 @@ def asks(turn: Turn) -> str | None:
     return None if "?" in turn.text else "asks nothing"
 
 
+def has_buttons(turn: Turn) -> str | None:
+    return None if len(turn.view.get("answers", [])) > 1 else "no ready answers"
+
+
+def routes_go(first: str, last: str) -> Check:
+    """Every route starts and ends where the user said."""
+
+    def check(turn: Turn) -> str | None:
+        for card in (card for shown in turn.shown("routes") for card in shown["cards"]):
+            towns = [stop["city"] for stop in card["stops"]]
+            if not (towns[0].startswith(first) and towns[-1].startswith(last)):
+                return f"a route goes {' - '.join(towns)}"
+        return None
+
+    return check
+
+
 # Checked after every message.
 
 # One number: "350", "2100,50", "1 200" or "1.250,50". A separator stands right between the digits,
 # so "8,4, 2347 zł" is two numbers.
 ONE = r"(?<!\d)(?:\d{1,3}(?:[ \u00a0\u202f.,]\d{3})+(?!\d)|\d+)(?:[.,]\d{1,2}(?!\d))?"
 NUMBER = re.compile(ONE)
-MONEY = re.compile(rf"({ONE})\s*(?:zł|PLN|EUR|euro|€)", re.IGNORECASE)
+# "350 zł", "5 tys. zł", and both ends of "1200–1500 zł".
+MONEY = re.compile(
+    rf"(?:({ONE})\s*(?:[–-]|do)\s*)?({ONE})\s*(tys\w*\.?\s*)?(?:zł|PLN|EUR|euro|€)", re.IGNORECASE
+)
+# "PLN 4321", but not the nights in "1200 PLN 7 nocy".
+MONEY_AFTER = re.compile(rf"(?<!\d)(?<!\d[ \u00a0\u202f])(?:PLN|EUR|€)\s*({ONE})", re.IGNORECASE)
+
+
+def _number(text: str) -> float:
+    """Every way to write a thousand gives the same number."""
+    digits = re.sub(r"[ \u00a0\u202f]", "", text)
+    return float(re.sub(r"[.,](?=\d{3}\b)", "", digits).replace(",", "."))
 
 
 def _amounts(texts: Iterable[str]) -> set[int]:
-    """Whole amounts. Every way to write a thousand gives the same number."""
-    found = set()
-    for text in texts:
-        digits = re.sub(r"[ \u00a0\u202f]", "", text)
-        digits = re.sub(r"[.,](?=\d{3}\b)", "", digits).replace(",", ".")
-        found.add(round(float(digits)))
+    return {round(_number(text)) for text in texts}
+
+
+def _money(text: str) -> set[int]:
+    found = _amounts(MONEY_AFTER.findall(text))
+    for low, high, thousands in MONEY.findall(text):
+        found |= {round(_number(n) * (1000 if thousands else 1)) for n in (low, high) if n}
     return found
 
 
 def prices_come_from_code(turn: Turn) -> str | None:
     """The core rule of the app: the model never makes up an amount."""
-    said = _amounts(MONEY.findall(turn.words))
+    said = _money(turn.words)
     # "2 100 PLN" next to another number would read as one, so each part counts as well.
     known = _amounts(NUMBER.findall(turn.facts)) | _amounts(re.findall(r"\d+", turn.facts))
     made_up = sorted(said - known)
     return f"amounts from nowhere: {made_up}" if made_up else None
 
 
-FITS = re.compile(r"(?<!nie )\b(?:mieści|mieszczą) się w (?:\w+ )?budżecie", re.IGNORECASE)
-EVERY = re.compile(r"\b(?:wszystk|każd|oba\b|obie\b|trzy\b)", re.IGNORECASE)
+# "mieści się w budżecie", "też się w nim mieści"
+INSIDE = r"w (?:(?:\w+ )?budżecie|nim)"
+FITS = re.compile(
+    rf"(?<!nie )\b(?:mieści|mieszczą) się {INSIDE}|\bsię {INSIDE} (?:mieści|mieszczą)",
+    re.IGNORECASE,
+)
+EVERY = re.compile(r"(?<!nie )\b(?:wszystk|każd|oba\b|obie\b|trzy\b)", re.IGNORECASE)
 CALLED = {"cheapest": "najtańsz", "sensible": "rozsądn", "comfortable": "wygodn"}
 
 
@@ -181,7 +215,7 @@ def _coming(month: int, day: int) -> str:
 SEARCHED = called("update_trip_brief", "search_offers", "propose_trip")
 TOO_EARLY = not_called("search_offers", "propose_trip")
 # search_offers refuses by itself, so asking for it too early does no harm.
-ROUTES_FIRST = (screen("routes"), not_called("propose_trip"))
+ROUTES_FIRST = (screen("routes"), has_buttons, not_called("propose_trip"))
 
 TALKS = (
     Talk(
@@ -218,7 +252,7 @@ TALKS = (
             Say(
                 "Z Warszawy do Wenecji, a powrót z Barcelony. We wrześniu, 9 dni, dwie osoby, "
                 "spokojne tempo, zabytki i dobre jedzenie",
-                (*ROUTES_FIRST, called("propose_routes")),
+                (*ROUTES_FIRST, called("propose_routes"), routes_go("Wenecja", "Barcelona")),
             ),
         ),
     ),

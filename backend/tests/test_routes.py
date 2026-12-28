@@ -12,7 +12,7 @@ from app.agent.plan_tools import PlanDay
 from app.agent.route import nights_of, pick_rides, shorter_order, usable_rides
 from app.agent.route_finder import find_route_offers, route_flights
 from app.agent.route_plan import with_towns
-from app.agent.route_tools import RouteStop, _in_order
+from app.agent.route_tools import RouteStop, _cheaper_way, _in_order
 from app.agent.state import BriefChanges, Rejected, Stop, TripBrief
 from app.agent.tools import describe_route
 from app.search.providers.base import PlaceError, ProviderError
@@ -260,6 +260,20 @@ def test_loop_by_car_ends_close_to_home():
     assert shorter_order(loop, gdansk) is None
     order, _ = shorter_order([rovinj, bratislava, brno, salzburg], gdansk)
     assert 0 in order[1:-1]
+
+
+def test_named_ends_stay_even_when_it_is_longer():
+    points = [WHERE[CPH], WHERE[BGO], WHERE[OSL]]
+    assert shorter_order(points, keep_ends=True) is None
+
+
+async def test_route_is_turned_round_only_when_nobody_said_the_order():
+    route = [stop.model_copy(update={"by": None}) for stop in ROUTE]
+    trip = BRIEF.model_copy(update={"route": route[::-1], "destination": BGO})
+    _, cheaper, turned = await _cheaper_way(RouteEngine(), trip)
+    assert turned and cheaper.route == route
+    _, same, turned = await _cheaper_way(RouteEngine(), trip, ordered=True)
+    assert not turned and same.route == route[::-1]
 
 
 async def test_stops_are_put_in_order_instead_of_refused():

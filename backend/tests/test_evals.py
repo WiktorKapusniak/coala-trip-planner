@@ -16,8 +16,10 @@ from evals.talks import (
     Turn,
     budget_is_honest,
     called,
+    has_buttons,
     prices_come_from_code,
     reads_well,
+    routes_go,
     screen,
 )
 from evals.world import build
@@ -53,6 +55,11 @@ def proposal(*variants: dict) -> dict:
         ("Od 8.05.2027, 1200 zł", "1200 PLN", None),
         ("Dopłaty to 120, 350 zł", "120 PLN, 350 PLN", None),
         ("W 2027 120 zł", "120 PLN", None),
+        ("Około 5 tys. zł", "4310 PLN", "amounts from nowhere: [5000]"),
+        ("Masz 4,5 tys. zł", "budget 4500", None),
+        ("Razem PLN 4321", "", "amounts from nowhere: [4321]"),
+        ("Razem 1200 PLN 7 nocy", "1200 PLN", None),
+        ("To 1200–1500 zł", "1500 PLN", "amounts from nowhere: [1200]"),
     ],
 )
 def test_amounts_must_come_from_a_tool_or_the_user(text, facts, wrong):
@@ -85,6 +92,9 @@ def test_claim_about_the_budget_is_compared_with_the_cards():
         ("Wszystkie trzy warianty mieszczą się w budżecie.", False),
         ("Najtańszy i rozsądny mieszczą się w Twoim budżecie.", False),
         ("Najtańszy mieści się w budżecie, a wygodny jest 900 zł ponad.", True),
+        ("Nie wszystkie warianty mieszczą się w budżecie.", True),
+        ("Budżet to 3000 zł, wygodny też się w nim mieści.", False),
+        ("Wygodny się w nim nie mieści.", True),
         ("Najtańszy mieści się w budżecie. Rozsądny nie mieści się w budżecie.", True),
     ],
 )
@@ -104,6 +114,14 @@ def test_reasons_on_new_cards_are_read_too():
     assert reads_well(now)
     before = turn("Gotowe", entries=[card, {"role": "user"}])
     assert prices_come_from_code(before) is None
+
+
+def test_route_keeps_the_ends_and_leaves_a_choice():
+    cities = [{"city": "Barcelona, Hiszpania"}, {"city": "Wenecja, Włochy"}]
+    shown = {"role": "routes", "routes": {"cards": [{"stops": cities}]}}
+    assert routes_go("Wenecja", "Barcelona")(turn("Którą?", entries=[shown]))
+    assert routes_go("Barcelona", "Wenecja")(turn("Którą?", entries=[shown])) is None
+    assert has_buttons(turn("Którą?"))
 
 
 def test_a_broken_check_is_a_problem_and_not_the_end():
