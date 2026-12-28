@@ -30,6 +30,7 @@ from app.search.schemas import (
     PriceSource,
     RideOffer,
     RideQuery,
+    RoadLeg,
     RoadOffer,
     RoadQuery,
     StayOffer,
@@ -43,6 +44,7 @@ from app.search.schemas import (
     TripResults,
 )
 from app.search.tours import TourSearch
+from app.search.towns import Halts
 
 MAX_FLIGHTS = 20
 # The cheapest first, so a short list would lose the good ones behind the cheap flats.
@@ -143,6 +145,12 @@ class SearchEngine:
         if self._roads is None:
             raise ProviderError("Koszt drogi autem jest wyłączony")
         return await self._roads.search(query)
+
+    async def halts(self, road: RoadOffer, leg: RoadLeg, nights: int, count: int) -> list[Halts]:
+        """Towns to sleep in on a long drive of this way, in several versions."""
+        if self._roads is None:
+            raise ProviderError("Koszt drogi autem jest wyłączony")
+        return await self._roads.halts(road, leg, nights, count)
 
     async def hire(self, query: HireQuery) -> HireOffer | None:
         """The cheapest hired car that suits them, or None when there is none."""

@@ -8,11 +8,13 @@ from datetime import date, timedelta
 from decimal import Decimal
 from itertools import pairwise
 
+from app.search.airports import located
 from app.search.places import Place, PlaceResolver
 from app.search.providers.base import ProviderError
 from app.search.providers.nbp import Rates
 from app.search.providers.openvan import NAME, PAGE, SELLER, OpenVan, Toll, Tolls, Vignette
 from app.search.schemas import RoadFee, RoadLeg, RoadOffer, RoadQuery, Vehicle
+from app.search.towns import Halts, on_the_way
 
 COUNTRIES = {
     "AD": "Andora",
@@ -114,6 +116,29 @@ class RoadSearch:
             fees_missing=any(t.partial for t in tolls),
             unchecked=_names(code for t in tolls for code in t.unchecked),
         )
+
+    async def halts(self, road: RoadOffer, leg: RoadLeg, nights: int, count: int) -> list[Halts]:
+        """Up to `count` rows of towns that divide a long drive, the best first. Each asks OpenVan
+        about every part of it. Raises ProviderError when nobody knows how long the parts are."""
+        start, end = [await self._places.resolve(town) for town in (leg.start, leg.end)]
+
+        async def drives(towns: tuple[Place, ...]) -> Halts:
+            ways = pairwise([start, *towns, end])
+            found = await asyncio.gather(
+                *(self._source.drive(a, b, road.fuel, road.consumption) for a, b in ways)
+            )
+            names = [f"{town.name}, {town.country}" for town in towns]
+            return Halts(names, [drive.minutes for drive in found])
+
+        rows = on_the_way(located(start), located(end), nights, count)
+        answers = await asyncio.gather(*map(drives, rows), return_exceptions=True)
+        for answer in answers:
+            if isinstance(answer, BaseException) and not isinstance(answer, ProviderError):
+                raise answer
+        known = [answer for answer in answers if isinstance(answer, Halts)]
+        if rows and not known:
+            raise answers[0]
+        return known
 
     async def _tolls(self, start: Place, end: Place, vehicle: Vehicle) -> Tolls:
         try:

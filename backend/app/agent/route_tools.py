@@ -16,11 +16,12 @@ from app.agent.hire import find_hires
 from app.agent.period import When
 from app.agent.route import TOO_LONG_DAY, nights_of, pick_rides, shorter_order, total_nights
 from app.agent.route_finder import dates_from, find_way, route_flights
+from app.agent.settled import full_days, towns_between
 from app.agent.state import BriefChanges, Stop, TripBrief, brief_of, savings_hint
 from app.search.engine import SearchEngine
 from app.search.places import plain
 from app.search.providers.base import PlaceError, ProviderError
-from app.search.schemas import FlightOffer, RideMode, RideOffer, RoadLeg, StayOffer
+from app.search.schemas import FlightOffer, RideMode, RideOffer, RoadLeg, RoadOffer, StayOffer
 
 # One slow idea must not hold back the others.
 PATIENCE = 45
@@ -257,12 +258,7 @@ async def _price(
         raise ValueError("no way to travel between two of the stops")
     # Before the prices of the stays, so that a route to correct does not take their time.
     if road and not long_drives and (far := [d for d in road.legs if d.minutes > TOO_LONG_DAY]):
-        raise ValueError(
-            f"{'; '.join(f'{d.start} to {d.end} is {_hours(d)} of driving' for d in far)}, too "
-            "much for one day. Add a night in a town on the way, there and back. When there are "
-            "such towns already, take others, nearer the middle of that drive, and do not take "
-            "nights from the destination"
-        )
+        raise ValueError(await _too_far(engine, road, far))
     rides = pick_rides("sensible", legs, trip)
     flight = flights[0] if flights else None
     landing = flight.dates[0] if flight else trip.departure_date
@@ -312,6 +308,20 @@ async def _price(
         over_budget=budget is not None and total > budget,
     )
     return card, [f"{idea.name}: {note}" for note in (*notes, *silent, *no_car)]
+
+
+async def _too_far(engine: SearchEngine, road: RoadOffer, far: list[RoadLeg]) -> str:
+    """Why the route is not shown, with towns to sleep in on its longest drive."""
+    longest = max(far, key=lambda leg: leg.minutes)
+    # Three routes may come here at once, and OpenVan allows only 30 questions in a minute.
+    towns = await towns_between(engine, road, longest, full_days(longest.minutes), 2)
+    checked = f". Checked from {longest.start}: {'; or '.join(towns)}" if towns else ""
+    return (
+        f"{'; '.join(f'{leg.start} to {leg.end} is {_hours(leg)} of driving' for leg in far)}, too "
+        "much for one day. Add a night in a town on the way, there and back. When there are such "
+        "towns already, take others, nearer the middle of that drive, and do not take nights from "
+        f"the destination{checked}"
+    )
 
 
 def _town(city: str) -> str:

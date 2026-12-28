@@ -270,8 +270,9 @@ async def search_offers(runtime: Runtime) -> Command:
     if advice := choose_first(runtime.state, brief):
         return answer(runtime, f"Not searched. {advice}")
     if brief.by_road and not brief.route:
-        road, _ = await find_road(runtime.context.engine, brief)
-        if advice := sleep_on_the_way(runtime.state, brief, road):
+        engine = runtime.context.engine
+        road, _ = await find_road(engine, brief)
+        if advice := await sleep_on_the_way(engine, runtime.state, brief, road):
             return answer(runtime, advice)
 
     def report(text: str) -> None:

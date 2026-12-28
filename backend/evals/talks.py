@@ -128,6 +128,14 @@ def stays_in(town: str, nights: int) -> Check:
     return check
 
 
+def routes_to_choose(count: int) -> Check:
+    def check(turn: Turn) -> str | None:
+        cards = sum(len(shown["cards"]) for shown in turn.shown("routes"))
+        return None if cards >= count else f"{cards} routes to choose from, not {count}"
+
+    return check
+
+
 def routes_go(first: str, last: str) -> Check:
     """Every route starts and ends where the user said."""
 
@@ -290,6 +298,7 @@ TALKS = (
                     note(transport="car", adults=2, children_ages=[8, 11]),
                     *ROUTES_FIRST,
                     stays_in("Split", 6),
+                    routes_to_choose(2),
                 ),
             ),
         ),

@@ -343,6 +343,12 @@ counts one road from home through all stops and back, and every variant holds it
   minutes after every two hours. A drive of more than nine hours gets a warning. A proposed route
   with one over ten hours goes back to the agent, which adds a night on the way, unless the user wants
   long drives.
+- The towns for these nights come from the code, because the model often picks one that is too far.
+  `app/search/towns.py` takes towns that cut the way into even days, the bigger ones first, and
+  OpenVan checks every drive. The agent gets up to two rows of different towns, with no drive over
+  nine hours, so there are two routes to choose from. When OpenVan is silent, the agent gets only the
+  hours to aim at. The towns are from [GeoNames](https://www.geonames.org/) (CC BY 4.0), 859 of them
+  with at least 60,000 people, in `towns.csv`.
 
 The time by car between the stops of other trips comes from OpenVan too.
 
@@ -511,6 +517,7 @@ SerpApi is not asked, because its questions are counted.
 | `app/agent/guard.py`, `costs.py` | Limits, asking again after a failure, prices of the models |
 | `app/search/engine.py` | Asks the sources, compares, sorts |
 | `app/search/rides.py` | Asks the sources of rides between two towns and puts them in order |
+| `app/search/roads.py`, `towns.py` | The way by car: time, fuel, tolls, and towns for a night on it |
 | `app/search/tours.py` | Asks the sources of tours and keeps the ones that start in the city |
 | `app/search/airlines.py` | Links to Ryanair and Wizz Air |
 | `app/search/providers/` | One file per source, so each can be replaced |

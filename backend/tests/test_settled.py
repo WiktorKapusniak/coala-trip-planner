@@ -7,7 +7,9 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from app.agent.settled import choose_first, nights_on_the_way, sleep_on_the_way
 from app.agent.state import Stop, TripBrief
+from app.search.providers.base import ProviderError
 from app.search.schemas import RoadLeg, RoadOffer
+from app.search.towns import Halts
 from tests.test_chat import call
 
 VENICE, BARCELONA = Stop(city="Wenecja, Włochy", nights=4), Stop(city="Barcelona", nights=5)
@@ -48,18 +50,57 @@ def test_after_a_choice_or_two_tries_the_way_is_free():
     assert choose_first(said("Wenecja i Barcelona", *tries), brief) is None
 
 
+class Halting:
+    """Knows these towns on the way, or is silent."""
+
+    def __init__(self, *rows: Halts) -> None:
+        self.rows = rows
+
+    async def halts(self, road, leg, nights, count):
+        assert (nights + 1) * count <= 12
+        if not self.rows:
+            raise ProviderError("OpenVan nie odpowiada")
+        return list(self.rows)
+
+
+async def test_two_rows_of_checked_towns_come_with_the_refusal():
+    leg = RoadLeg(start="Gdańsk", end="Split", day=date(2027, 7, 10), km=1600, minutes=1075)
+    road = RoadOffer.model_construct(legs=[leg])
+    brief = TripBrief(transport="car", destination="Split, Chorwacja", nights=10)
+    good = Halts(["Kraków, Poland", "Budapest, Hungary"], [350, 370, 425])
+    other = Halts(["Wrocław, Poland", "Vienna, Austria"], [315, 330, 455])
+    # Nine hours are the most that a town may be proposed with.
+    far = Halts(["Prague, Czechia", "Zagreb, Croatia"], [500, 545, 300])
+
+    told = await sleep_on_the_way(Halting(far, good, other, good), said("Autem"), brief, road)
+    assert "one night in every town of its line below" in told
+    assert told.splitlines()[1:] == [
+        "The code has checked these drives:",
+        "Kraków, Poland (5h50), then Budapest, Hungary (6h10), then 7h05 to Split",
+        "Wrocław, Poland (5h15), then Vienna, Austria (5h30), then 7h35 to Split",
+    ]
+    one = await sleep_on_the_way(Halting(far, good), said("Autem"), brief, road)
+    assert "about 6 and 12 hours" in one and "has checked one: Kraków" in one
+    # Without the source it says nothing about the towns, not that there are none.
+    silent = await sleep_on_the_way(Halting(), said("Autem"), brief, road)
+    assert "about 6 and 12 hours" in silent and "checked" not in silent
+
+
 @pytest.mark.parametrize(("minutes", "refused"), [(1075, True), (590, False)])
-def test_a_long_drive_needs_a_night_on_the_way(minutes, refused):
+async def test_a_long_drive_needs_a_night_on_the_way(minutes, refused):
+    async def refusal(text: str, brief: TripBrief, road: RoadOffer | None) -> str | None:
+        return await sleep_on_the_way(Halting(), said(text), brief, road)
+
     leg = RoadLeg(start="Gdańsk", end="Split", day=date(2027, 7, 10), km=1600, minutes=minutes)
     road = RoadOffer.model_construct(legs=[leg])
     brief = TripBrief(transport="car", destination="Split, Chorwacja")
-    told = sleep_on_the_way(said("Autem do Splitu"), brief, road)
+    told = await refusal("Autem do Splitu", brief, road)
     assert bool(told) == refused
     assert not refused or (
         "17h55" in told and "about 6 and 12 hours of driving from Gdańsk" in told
     )
-    assert sleep_on_the_way(said("Autem do Splitu"), brief, None) is None
-    longer = sleep_on_the_way(said("Autem"), brief.model_copy(update={"nights": 10}), road)
+    assert await refusal("Autem do Splitu", brief, None) is None
+    longer = await refusal("Autem", brief.model_copy(update={"nights": 10}), road)
     assert not refused or "the other 6 night(s) in Split" in longer
     # A camper needs a shorter day, but not at the cost of most of the trip.
     camper = brief.model_copy(update={"transport": "camper"})
@@ -68,4 +109,4 @@ def test_a_long_drive_needs_a_night_on_the_way(minutes, refused):
     ] == [2, 1, None]
     # Two nights on the way there and two back do not fit, so it is only a warning on the card.
     short = brief.model_copy(update={"nights": 4})
-    assert sleep_on_the_way(said("Autem do Splitu"), short, road) is None
+    assert await refusal("Autem do Splitu", short, road) is None
