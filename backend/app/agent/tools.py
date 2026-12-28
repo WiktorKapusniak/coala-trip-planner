@@ -6,6 +6,7 @@ from decimal import Decimal
 from typing import Any, Literal
 
 from langchain.tools import tool
+from langchain_core.messages import ToolMessage
 from langgraph.types import Command
 from pydantic import BaseModel, Field, ValidationError
 
@@ -178,9 +179,23 @@ async def update_trip_brief(changes: BriefChanges, runtime: Runtime) -> Command:
         status = f"Missing: {', '.join(missing)}."
     elif update.get("found", runtime.state.get("found")):
         status = "Nothing to search again: the current offers are still valid."
+    elif after.route and not _saw_routes(runtime.state):
+        # "Call search_offers" alone made the model skip the choice of a route and search the one
+        # whose nights it had made up itself.
+        status = (
+            "Complete. If the user named every stop and its nights, call search_offers. If any of "
+            "them comes from you, the route is not settled: call propose_routes with two or three "
+            "routes and let them choose."
+        )
     else:
         status = "Complete: call search_offers."
     return answer(runtime, "\n".join([f"Saved. Trip note: {note}", *places, status]), **update)
+
+
+def _saw_routes(state: dict[str, Any]) -> bool:
+    """Whether routes or offers were already on the screen, so a change of the route is theirs."""
+    shown = [m.artifact or {} for m in state["messages"] if isinstance(m, ToolMessage)]
+    return any("routes" in artifact or "proposal" in artifact for artifact in shown)
 
 
 def out_of_date(state: dict[str, Any], before: TripBrief, after: TripBrief) -> dict[str, Any]:
