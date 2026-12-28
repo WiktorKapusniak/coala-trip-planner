@@ -35,6 +35,9 @@ NOT_NIGHTS = (
 )
 # About how much of the way fits in one day.
 GOOD_DAY = 8 * 60
+# In a camper, which is slower than a car, and with children younger than this.
+EASY_DAY = 6 * 60
+SMALL = 7
 # How far a number may stand from the name of the town.
 NEAR = 25
 
@@ -59,11 +62,19 @@ def sleep_on_the_way(state: dict[str, Any], brief: TripBrief, road: RoadOffer | 
         return None
     if not (nights := nights_on_the_way(brief, far.minutes)):
         return None  # The card of the straight way warns about the drive.
+    # "At least" two nights made the model add stops, and four of ten nights were left there.
+    away = _nights_away(brief)
+    left = f"the other {away - 2 * nights}" if away else "all the others"
+    # Without the distances the model tried five times until the towns were right.
+    hours = (round(far.minutes * n / (nights + 1) / 60) for n in range(1, nights + 1))
+    where = " and ".join(map(str, hours))
     return (
         f"Not searched: {far.start} to {far.end} is {far.minutes // 60}h{far.minutes % 60:02} of "
-        f"driving, too much for one day. Call propose_routes with at least {nights} night(s) on "
-        "the way there and as many back, each in another town, so that no drive between two towns "
-        f"is over {TOO_LONG_DAY // 60} hours. Leave as many nights as possible at the destination."
+        "driving, too much for one day. Call propose_routes with two routes. Each of them: one "
+        f"night in a town about {where} hours of driving from {road.legs[0].start}, the same on "
+        f"the way back, and {left} night(s) in {brief.destination}. The two routes go through "
+        "different towns, but both keep every town the user named. Write the towns in the order "
+        f"they pass them. No drive between two of them may be over {TOO_LONG_DAY // 60} hours."
     )
 
 
@@ -72,10 +83,19 @@ def nights_on_the_way(brief: TripBrief, minutes: int) -> int | None:
     # The way through a town is longer than the straight one, so not every day can be full. A
     # route has up to eight stops, so three there, three back and the destination.
     nights = min(max(minutes // GOOD_DAY, 1), 3)
-    away = brief.nights
-    if brief.departure_date and brief.return_date:
-        away = (brief.return_date - brief.departure_date).days
+    away = _nights_away(brief)
+    if brief.transport == "camper" or min(brief.children_ages, default=18) < SMALL:
+        # Only when at least half of the nights are left for the destination.
+        easy = min(max(minutes // EASY_DAY, 1), 3)
+        if away is None or away >= 4 * easy:
+            nights = easy
     return nights if away is None or away > 2 * nights else None
+
+
+def _nights_away(brief: TripBrief) -> int | None:
+    if brief.departure_date and brief.return_date:
+        return (brief.return_date - brief.departure_date).days
+    return brief.nights
 
 
 def had_a_choice(state: dict[str, Any]) -> bool:

@@ -5,7 +5,7 @@ from datetime import date
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from app.agent.settled import choose_first, sleep_on_the_way
+from app.agent.settled import choose_first, nights_on_the_way, sleep_on_the_way
 from app.agent.state import Stop, TripBrief
 from app.search.schemas import RoadLeg, RoadOffer
 from tests.test_chat import call
@@ -55,8 +55,17 @@ def test_a_long_drive_needs_a_night_on_the_way(minutes, refused):
     brief = TripBrief(transport="car", destination="Split, Chorwacja")
     told = sleep_on_the_way(said("Autem do Splitu"), brief, road)
     assert bool(told) == refused
-    assert not refused or ("17h55" in told and "at least 2 night" in told)
+    assert not refused or (
+        "17h55" in told and "about 6 and 12 hours of driving from Gdańsk" in told
+    )
     assert sleep_on_the_way(said("Autem do Splitu"), brief, None) is None
+    longer = sleep_on_the_way(said("Autem"), brief.model_copy(update={"nights": 10}), road)
+    assert not refused or "the other 6 night(s) in Split" in longer
+    # A camper needs a shorter day, but not at the cost of most of the trip.
+    camper = brief.model_copy(update={"transport": "camper"})
+    assert [
+        nights_on_the_way(camper.model_copy(update={"nights": n}), 950) for n in (10, 7, 2)
+    ] == [2, 1, None]
     # Two nights on the way there and two back do not fit, so it is only a warning on the card.
     short = brief.model_copy(update={"nights": 4})
     assert sleep_on_the_way(said("Autem do Splitu"), short, road) is None

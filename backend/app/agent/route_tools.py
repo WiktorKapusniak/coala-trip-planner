@@ -117,7 +117,7 @@ async def propose_routes(
     """Price up to three routes through several places and show them as cards. Takes 20-40 s.
 
     The code finds the flight to the first stop and home from the last one, the rides between them
-    and typical stays, and turns a route round when that is cheaper. With their own
+    and typical stays, and says when the other direction is cheaper. With their own
     car or a camper it counts the whole way from home and back, so the stops should make a loop.
     With a hired car it adds the hire, the fuel and the tolls between the stops. Such a route has \
 to start and end in the same town, one with an airport.
@@ -133,7 +133,8 @@ with nights on the way has come back once already. Its card then has a warning.
 stops. Never their home. Empty when they did not say it.
         ends_in: The stop the user said they want to go home from: Barcelona in "do Wenecji, a \
 powrót z Barcelony". Empty when they did not say it.
-        keep_order: true only when the user said in which order to see the towns.
+        keep_order: true only when the user said the order of two or more stops, or asked to keep \
+or reverse the order of a route they have seen. Never for the order you chose yourself.
     """
     brief = brief_of(runtime.state)
     if brief.needs_home and not brief.origins:
@@ -197,12 +198,13 @@ powrót z Barcelony". Empty when they did not say it.
     if brief.adults is None:
         lines.append("Two people are assumed. Ask how many will go.")
     lines.append(
-        "The routes are on the screen. The prices are rough. Say in two or three sentences how the "
-        "routes differ and which one you would take, and ask which one they choose."
+        "The routes are on the screen with rough prices, so write no amounts. Say in two or three "
+        "sentences how the routes differ and which one you would take, and ask which one they "
+        "choose."
         if len(cards) > 1
-        else "One route is on the screen, with a rough price and its own button. Say in two "
-        "sentences what is good in it and ask what to change if it does not suit them. The ready "
-        "answers are two or three real changes."
+        else "One route is on the screen, with a rough price and its own button, so write no "
+        "amounts. Say in two sentences what is good in it and ask what to change if it does not "
+        "suit them. The ready answers are two or three real changes."
     )
     screen = {"routes": {"people": people, "cards": cards}}
     return answer(runtime, "\n".join(lines), artifact=screen, routes=known)
@@ -238,7 +240,8 @@ async def _price(
     trip = _trip(brief, stops, when)
     flights: list[FlightOffer] = []
     if trip.transport == "plane":
-        flights, trip, turned = await _cheaper_way(engine, trip, asked)
+        flights, trip, hint_back = await _best_way(engine, trip, asked)
+        notes += hint_back
         if not flights:
             hint = (
                 ". With a hired car the route can end in the town where it starts, so that they "
@@ -247,10 +250,8 @@ async def _price(
                 else ""
             )
             raise ValueError(f"no flights to the first stop or home from the last one then{hint}")
-        if turned:
+        if trip.route[0].city != stops[0].city:
             stops = stops[::-1]
-    else:
-        turned = False
     road, legs, silent = await find_way(engine, trip, quick=True)
     if not all(legs):
         raise ValueError("no way to travel between two of the stops")
@@ -258,7 +259,9 @@ async def _price(
     if road and not long_drives and (far := [d for d in road.legs if d.minutes > TOO_LONG_DAY]):
         raise ValueError(
             f"{'; '.join(f'{d.start} to {d.end} is {_hours(d)} of driving' for d in far)}, too "
-            "much for one day. Add a night in a town on the way, there and back"
+            "much for one day. Add a night in a town on the way, there and back. When there are "
+            "such towns already, take others, nearer the middle of that drive, and do not take "
+            "nights from the destination"
         )
     rides = pick_rides("sensible", legs, trip)
     flight = flights[0] if flights else None
@@ -308,8 +311,6 @@ async def _price(
         total_price=total,
         over_budget=budget is not None and total > budget,
     )
-    if turned:
-        notes.append("turned round, because the flights are cheaper: tell the user")
     return card, [f"{idea.name}: {note}" for note in (*notes, *silent, *no_car)]
 
 
@@ -381,10 +382,15 @@ async def _in_order(
     return ordered, [f"the order is now {names}, {why}"]
 
 
-async def _cheaper_way(
+async def _best_way(
     engine: SearchEngine, trip: TripBrief, asked: bool = False
-) -> tuple[list[FlightOffer], TripBrief, bool]:
-    """Flights for the route or for the same one back to front, and which of them it is."""
+) -> tuple[list[FlightOffer], TripBrief, list[str]]:
+    """Flights for the route, and a hint when it is cheaper back to front.
+
+    The code used to turn such a route round. But the model does not always pass on that the user
+    has said where to start or where to go home from, so now the choice is theirs. It is turned only
+    when that way has no flights or could not be checked.
+    """
     loop = trip.route[0].city == trip.route[-1].city
     fixed = asked or loop or any(stop.by for stop in trip.route)
     ways = [trip]
@@ -402,18 +408,22 @@ async def _cheaper_way(
     if all(isinstance(found, ProviderError) for found in answers):
         raise answers[0]
     options = [
-        (flights, way.model_copy(update=dates_from(start, way.route)), way is not trip)
+        (flights, way.model_copy(update=dates_from(start, way.route)))
         for way, found in zip(ways, answers, strict=True)
         if not isinstance(found, ProviderError)
         for flights, start, _ in [found]
     ]
-    first, *others = options
-    for other in others:
-        if other[0] and (
-            not first[0] or other[0][0].total_price < first[0][0].total_price * WORTH_TURNING
-        ):
-            return other
-    return first
+    flights, way = next((option for option in options if option[0]), options[0])
+    start, end = way.route[0].city, way.route[-1].city
+    if start != trip.route[0].city:
+        silent = isinstance(answers[0], ProviderError)
+        why = "the way it was written could NOT be checked" if silent else "no flights as written"
+        return flights, way, [f"turned round, {why}: tell the user"]
+    if len(options) == 2 and (back := options[1][0]):
+        if back[0].total_price < flights[0].total_price * WORTH_TURNING:
+            hint = f"the flights are cheaper the other way round, from {end} to {start}"
+            return flights, way, [f"{hint}: offer it as a ready answer, without an amount"]
+    return flights, way, []
 
 
 async def _stay(

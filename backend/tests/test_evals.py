@@ -17,10 +17,12 @@ from evals.talks import (
     budget_is_honest,
     called,
     has_buttons,
+    leaves_prices_to_cards,
     prices_come_from_code,
     reads_well,
     routes_go,
     screen,
+    stays_in,
 )
 from evals.world import build
 from tests.conftest import BARCELONA, WARSAW
@@ -122,6 +124,18 @@ def test_route_keeps_the_ends_and_leaves_a_choice():
     assert routes_go("Wenecja", "Barcelona")(turn("Którą?", entries=[shown]))
     assert routes_go("Barcelona", "Wenecja")(turn("Którą?", entries=[shown])) is None
     assert has_buttons(turn("Którą?"))
+
+
+def test_nights_at_the_destination_are_counted():
+    stops = [{"city": "Wiedeń, Austria", "nights": 1}, {"city": "Split, Chorwacja", "nights": 4}]
+    shown = turn(entries=[{"role": "routes", "routes": {"cards": [{"stops": stops}]}}])
+    assert stays_in("Split", 6)(shown) == "a route has 4 nights in Split, not 6"
+    assert stays_in("Split", 4)(shown) is None
+
+
+def test_text_next_to_the_cards_has_no_amounts():
+    assert leaves_prices_to_cards(turn("Razem około 5460 zł", "5460 PLN"))
+    assert leaves_prices_to_cards(turn("Sześć nocy w Splicie, ceny są na karcie")) is None
 
 
 def test_a_broken_check_is_a_problem_and_not_the_end():
