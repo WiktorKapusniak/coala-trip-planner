@@ -402,6 +402,8 @@ async def test_check_runs_by_itself_once_for_a_trip(talk):  # noqa: F811
     await chat.say("hej")
     answers = [m.text for m in model.seen[-1] if isinstance(m, ToolMessage)]
     assert ["Call find_savings" in text for text in answers] == [False, False, True, False, False]
+    # The cards after the savings used to bring up only the days nearby.
+    assert "Of the dates speak first about C1 another time" in answers[-1]
 
 
 async def test_silent_sources_do_not_end_the_talk(talk):  # noqa: F811

@@ -162,6 +162,13 @@ def _line(card: Saving, school_matters: bool) -> str:
     return " | ".join(parts)
 
 
+def better_time(state: dict[str, Any]) -> str | None:
+    """The first card with another time, when it was priced for the note as it is now."""
+    cards = (pressed_saving(state, n) for n in (state.get("savings") or {}).get("current", []))
+    times = [card for card in cards if card and "when" in card.kinds]
+    return _line(times[0], any(card.lessons_lost for card in times)) if times else None
+
+
 def pressed_saving(state: dict[str, Any], number: str) -> Saving | None:
     """The change from a card, or None when the note is not the one it was priced for."""
     saved = state.get("savings") or {}

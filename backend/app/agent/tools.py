@@ -57,7 +57,7 @@ from app.agent.profile import note_rejected, remember
 from app.agent.route import LONG_DAY, nights_of, ride_days, route_pairs, usable_rides
 from app.agent.route_finder import find_route_offers
 from app.agent.route_tools import ROUTE_TOOLS
-from app.agent.savings_tools import SAVINGS_TOOLS
+from app.agent.savings_tools import SAVINGS_TOOLS, better_time
 from app.agent.school import lessons_lost, may_be_winter_break
 from app.agent.state import (
     BriefChanges,
@@ -582,7 +582,13 @@ Nothing about the price or budget.
     people = (brief.adults or 1) + len(brief.children_ages)
     cards = zip(variants, taken, strict=True)
     text += "\n".join(_card_line(v["kind"], pair, people) for v, pair in cards)
-    if other_dates := found.get("other_dates"):
+    if other_time := better_time(runtime.state):
+        # Nearby days save less, and with both the model forgot the bigger change on the screen.
+        text += (
+            f"\nThe cheaper changes from find_savings are on the screen too. Of the dates speak "
+            f"first about {other_time}"
+        )
+    elif other_dates := found.get("other_dates"):
         text += "\nCheaper on other dates. Tell the user and ask if the trip can move:\n"
         text += "\n".join(other_dates)
     budget = brief.total_budget()
