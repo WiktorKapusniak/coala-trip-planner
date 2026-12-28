@@ -153,7 +153,7 @@ const ACTION =
 const BOTTOM = "pb-[calc(1.625rem+var(--under,0rem))]";
 /** Measured from where WIDTH begins, which on a very wide screen is not the edge of the window. */
 const LEFT_ONLY =
-  "[--start:max(0px,(100vw-110rem)/2)] sm:[--fade:linear-gradient(to_right,black_calc(var(--start)+34rem),rgb(0_0_0/0.3)_calc(var(--start)+60rem))]";
+  "[--start:max(0px,(100vw-110rem)/2)] sm:[--fade:linear-gradient(to_right,black_calc(var(--start)+32rem),transparent_calc(var(--start)+52rem))]";
 const TITLE = "text-[clamp(2.75rem,4.5vw,5rem)] leading-[1.02] font-semibold tracking-[-0.045em]";
 
 type NextProps = { trip: TripSummary; today: string; onOpen: () => void };
