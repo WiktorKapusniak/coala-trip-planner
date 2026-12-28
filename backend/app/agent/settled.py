@@ -65,13 +65,16 @@ def sleep_on_the_way(state: dict[str, Any], brief: TripBrief, road: RoadOffer | 
     # "At least" two nights made the model add stops, and four of ten nights were left there.
     away = _nights_away(brief)
     left = f"the other {away - 2 * nights}" if away else "all the others"
+    # Without the distances the model tried five times until the towns were right.
+    hours = (round(far.minutes * n / (nights + 1) / 60) for n in range(1, nights + 1))
+    where = " and ".join(map(str, hours))
     return (
         f"Not searched: {far.start} to {far.end} is {far.minutes // 60}h{far.minutes % 60:02} of "
-        f"driving, too much for one day. Call propose_routes with two routes that go there "
-        f"through different towns, but keep every town the user named in both. In each: {nights} "
-        f"night(s) on the way there, {nights} on the way back, also in the same towns, and {left} "
-        f"in {brief.destination}. Write the towns in the order they pass them. No drive between "
-        f"two of them may be over {TOO_LONG_DAY // 60} hours."
+        "driving, too much for one day. Call propose_routes with two routes. Each of them: one "
+        f"night in a town about {where} hours of driving from {road.legs[0].start}, the same on "
+        f"the way back, and {left} night(s) in {brief.destination}. The two routes go through "
+        "different towns, but both keep every town the user named. Write the towns in the order "
+        f"they pass them. No drive between two of them may be over {TOO_LONG_DAY // 60} hours."
     )
 
 

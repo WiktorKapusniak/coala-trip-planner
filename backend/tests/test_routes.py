@@ -12,7 +12,7 @@ from app.agent.plan_tools import PlanDay
 from app.agent.route import nights_of, pick_rides, shorter_order, usable_rides
 from app.agent.route_finder import find_route_offers, route_flights
 from app.agent.route_plan import with_towns
-from app.agent.route_tools import RouteIdea, RouteStop, _cheaper_way, _in_order, _wanted_ends
+from app.agent.route_tools import RouteIdea, RouteStop, _best_way, _in_order, _wanted_ends
 from app.agent.state import BriefChanges, Rejected, Stop, TripBrief
 from app.agent.tools import describe_route
 from app.search.providers.base import PlaceError, ProviderError
@@ -273,13 +273,16 @@ def test_only_the_end_named_by_the_user_is_kept():
     assert shorter_order([venice, barcelona], first=0, last=1) is None
 
 
-async def test_route_is_turned_round_only_when_nobody_said_the_order():
+async def test_cheaper_direction_is_offered_and_not_taken():
     route = [stop.model_copy(update={"by": None}) for stop in ROUTE]
     trip = BRIEF.model_copy(update={"route": route[::-1], "destination": BGO})
-    _, cheaper, turned = await _cheaper_way(RouteEngine(), trip)
-    assert turned and cheaper.route == route
-    _, same, turned = await _cheaper_way(RouteEngine(), trip, asked=True)
-    assert not turned and same.route == route[::-1]
+    _, same, [hint] = await _best_way(RouteEngine(), trip)
+    assert same.route == route[::-1] and f"from {CPH} to {BGO}" in hint
+    _, same, hints = await _best_way(RouteEngine(), trip, asked=True)
+    assert same.route == route[::-1] and hints == []
+    # The way they wrote is the cheaper one already.
+    _, same, hints = await _best_way(RouteEngine(), trip.model_copy(update={"route": route}))
+    assert same.route == route and hints == []
 
 
 def test_ends_are_found_in_both_languages():

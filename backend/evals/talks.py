@@ -110,6 +110,11 @@ def has_buttons(turn: Turn) -> str | None:
     return None if len(turn.view.get("answers", [])) > 1 else "no ready answers"
 
 
+def leaves_prices_to_cards(turn: Turn) -> str | None:
+    amounts = _money(turn.text)
+    return f"repeats amounts of the cards: {sorted(amounts)}" if amounts else None
+
+
 def stays_in(town: str, nights: int) -> Check:
     """Every route leaves enough time for the place they go to."""
 
@@ -228,7 +233,12 @@ def _coming(month: int, day: int) -> str:
 SEARCHED = called("update_trip_brief", "search_offers", "propose_trip")
 TOO_EARLY = not_called("search_offers", "propose_trip")
 # search_offers refuses by itself, so asking for it too early does no harm.
-ROUTES_FIRST = (screen("routes"), has_buttons, not_called("propose_trip"))
+ROUTES_FIRST = (
+    screen("routes"),
+    has_buttons,
+    leaves_prices_to_cards,
+    not_called("propose_trip"),
+)
 
 TALKS = (
     Talk(
