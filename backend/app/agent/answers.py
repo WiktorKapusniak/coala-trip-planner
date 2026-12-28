@@ -15,10 +15,17 @@ MAX_LENGTH = 40
 # Prices come only from the cards, also here. A budget is a number of the user, not a price, but
 # the model does not know it, so it would be guessing.
 MONEY = re.compile(r"\d\s*(zł|pln|eur|usd|€|\$)", re.IGNORECASE)
+# The past tense, second person, of a man or a woman: podałeś, zmieniłaś.
+GENDERED = re.compile(r"\b(\w{2,})([aiy])ł[ea]ś\b")
+# "Miano" and "zostano" sound odd, "byłeś" has no such form, and "jeździłeś" changes more.
+IRREGULAR = ("mia", "chcia", "by", "wola", "sta", "ździ")
+# The end of an unfinished text that may still turn out to be such an ending.
+UNFINISHED = re.compile(r"(?<=\w\w)[aiy](?:ł(?:[ea]ś?)?)?$")
 
 
 def split_answers(text: str) -> tuple[str, list[str]]:
     """The text for the user, and the answers worth a button: none, or two to four."""
+    text = neutral(text)
     if found := WRITTEN.search(text):
         good = _worth_a_button(found[1])
         return WRITTEN.sub("", text).strip(), good if len(good) > 1 else []
@@ -26,6 +33,27 @@ def split_answers(text: str) -> tuple[str, list[str]]:
     if (found := UNTAGGED.search(shown)) and len(good := _worth_a_button(found[1])) > 1:
         return shown[: found.start()].strip(), good
     return shown, []
+
+
+def neutral(text: str) -> str:
+    """ "Nie podałeś daty" as "nie podano daty". Nobody has told Coala the user's gender. The prompt
+    says so too, but the model forgets it now and then. Irregular verbs stay as they are."""
+    return GENDERED.sub(_impersonal, text)
+
+
+def _impersonal(found: re.Match[str]) -> str:
+    stem, vowel = found[1], found[2]
+    if (stem + vowel).lower().endswith(IRREGULAR):
+        return found[0]
+    if vowel == "a":
+        return f"{stem}ano"
+    if vowel == "y" or stem.endswith(("l", "c", "dz")):
+        return f"{stem}ono"
+    if stem.endswith(("b", "f", "m", "n", "p", "w")):
+        return f"{stem}iono"
+    if stem.endswith("s"):  # poprosiłeś, poproszono
+        return f"{stem}zono"
+    return found[0]
 
 
 def _worth_a_button(written: str) -> list[str]:
@@ -58,7 +86,7 @@ class Letters:
         if message_id != self._id:
             self._id, self._text, self._sent = message_id, "", 0
         self._text += piece
-        ready = visible(self._text)
+        ready = neutral(UNFINISHED.sub("", visible(self._text)))
         new = ready[self._sent :]
         self._sent = max(self._sent, len(ready))
         return new
