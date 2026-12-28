@@ -57,20 +57,25 @@ def sleep_on_the_way(state: dict[str, Any], brief: TripBrief, road: RoadOffer | 
     far = max(road.legs, key=lambda leg: leg.minutes)
     if far.minutes <= TOO_LONG_DAY:
         return None
-    # The way through a town is longer than the straight one, so not every day can be full.
-    nights = far.minutes // GOOD_DAY
-    away = brief.nights
-    if brief.departure_date and brief.return_date:
-        away = (brief.return_date - brief.departure_date).days
-    if away is not None and away <= 2 * nights:
-        # No such route fits in this trip. The card of the straight way warns about the drive.
-        return None
+    if not (nights := nights_on_the_way(brief, far.minutes)):
+        return None  # The card of the straight way warns about the drive.
     return (
         f"Not searched: {far.start} to {far.end} is {far.minutes // 60}h{far.minutes % 60:02} of "
         f"driving, too much for one day. Call propose_routes with at least {nights} night(s) on "
         "the way there and as many back, each in another town, so that no drive between two towns "
         f"is over {TOO_LONG_DAY // 60} hours. Leave as many nights as possible at the destination."
     )
+
+
+def nights_on_the_way(brief: TripBrief, minutes: int) -> int | None:
+    """How many such a drive needs in each direction, or None when the trip is too short."""
+    # The way through a town is longer than the straight one, so not every day can be full. A
+    # route has up to eight stops, so three there, three back and the destination.
+    nights = min(max(minutes // GOOD_DAY, 1), 3)
+    away = brief.nights
+    if brief.departure_date and brief.return_date:
+        away = (brief.return_date - brief.departure_date).days
+    return nights if away is None or away > 2 * nights else None
 
 
 def had_a_choice(state: dict[str, Any]) -> bool:

@@ -218,10 +218,6 @@ async def _price(
     keep_order: bool = False,
 ) -> tuple[RouteCard, list[str]]:
     """The card and what the model should know about it. Raises ValueError when it cannot be."""
-    # A town that is no stop is most likely their home, so it says nothing about the direction.
-    towns = {_town(stop.city) for stop in idea.stops}
-    first, last = (end if end and _town(end) in towns else None for end in ends)
-    idea = _with_ends(idea, first, last)
     names = await asyncio.gather(*(engine.polish_name(s.city, s.country) for s in idea.stops))
     if gone := [name for name in names if brief.has_rejected(name)]:
         raise ValueError(f"the user has already rejected {', '.join(gone)}")
@@ -229,11 +225,16 @@ async def _price(
         RouteStop(city=name, **stop.model_dump(exclude={"city", "country"}))
         for name, stop in zip(names, idea.stops, strict=True)
     ]
-    asked = bool(keep_order or first or last)
-    home = brief.origins[0] if brief.by_road else None
-    notes: list[str] = []
+    first, last, notes = _wanted_ends(idea, stops, ends)
+    asked = keep_order or first is not None or last is not None
+    wanted = [None if at is None else stops[at].city for at in (first, last)]
     if not keep_order:
-        stops, notes = await _in_order(engine, stops, home, keep_ends=asked)
+        home = brief.origins[0] if brief.by_road else None
+        stops, changed = await _in_order(engine, stops, home, first, last)
+        notes += changed
+    for city, stop, verb in zip(wanted, (stops[0], stops[-1]), ("start", "end"), strict=True):
+        if city and stop.city != city:
+            raise ValueError(f"the user wants it to {verb} in {city}")
     trip = _trip(brief, stops, when)
     flights: list[FlightOffer] = []
     if trip.transport == "plane":
@@ -316,24 +317,23 @@ def _town(city: str) -> str:
     return plain(city.partition(",")[0])
 
 
-def _with_ends(idea: RouteIdea, first: str | None, last: str | None) -> RouteIdea:
-    """The route in the direction the user has asked for."""
-
-    def fits(stops: list[IdeaStop]) -> bool:
-        ends = (first, stops[0].city), (last, stops[-1].city)
-        return all(not asked or _town(asked) == _town(city) for asked, city in ends)
-
-    if fits(idea.stops):
-        return idea
-    if not fits(idea.stops[::-1]):
-        asked = [f"start in {first}"] * bool(first) + [f"end in {last}"] * bool(last)
-        raise ValueError(f"the user wants the route to {' and '.join(asked)}")
-    ways = [None, *(stop.by for stop in idea.stops[:0:-1])]
-    stops = [
-        stop.model_copy(update={"by": way})
-        for stop, way in zip(idea.stops[::-1], ways, strict=True)
-    ]
-    return idea.model_copy(update={"stops": stops})
+def _wanted_ends(
+    idea: RouteIdea, stops: list[RouteStop], ends: tuple[str | None, str | None]
+) -> tuple[int | None, int | None, list[str]]:
+    """Which stops the user wants as the first and the last one, and what could not be kept."""
+    # The model may write the name in either language.
+    names = [{_town(a.city), _town(b.city)} for a, b in zip(idea.stops, stops, strict=True)]
+    found: list[int | None] = []
+    notes = []
+    for end, order in zip(ends, (range(len(names)), reversed(range(len(names)))), strict=True):
+        at = next((n for n in order if end and _town(end) in names[n]), None)
+        found.append(at)
+        if end and at is None:
+            notes.append(f"{end} is no stop of it, so it does not start or end there")
+    first, last = found
+    if first is not None and first == last:
+        raise ValueError(f"it has to start and end in {ends[0]}, so write that stop at both ends")
+    return first, last, notes
 
 
 def _trip(brief: TripBrief, stops: list[RouteStop], when: When | None) -> TripBrief:
@@ -354,7 +354,11 @@ def _trip(brief: TripBrief, stops: list[RouteStop], when: When | None) -> TripBr
 
 
 async def _in_order(
-    engine: SearchEngine, stops: list[RouteStop], home: str | None = None, keep_ends: bool = False
+    engine: SearchEngine,
+    stops: list[RouteStop],
+    home: str | None = None,
+    first: int | None = None,
+    last: int | None = None,
 ) -> tuple[list[RouteStop], list[str]]:
     """The stops without going back and forth, and what was changed. The model used to get such a
     route back to correct, and often did not, so the user saw fewer routes."""
@@ -363,7 +367,7 @@ async def _in_order(
     if stops[0].city == stops[-1].city or None in points:
         return stops, []
     start = points.pop() if home else None
-    if not (better := shorter_order(points, start, keep_ends)):
+    if not (better := shorter_order(points, start, first, last)):
         return stops, []
     order, saved = better
     # The way to travel belongs to two neighbours, and they may have been parted.
@@ -373,7 +377,8 @@ async def _in_order(
         for before, after in pairwise(order)
     ]
     names = " - ".join(stop.city for stop in ordered)
-    return ordered, [f"the order is now {names}, {saved} km shorter than as you wrote it"]
+    why = f"{saved} km shorter than as you wrote it" if saved > 0 else "as the user wants the ends"
+    return ordered, [f"the order is now {names}, {why}"]
 
 
 async def _cheaper_way(
