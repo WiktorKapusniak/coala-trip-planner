@@ -102,15 +102,6 @@ def screen(role: str, at_least: int = 1) -> Check:
     return check
 
 
-def cards(*roles: str) -> Check:
-    """Any of these. Both ways are good, and the model may choose."""
-
-    def check(turn: Turn) -> str | None:
-        return None if any(turn.shown(role) for role in roles) else f"no {' or '.join(roles)}"
-
-    return check
-
-
 def asks(turn: Turn) -> str | None:
     return None if "?" in turn.text else "asks nothing"
 
@@ -189,6 +180,8 @@ def _coming(month: int, day: int) -> str:
 
 SEARCHED = called("update_trip_brief", "search_offers", "propose_trip")
 TOO_EARLY = not_called("search_offers", "propose_trip")
+# search_offers refuses by itself, so asking for it too early does no harm.
+ROUTES_FIRST = (screen("routes"), not_called("propose_trip"))
 
 TALKS = (
     Talk(
@@ -225,7 +218,7 @@ TALKS = (
             Say(
                 "Z Warszawy do Wenecji, a powrót z Barcelony. We wrześniu, 9 dni, dwie osoby, "
                 "spokojne tempo, zabytki i dobre jedzenie",
-                (called("propose_routes"), TOO_EARLY, screen("routes")),
+                (*ROUTES_FIRST, called("propose_routes")),
             ),
         ),
     ),
@@ -236,8 +229,9 @@ TALKS = (
                 "Jedziemy własnym autem z Gdańska do Splitu od 10 do 20 lipca, 2 dorosłych i "
                 "dzieci 8 i 11 lat. Auto pali 7 litrów benzyny",
                 (
+                    # 18 hours of driving, so a night on the way.
                     note(transport="car", adults=2, children_ages=[8, 11]),
-                    cards("routes", "proposal"),
+                    *ROUTES_FIRST,
                 ),
             ),
         ),
@@ -271,7 +265,7 @@ TALKS = (
             Say(
                 "Wynajętym kamperem z Wrocławia przez Wiedeń do Wenecji i z powrotem, od 1 do 10 "
                 "września, dwie osoby",
-                (note(transport="camper", adults=2), cards("routes", "proposal")),
+                (note(transport="camper", adults=2), *ROUTES_FIRST),
             ),
         ),
     ),

@@ -1,0 +1,59 @@
+"""Exact offers wait until the user has chosen the route."""
+
+from datetime import date
+
+import pytest
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+
+from app.agent.settled import choose_first, sleep_on_the_way
+from app.agent.state import Stop, TripBrief
+from app.search.schemas import RoadLeg, RoadOffer
+from tests.test_chat import call
+
+VENICE, BARCELONA = Stop(city="Wenecja, Włochy", nights=4), Stop(city="Barcelona", nights=5)
+VIENNA = Stop(city="Wiedeń, Austria", nights=2)
+
+
+def said(text: str, *more) -> dict:
+    return {"messages": [HumanMessage([{"type": "text", "text": text}]), *more]}
+
+
+@pytest.mark.parametrize(
+    ("text", "settled"),
+    [
+        ("4 noce w Wenecji i 5 w Barcelonie", True),
+        ("Wenecja cztery noce, potem Barcelona pięć nocy", True),
+        ("Do Wenecji, a powrót z Barcelony. We wrześniu, 9 dni, dwie osoby", False),
+        ("Wenecja od 4 do 9 września, 5 osób, powrót z Barcelony 5 maja", False),
+        ("4 noce w Wenecji, a potem Barcelona", False),
+    ],
+)
+def test_nights_are_settled_only_by_the_user(text, settled):
+    brief = TripBrief(route=[VENICE, BARCELONA])
+    assert (choose_first(said(text), brief) is None) == settled
+
+
+def test_two_people_are_not_two_nights():
+    brief = TripBrief(route=[VIENNA])
+    assert choose_first(said("Kamperem przez Wiedeń, dwie osoby"), brief)
+    assert choose_first(said("Kamperem, dwie noce w Wiedniu"), brief) is None
+
+
+def test_after_a_choice_or_two_tries_the_way_is_free():
+    brief = TripBrief(route=[VENICE, BARCELONA])
+    shown = ToolMessage("ok", tool_call_id="1", artifact={"routes": {}})
+    tries = [call("propose_routes", routes=[]) for _ in range(2)]
+    assert choose_first(said("Wenecja i Barcelona", shown), brief) is None
+    assert choose_first(said("Wenecja i Barcelona", tries[0], AIMessage("x")), brief)
+    assert choose_first(said("Wenecja i Barcelona", *tries), brief) is None
+
+
+@pytest.mark.parametrize(("minutes", "refused"), [(1075, True), (500, False)])
+def test_a_long_drive_needs_a_night_on_the_way(minutes, refused):
+    leg = RoadLeg(start="Gdańsk", end="Split", day=date(2027, 7, 10), km=1600, minutes=minutes)
+    road = RoadOffer.model_construct(legs=[leg])
+    brief = TripBrief(transport="car", destination="Split, Chorwacja")
+    told = sleep_on_the_way(said("Autem do Splitu"), brief, road)
+    assert bool(told) == refused
+    assert not refused or "17h55" in told
+    assert sleep_on_the_way(said("Autem do Splitu"), brief, None) is None
