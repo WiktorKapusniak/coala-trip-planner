@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { columnsFor } from "@/lib/cards";
 import { checkedAt, money, plural, safeUrl, sentence } from "@/lib/format";
 import { isFromHome } from "@/lib/road";
 import { describeStays, nameOf, staysOf } from "@/lib/route";
@@ -89,7 +90,11 @@ export function ProposalCards(props: Props) {
 
   return (
     <section aria-label="Propozycje podróży" className="flex flex-col gap-4 lg:gap-3">
-      <div className="hidden gap-3 @4xl:grid @4xl:grid-cols-[repeat(3,minmax(0,37rem))] @4xl:grid-rows-[repeat(4,auto)_calc(var(--buttons)+var(--alert,0rem))] [--buttons:7rem] @min-[66rem]:[--buttons:4rem] has-[[role=alert]]:[--alert:5rem]">
+      <div 
+        className={`hidden gap-3 @4xl:grid @4xl:grid-rows-[repeat(4,auto)_calc(var(--buttons)+var(--alert,0rem))] @min-[66rem]:[--buttons:4rem] has-[[role=alert]]:[--alert:5rem] ${
+          variants.length > 2 ? "[--buttons:7rem]" : "[--buttons:4rem]"
+        } ${columnsFor(variants.length)}`}
+      >
         {variants.map((variant) => (
           <article
             key={variant.kind}

@@ -1,0 +1,251 @@
+{
+ "id": "00000102-0000-4000-8000-000000000000",
+ "brief": {
+  "transport": "plane",
+  "car": null,
+  "camper": null,
+  "hired_car": "no",
+  "origins": [
+   "Warszawa"
+  ],
+  "destination": null,
+  "route": [],
+  "ride_modes": [],
+  "departure_date": "2027-07-10",
+  "return_date": "2027-07-20",
+  "period": null,
+  "nights": null,
+  "flex_days": 0,
+  "adults": 2,
+  "children_ages": [],
+  "rooms": 1,
+  "cabin_bags": 0,
+  "checked_bags": 0,
+  "max_stops": null,
+  "accept_tiring": false,
+  "min_rating": null,
+  "min_stars": null,
+  "near": [],
+  "budget": null,
+  "budget_per_person": false,
+  "style": null,
+  "rejected": [],
+  "tour": null
+ },
+ "missing": [
+  "destination"
+ ],
+ "entries": [
+  {
+   "role": "user",
+   "text": "Zaplanuj mi tę podróż",
+   "ideas": null,
+   "routes": null,
+   "proposal": null,
+   "savings": null,
+   "tours": null,
+   "plan": null
+  },
+  {
+   "role": "routes",
+   "text": "",
+   "ideas": null,
+   "routes": {
+    "people": 2,
+    "cards": [
+     {
+      "number": "R1",
+      "name": "Stolice Skandynawii",
+      "why": "Trzy miasta i cały odcinek koleją, z widokiem na fiordy na koniec.",
+      "stops": [
+       {
+        "city": "Kopenhaga, Dania",
+        "nights": 3,
+        "see": "Nyhavn i ogrody Tivoli",
+        "by": null,
+        "nights_there": null
+       },
+       {
+        "city": "Oslo, Norwegia",
+        "nights": 3,
+        "see": "Opera, muzeum Muncha, sauny nad wodą",
+        "by": null,
+        "nights_there": null
+       },
+       {
+        "city": "Bergen, Norwegia",
+        "nights": 4,
+        "see": "Bryggen i rejs po fiordzie",
+        "by": null,
+        "nights_there": null
+       }
+      ],
+      "rides": [
+       {
+        "mode": "ferry",
+        "minutes": 1140,
+        "seller": "",
+        "price": "820",
+        "in_road": false
+       },
+       {
+        "mode": "train",
+        "minutes": 410,
+        "seller": "",
+        "price": "560",
+        "in_road": false
+       }
+      ],
+      "departure": "2027-07-10",
+      "back": "2027-07-20",
+      "from_airport": "WAW",
+      "lands_at": "CPH",
+      "leaves_from": "BGO",
+      "flight_price": "1240",
+      "road_price": null,
+      "road_km": null,
+      "way_there": null,
+      "way_home": null,
+      "hire_price": null,
+      "camper": false,
+      "hire_missing": false,
+      "stay_price": "4300",
+      "total_price": "6920",
+      "over_budget": false,
+      "checked_at": "2026-12-27T23:11:16.467936Z"
+     },
+     {
+      "number": "R2",
+      "name": "Fiordy bez pośpiechu",
+      "why": "Mniej przejazdów, więcej natury.",
+      "stops": [
+       {
+        "city": "Bergen, Norwegia",
+        "nights": 5,
+        "see": "Fløyen i Hardangerfjord",
+        "by": null,
+        "nights_there": null
+       },
+       {
+        "city": "Stavanger, Norwegia",
+        "nights": 5,
+        "see": "Preikestolen",
+        "by": null,
+        "nights_there": null
+       }
+      ],
+      "rides": [
+       {
+        "mode": "bus",
+        "minutes": 300,
+        "seller": "",
+        "price": "310",
+        "in_road": false
+       }
+      ],
+      "departure": "2027-07-10",
+      "back": "2027-07-20",
+      "from_airport": "WAW",
+      "lands_at": "BGO",
+      "leaves_from": "SVG",
+      "flight_price": "1390",
+      "road_price": null,
+      "road_km": null,
+      "way_there": null,
+      "way_home": null,
+      "hire_price": null,
+      "camper": false,
+      "hire_missing": false,
+      "stay_price": "4850",
+      "total_price": "6550",
+      "over_budget": false,
+      "checked_at": "2026-12-27T23:11:16.467936Z"
+     },
+     {
+      "number": "R3",
+      "name": "Szwecja i Dania",
+      "why": "Najtańsza z trzech, same krótkie przejazdy.",
+      "stops": [
+       {
+        "city": "Göteborg, Szwecja",
+        "nights": 4,
+        "see": "Archipelag i dzielnica Haga",
+        "by": null,
+        "nights_there": null
+       },
+       {
+        "city": "Malmö, Szwecja",
+        "nights": 2,
+        "see": "Västra Hamnen",
+        "by": null,
+        "nights_there": null
+       },
+       {
+        "city": "Kopenhaga, Dania",
+        "nights": 4,
+        "see": "Luizjana i Christianshavn",
+        "by": null,
+        "nights_there": null
+       }
+      ],
+      "rides": [
+       {
+        "mode": "train",
+        "minutes": 150,
+        "seller": "",
+        "price": "190",
+        "in_road": false
+       },
+       {
+        "mode": "train",
+        "minutes": 40,
+        "seller": "",
+        "price": "60",
+        "in_road": false
+       }
+      ],
+      "departure": "2027-07-10",
+      "back": "2027-07-20",
+      "from_airport": "WAW",
+      "lands_at": "GOT",
+      "leaves_from": "CPH",
+      "flight_price": "870",
+      "road_price": null,
+      "road_km": null,
+      "way_there": null,
+      "way_home": null,
+      "hire_price": null,
+      "camper": false,
+      "hire_missing": false,
+      "stay_price": "3900",
+      "total_price": "5020",
+      "over_budget": false,
+      "checked_at": "2026-12-27T23:11:16.467936Z"
+     }
+    ]
+   },
+   "proposal": null,
+   "savings": null,
+   "tours": null,
+   "plan": null
+  },
+  {
+   "role": "assistant",
+   "text": "Najciekawsza jest pierwsza trasa, a najtaniej wychodzi trzecia.",
+   "ideas": null,
+   "routes": null,
+   "proposal": null,
+   "savings": null,
+   "tours": null,
+   "plan": null
+  }
+ ],
+ "chosen": null,
+ "outings": {
+  "cards": [],
+  "total_price": "0"
+ },
+ "can_retry": false,
+ "answers": [],
+ "search_needed": false
+}

@@ -19,6 +19,13 @@ type Props = {
   onSend?: (text: string) => void;
 };
 
+/** By the number of cards, so that no column stays empty. */
+const COLUMNS: Record<number, string> = {
+  1: "",
+  2: "@xl:grid-cols-2 @4xl:grid-cols-[2fr_1fr]",
+  3: "@xl:grid-cols-2 @4xl:grid-cols-[2fr_1fr_1fr]",
+};
+
 /** Places to go with rough prices. One is open, and a press on another opens that one. */
 export function DestinationList({ ideas, chosen, busy, onChoose, onSend }: Props) {
   const { cards } = ideas;
@@ -27,6 +34,7 @@ export function DestinationList({ ideas, chosen, busy, onChoose, onSend }: Props
   const [photos, setPhotos] = useState<Record<string, PhotoData>>({});
   const left = cards.filter((idea) => !rejected.includes(idea.name));
   const main = left.find((idea) => idea.name === open) ?? left[0];
+  const last = cards.findLast((idea) => idea !== main);
 
   function toggle(name: string) {
     setRejected((before) =>
@@ -38,9 +46,7 @@ export function DestinationList({ ideas, chosen, busy, onChoose, onSend }: Props
     <section aria-label="Pomysły na kierunek" className="flex flex-1 flex-col gap-4 lg:gap-3">
       <ul
         // On a computer the cards share what is left of the window.
-        className={`grid gap-3 @xl:grid-cols-2 lg:max-h-[62rem] lg:flex-1 @4xl:auto-rows-[minmax(13rem,1fr)] ${
-          cards.length > 1 ? "@4xl:grid-cols-[2fr_1fr_1fr]" : ""
-        }`}
+        className={`grid gap-3 lg:max-h-[62rem] lg:flex-1 @4xl:auto-rows-[minmax(13rem,1fr)] ${COLUMNS[cards.length] ?? COLUMNS[3]}`}
       >
         {cards.map((idea) => (
           <Destination
@@ -48,6 +54,7 @@ export function DestinationList({ ideas, chosen, busy, onChoose, onSend }: Props
             idea={idea}
             open={idea === main}
             tall={cards.length > 3}
+            wide={cards.length === 4 && idea === last}
             chosen={idea.name === chosen}
             rejected={rejected.includes(idea.name)}
             busy={busy}
@@ -93,6 +100,8 @@ type CardProps = {
   open: boolean;
   /** The open card is as high as two rows of the others. */
   tall: boolean;
+  /** The last of four cards takes the place of the missing fifth one. */
+  wide: boolean;
   chosen: boolean;
   rejected: boolean;
   busy: boolean;
@@ -103,15 +112,15 @@ type CardProps = {
 };
 
 function Destination(props: CardProps) {
-  const { idea, open, tall, chosen, rejected, busy, onOpen, onChoose, onReject, onPhoto } = props;
+  const { idea, open, tall, wide, chosen, rejected, busy, onOpen, onChoose, onReject, onPhoto } = props;
   const [city, country] = idea.name.split(", ");
   const photo = usePhoto(idea.name);
   return (
     <li
       className={`relative isolate flex flex-col justify-end overflow-hidden rounded-[2rem] text-white ring-ink ring-offset-2 @4xl:rounded-card ${
         open
-          ? `min-h-93 lg:min-h-80 @xl:order-first @xl:col-span-2 @4xl:col-span-1 ${tall ? "@4xl:row-span-2" : ""} @4xl:col-start-1 @4xl:row-start-1`
-          : "min-h-57 lg:min-h-48"
+          ? `min-h-93 lg:min-h-80 @xl:order-first @xl:col-span-full @4xl:col-span-1 ${tall ? "@4xl:row-span-2" : ""} @4xl:col-start-1 @4xl:row-start-1`
+          : `min-h-57 lg:min-h-48 ${wide ? "@4xl:col-span-2" : ""}`
       } ${chosen ? "ring-2" : ""}`}
     >
       <div className={`absolute inset-0 -z-10 transition-opacity ${rejected ? "opacity-35" : ""}`}>
@@ -129,14 +138,15 @@ function Destination(props: CardProps) {
             open ? "text-head @4xl:text-price" : "text-head @4xl:text-card"
           }`}
         >
-          {/* The whole closed card opens it, and the heading is the name of that button. */}
+          {/* The whole closed card opens it, and the heading is the name of that button. Its area
+              begins at the bottom of the card and is cut by the card at the top. */}
           {open || rejected ? (
             city
           ) : (
             <button
               type="button"
               onClick={onOpen}
-              className="text-left outline-white after:absolute after:inset-0"
+              className="text-left outline-white after:absolute after:inset-x-0 after:bottom-0 after:h-dvh"
             >
               {city}
             </button>

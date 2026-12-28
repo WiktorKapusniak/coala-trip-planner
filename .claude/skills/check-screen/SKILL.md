@@ -14,7 +14,8 @@ button of every step is in sight without scrolling, from 1366×625 up.
    cd frontend && npm run dev -- -p 3010        # in the background
    ```
 
-2. **Take the pictures**: every saved screen in 1366×625, 1536×730 and on a phone.
+2. **Take the pictures**: every saved screen, the start and the list of saved trips,
+   in 1366×625, 1536×730 and on a phone.
 
    ```bash
    node .claude/skills/check-screen/screens.cjs --out /tmp/screens

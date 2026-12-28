@@ -126,7 +126,7 @@ body {
 }
 
 @utility glass-dark {
-  background: rgb(40 40 44 / 0.62);
+  background: rgb(40 40 44 / 0.68);
   backdrop-filter: blur(20px) saturate(180%);
   box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.4);
   color: white;
@@ -136,18 +136,31 @@ body {
   }
 }
 
-/* Under white text on a photo: 4.5:1 even on snow. It starts above the text, on --rise of padding,
-   so the rest of the photo stays as it is. A low header sets a shorter one. */
+/* Under white text on a photo: 4.5:1 even on snow. The text keeps --rise of free room above it. The
+   shade begins --reach higher still and grows slowly at both ends, because on a bright sky a steep
+   one looks like the edge of a box. A low header sets less of both, or it would be all dark. The parent has to be `isolate`.
+   Where the text is only on the left, --fade is a mask that spares the other side of the photo. */
 @utility shade {
-  --shade: var(--rise, 5rem);
-  padding-top: var(--shade);
-  background: linear-gradient(
-    transparent,
-    rgb(0 0 0 / 0.12) calc(var(--shade) * 0.3),
-    rgb(0 0 0 / 0.4) calc(var(--shade) * 0.7),
-    rgb(0 0 0 / 0.56) var(--shade),
-    rgb(0 0 0 / 0.68)
-  );
+  --shade: calc(var(--rise, 5rem) + var(--reach, 5rem));
+  position: relative;
+  padding-top: var(--rise, 5rem);
+  &::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: calc(var(--reach, 5rem) * -1) 0 0;
+    pointer-events: none;
+    mask-image: var(--fade, none);
+    background: linear-gradient(
+      transparent,
+      rgb(0 0 0 / 0.03) calc(var(--shade) * 0.15),
+      rgb(0 0 0 / 0.11) calc(var(--shade) * 0.32),
+      rgb(0 0 0 / 0.27) calc(var(--shade) * 0.54),
+      rgb(0 0 0 / 0.44) calc(var(--shade) * 0.77),
+      rgb(0 0 0 / 0.56) var(--shade),
+      rgb(0 0 0 / 0.66)
+    );
+  }
 }
 
 /* A button gives way under the finger. */

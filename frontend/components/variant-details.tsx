@@ -3,6 +3,7 @@ import {
   checkedAt as checked,
   cityOf,
   day,
+  days,
   duration,
   money,
   nights,
@@ -185,7 +186,7 @@ function Stay({ stay, withConditions = false }: { stay: StayOffer; withCondition
       </div>
       <p className="mt-2.5 text-small text-soft">
         {withConditions && stay.city && `${cityOf(stay.city)}, `}
-        {day(stay.check_in)} – {day(stay.check_out)}, {nights(stay.check_in, stay.check_out)}
+        {days(stay.check_in, stay.check_out)}, {nights(stay.check_in, stay.check_out)}
       </p>
       {withConditions && <Conditions stay={stay} />}
     </div>

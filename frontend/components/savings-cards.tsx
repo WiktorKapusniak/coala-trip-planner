@@ -1,3 +1,4 @@
+import { columnsFor } from "@/lib/cards";
 import { checkedAt, cityOf, days, nights, plural, roughMoney, routeOf } from "@/lib/format";
 import type { Saving, SavingKind, Savings } from "@/lib/types";
 import { Button } from "./button";
@@ -33,10 +34,8 @@ export function SavingsCards({ savings, busy, pressed, onChoose }: Props) {
   return (
     <section aria-label="Sposoby na niższą cenę" className="flex flex-col gap-4 lg:gap-3">
       <ul
-        className={`grid gap-4 lg:gap-3 @2xl:grid-cols-2 ${
-          cards.length > 3
-            ? "@4xl:grid-cols-4"
-            : "@4xl:grid-cols-[repeat(3,minmax(0,37rem))]"
+        className={`grid gap-4 lg:gap-3 ${
+          cards.length > 3 ? "@2xl:grid-cols-2 @4xl:grid-cols-4" : columnsFor(cards.length)
         }`}
       >
         {cards.map((card) => (

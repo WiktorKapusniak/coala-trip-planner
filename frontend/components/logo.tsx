@@ -1,11 +1,11 @@
 import Image from "next/image";
 
-/** The koala and the name. Screen readers read only the name. */
-export function Logo({ size = 38 }: { size?: number }) {
+/** The koala and the name, or the title of the screen. Screen readers read only the text. */
+export function Logo({ size = 38, name = "Coala" }: { size?: number; name?: string }) {
   return (
     <span className="flex min-h-11 shrink-0 items-center gap-2 text-[1.1875rem] font-bold tracking-[-0.03em]">
       <Koala size={size} />
-      Coala
+      {name}
     </span>
   );
 }

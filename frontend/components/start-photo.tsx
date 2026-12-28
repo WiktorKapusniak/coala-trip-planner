@@ -1,5 +1,19 @@
 import type { StartPhoto as StartPhotoData } from "@/lib/start-photos";
 
+/** The place and the author, on the photo. */
+export function StartPhotoCredit({ photo, className = "" }: {
+  photo: StartPhotoData;
+  className?: string;
+}) {
+  return (
+    <p
+      className={`glass-dark w-fit rounded-full px-3.5 py-1.5 text-note font-medium ${className}`}
+    >
+      {photo.place}. Fot. {photo.author}
+    </p>
+  );
+}
+
 /** Fills its parent. A phone gets its own cut, with more sky above the view. */
 export function StartPhoto({ photo, low = false }: {
   photo: StartPhotoData;

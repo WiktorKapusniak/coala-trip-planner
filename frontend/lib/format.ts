@@ -76,12 +76,16 @@ export const cityOf = (place: string) => place.split(", ")[0];
 export const routeOf = (cities: string[]) => cities.map(cityOf).join(" – ");
 
 const WORDS = ["Zero", "Jedno", "Dwa", "Trzy", "Cztery", "Pięć", "Sześć"];
+const inWords = (text: string, count: number, words = WORDS) =>
+  count < words.length ? text.replace(String(count), words[count]) : text;
 
 /** 5 -> "Pięć miejsc", for a heading. */
-export function countPlaces(count: number): string {
-  const text = plural(count, "miejsce", "miejsca", "miejsc");
-  return count < WORDS.length ? text.replace(String(count), WORDS[count]) : text;
-}
+export const countPlaces = (count: number) =>
+  inWords(plural(count, "miejsce", "miejsca", "miejsc"), count);
+
+/** 2 -> "Dwie trasy", for a heading. */
+export const countRoutes = (count: number) =>
+  inWords(plural(count, "trasa", "trasy", "tras"), count, WORDS.with(1, "Jedna").with(2, "Dwie"));
 
 /** "Bez śniadania" and "Oferta bezzwrotna" become "Bez śniadania, oferta bezzwrotna". */
 export function sentence(parts: string[]): string {

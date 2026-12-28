@@ -48,7 +48,8 @@ export function PhotoCredit({ photos, className = "" }: {
   photos: (PhotoData | null | undefined)[];
   className?: string;
 }) {
-  const known = photos.filter((photo) => photo != null);
+  // Two cards about one place have the same photo.
+  const known = [...new Map(photos.flatMap((photo) => (photo ? [[photo.page, photo]] : []))).values()];
   if (!known.length) return null;
   return (
     <p className={`text-note ${className}`}>
@@ -64,7 +65,7 @@ export function PhotoCredit({ photos, className = "" }: {
           >
             {photo.author}
           </a>
-          {`, ${photo.licence ?? photo.source}`}
+          {` (${photo.licence ?? photo.source})`}
         </span>
       ))}
     </p>

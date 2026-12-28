@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { listTrips } from "@/lib/api";
 import { ago, cityOf, days, day, plural, routeOf } from "@/lib/format";
+import { photoOfTheDay } from "@/lib/start-photos";
 import type { Photo as PhotoData, TripSummary } from "@/lib/types";
 import { usePhoto } from "@/lib/use-photo";
 import { Account } from "./account";
@@ -10,6 +11,7 @@ import { Button, IconButton } from "./button";
 import { Icon } from "./icon";
 import { Logo } from "./logo";
 import { Photo, PhotoCredit } from "./photo";
+import { StartPhoto, StartPhotoCredit } from "./start-photo";
 
 type Props = {
   email: string | null;
@@ -20,7 +22,8 @@ type Props = {
   onBack?: () => void;
 };
 
-/** The next trip in a large picture, then the other saved ones, the last used first. */
+/** The nearest trip fills the screen with its photo, and the other saved ones lie on a sheet under it,
+ *  the last used first. The photo takes all the room that a short list leaves. */
 export function TripList({ email, current, onOpen, onNew, onBack }: Props) {
   const [trips, setTrips] = useState<TripSummary[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -30,6 +33,7 @@ export function TripList({ email, current, onOpen, onNew, onBack }: Props) {
   const others = trips?.filter((trip) => trip !== next) ?? [];
   const past = others.filter((trip) => trip.return_date && trip.return_date < today);
   const planned = others.filter((trip) => !past.includes(trip));
+  const loading = !trips && !failed;
 
   useEffect(() => {
     listTrips().then(setTrips, () => setFailed(true));
@@ -37,11 +41,9 @@ export function TripList({ email, current, onOpen, onNew, onBack }: Props) {
 
   const group = (title: string, list: TripSummary[]) =>
     list.length > 0 && (
-      <section aria-label={title} className="mt-7 sm:mt-9">
-        <h2 className="mb-3 px-2 text-card font-semibold sm:mb-4.5 sm:px-0 sm:text-head">
-          {title}
-        </h2>
-        <ul className="grid gap-2 sm:grid-cols-[repeat(auto-fill,minmax(16.5rem,1fr))] sm:gap-x-5 sm:gap-y-7">
+      <section aria-label={title}>
+        <h2 className="mb-2 px-2 text-card font-semibold sm:mb-3.5 sm:px-0 sm:text-head">{title}</h2>
+        <ul className={GRID}>
           {list.map((trip) => (
             <SavedTrip
               key={trip.id}
@@ -56,102 +58,181 @@ export function TripList({ email, current, onOpen, onNew, onBack }: Props) {
     );
 
   return (
-    <div className="min-h-dvh pb-12">
-      <header className="flex items-center justify-between gap-2 px-4 pt-[max(0.875rem,env(safe-area-inset-top))] sm:px-7">
-        <Logo />
-        <nav className="flex items-center gap-2">
+    <div className="relative flex min-h-dvh flex-col bg-fill">
+      <header
+        className={`absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-2 pt-[max(0.875rem,env(safe-area-inset-top))] ${WIDTH}`}
+      >
+        {next || loading ? (
+          <h1 className={`${PILL} whitespace-nowrap`}>
+            <Logo size={30} name="Moje podróże" />
+          </h1>
+        ) : (
+          <span className={PILL}>
+            <Logo size={30} />
+          </span>
+        )}
+        <nav className="flex items-center gap-1.5 sm:gap-2">
           {onBack && (
-            <Button plain onClick={onBack} className="min-h-11! px-4.5! text-small max-sm:hidden">
+            <button type="button" onClick={onBack} className={`${ACTION} max-sm:hidden`}>
               Wróć do rozmowy
-            </Button>
+            </button>
           )}
-          <Button plain onClick={onNew} className="min-h-11! px-4.5! text-small max-sm:hidden">
+          <button type="button" onClick={onNew} className={`${ACTION} max-sm:hidden`}>
             <Icon name="plus" size={18} /> Nowa podróż
-          </Button>
+          </button>
           <IconButton
             icon="plus"
             label="Nowa podróż"
             onClick={onNew}
-            className="bg-fill sm:hidden"
+            className="glass sm:hidden"
           />
           {onBack && (
             <IconButton
               icon="close"
               label="Wróć do rozmowy"
               onClick={onBack}
-              className="bg-fill sm:hidden"
+              className="glass sm:hidden"
             />
           )}
-          <Account email={email} className="bg-fill" />
+          <Account email={email} className="glass" />
         </nav>
       </header>
-      <main className="mx-auto max-w-[79rem] px-3 pt-5 sm:px-7 sm:pt-6">
-        <h1 className="mb-4 px-2 text-price font-semibold sm:mb-5 sm:px-0 sm:text-[clamp(2.25rem,3vw,3.25rem)] sm:leading-[1.04] sm:tracking-[-0.045em]">
-          Moje podróże
-        </h1>
-        {failed && (
-          <p role="alert" className="flex w-fit gap-2 rounded-card bg-fill p-4.5">
-            <Icon name="warning" weight={2.2} className="mt-0.5" /> Nie mogę wczytać podróży.
-            Spróbuj za chwilę.
-          </p>
-        )}
-        {!trips && !failed && <LoadingTrips />}
-        {trips?.length === 0 && (
-          <div className="flex flex-col items-start gap-5 px-2 sm:px-0">
-            <p className="max-w-[34em] text-pretty text-soft">
-              Nie ma tu jeszcze żadnej podróży. Zapisują się same w trakcie rozmowy.
-            </p>
-            <Button onClick={onNew}>Zaplanuj pierwszą podróż</Button>
+      <main className="flex flex-1 flex-col">
+        <div
+          // The sheet covers its last 2rem, and the shade has to reach under the round corners.
+          className={`relative isolate flex min-h-[27rem] flex-1 flex-col justify-end pt-20 text-white sm:min-h-[max(19rem,54vh)] ${
+            others.length || loading ? "[--under:2rem]" : ""
+          }`}
+        >
+          {next && <NextTrip trip={next} today={today} onOpen={() => onOpen(next.id)} />}
+          {loading && <div className="absolute inset-0 -z-10 animate-wait bg-photo" />}
+          {!next && !loading && (
+            <Cover>
+              {failed ? (
+                <p role="alert" className="mt-2 flex gap-2 font-medium">
+                  <Icon name="warning" weight={2.2} className="mt-0.5" /> Nie mogę wczytać podróży.
+                  Spróbuj za chwilę.
+                </p>
+              ) : (
+                trips?.length === 0 && (
+                  <>
+                    <p className="mt-2 max-w-[30em] font-medium text-pretty">
+                      Nie ma tu jeszcze żadnej podróży. Zapisują się same w trakcie rozmowy.
+                    </p>
+                    <Button onClick={onNew} className="mt-5 text-ink outline-white max-sm:w-full">
+                      Zaplanuj pierwszą podróż
+                    </Button>
+                  </>
+                )
+              )}
+            </Cover>
+          )}
+        </div>
+        {(others.length > 0 || loading) && (
+          <div className="relative -mt-8 rounded-t-[2.25rem] bg-fill pt-6 pb-10 sm:pt-7">
+            <div className={`flex flex-col gap-8 sm:gap-9 ${WIDTH}`}>
+              {loading && <LoadingTrips />}
+              {group(next ? "Pozostałe" : "W trakcie planowania", planned)}
+              {group("Minione", past)}
+              <PhotoCredit photos={Object.values(photos)} className="px-2 text-muted sm:px-0" />
+            </div>
           </div>
         )}
-        {next && (
-          <NextTrip
-            trip={next}
-            today={today}
-            onOpen={() => onOpen(next.id)}
-            onPhoto={(photo) => setPhotos((before) => ({ ...before, [next.id]: photo }))}
-          />
-        )}
-        {group(next ? "Pozostałe" : "W trakcie planowania", planned)}
-        {group("Minione", past)}
-        <PhotoCredit
-          photos={unique(Object.values(photos))}
-          className="mt-10 px-2 text-muted sm:px-0"
-        />
       </main>
     </div>
   );
 }
 
-type TripProps = { trip: TripSummary; onOpen: () => void; onPhoto: (photo: PhotoData) => void };
+/** The header, the text on the photo and the list begin at the same line. */
+const WIDTH = "mx-auto w-full max-w-[110rem] px-3 sm:px-7";
+const GRID =
+  "grid gap-1 sm:grid-cols-[repeat(auto-fill,minmax(16.5rem,1fr))] sm:gap-x-5 sm:gap-y-7";
+const PILL = "glass rounded-full pr-3.5 pl-2 sm:pr-4.5 sm:pl-2.5";
+const ACTION =
+  "glass press flex min-h-11 items-center gap-2 rounded-full px-4.5 text-small font-semibold hover:bg-white";
+const BOTTOM = "pb-[calc(1.625rem+var(--under,0rem))]";
+/** Measured from where WIDTH begins, which on a very wide screen is not the edge of the window. */
+const LEFT_ONLY =
+  "[--start:max(0px,(100vw-110rem)/2)] sm:[--fade:linear-gradient(to_right,black_calc(var(--start)+34rem),rgb(0_0_0/0.3)_calc(var(--start)+60rem))]";
+const TITLE = "text-[clamp(2.75rem,4.5vw,5rem)] leading-[1.02] font-semibold tracking-[-0.045em]";
 
-function NextTrip({ trip, today, onOpen, onPhoto }: TripProps & { today: string }) {
+type NextProps = { trip: TripSummary; today: string; onOpen: () => void };
+
+function NextTrip({ trip, today, onOpen }: NextProps) {
   const photo = usePhoto(trip.destination);
+  const [start] = useState(photoOfTheDay);
+  const title = name(trip);
+  const long = title.length > LONG;
   return (
-    <section
-      aria-label="Najbliższa podróż"
-      className="relative isolate flex min-h-85 items-end overflow-hidden rounded-[2rem] text-white sm:min-h-105 sm:rounded-[2.25rem] lg:min-h-[clamp(16rem,38vh,28rem)]"
-    >
-      <div className="absolute inset-0 -z-10">
-        <Photo photo={photo} first sizes="(min-width: 79rem) 76rem, 100vw" onShow={onPhoto} />
+    <section aria-label="Najbliższa podróż">
+      <div className="absolute inset-0 -z-10 overflow-hidden">
+        {photo === null ? (
+          <StartPhoto photo={start} low />
+        ) : (
+          <Photo photo={photo} first sizes="100vw" />
+        )}
       </div>
-      <div
-        className={`flex w-full flex-wrap items-end justify-between gap-x-6 gap-y-3.5 px-4.5 pb-4.5 sm:px-8 sm:pb-8 ${photo ? "shade" : ""}`}
-      >
-        <div className="min-w-0">
-          <p className="text-small font-medium sm:text-body">{countdown(trip, today)}</p>
-          <h2 className="text-title font-semibold break-words">{name(trip)}</h2>
-          <p className="mt-1 text-small sm:text-body">{facts(trip)}</p>
+      <div className={`${BOTTOM} ${photo === undefined ? "" : "shade"} ${long ? "" : LEFT_ONLY}`}>
+        <div
+          className={`flex flex-wrap items-end justify-between gap-x-6 gap-y-4 max-sm:px-5 ${WIDTH}`}
+        >
+          <div className="min-w-0">
+            <h2
+              className={`break-words ${long ? "text-title font-semibold" : TITLE}`}
+            >
+              {title}
+            </h2>
+            <p className="mt-2 font-medium text-pretty">
+              {countdown(trip, today)}, {facts(trip)}
+            </p>
+          </div>
+          <div className="flex flex-col gap-2.5 max-sm:w-full sm:items-end">
+            {/* Or a photo of another place would pass for this one. */}
+            {photo === null && <StartPhotoCredit photo={start} className="max-sm:order-last" />}
+            <PhotoCredit
+              photos={[photo]}
+              className="max-sm:order-last sm:glass-dark sm:rounded-full sm:px-3.5 sm:py-1.5"
+            />
+            <Button onClick={onOpen} className="text-ink outline-white">
+              Otwórz podróż
+            </Button>
+          </div>
         </div>
-        <Button onClick={onOpen} className="text-ink outline-white max-sm:w-full">
-          Otwórz podróż
-        </Button>
       </div>
     </section>
   );
 }
 
-function SavedTrip({ trip, current, onOpen, onPhoto }: TripProps & { current: boolean }) {
+/** Longer titles are smaller and may need the shade on the whole photo. */
+const LONG = 16;
+
+/** With no trip ahead there is the photo from the start screen. */
+function Cover({ children }: { children: React.ReactNode }) {
+  const [photo] = useState(photoOfTheDay);
+  return (
+    <>
+      <div className="absolute inset-0 -z-10 overflow-hidden">
+        <StartPhoto photo={photo} low />
+      </div>
+      <div className={`shade ${BOTTOM} ${LEFT_ONLY}`}>
+        <div className={`relative max-sm:px-5 ${WIDTH}`}>
+          <h1 className={TITLE}>Moje podróże</h1>
+          {children}
+          <StartPhotoCredit photo={photo} className="absolute right-7 bottom-1 max-sm:hidden" />
+        </div>
+      </div>
+    </>
+  );
+}
+
+type SavedProps = {
+  trip: TripSummary;
+  current: boolean;
+  onOpen: () => void;
+  onPhoto: (photo: PhotoData) => void;
+};
+
+function SavedTrip({ trip, current, onOpen, onPhoto }: SavedProps) {
   const photo = usePhoto(trip.destination);
   return (
     <li>
@@ -159,20 +240,23 @@ function SavedTrip({ trip, current, onOpen, onPhoto }: TripProps & { current: bo
         type="button"
         onClick={onOpen}
         aria-current={current || undefined}
-        className="press flex w-full items-center gap-3.5 rounded-card p-2 text-left hover:bg-fill max-sm:min-h-23 sm:-m-2 sm:block sm:w-[calc(100%+1rem)]"
+        className="press flex w-full items-center gap-3.5 rounded-card p-2 text-left hover:bg-white max-sm:min-h-23 sm:-m-2 sm:block sm:w-[calc(100%+1rem)]"
       >
-        <span className="relative block size-19 shrink-0 overflow-hidden rounded-[1.25rem] sm:h-52 lg:h-40 sm:w-full sm:rounded-card">
+        <span className="relative block size-19 shrink-0 overflow-hidden rounded-[1.25rem] sm:h-52 sm:w-full lg:h-40">
           {photo === null ? (
-            <span className="grid size-full place-items-center bg-fill text-muted">
+            <span className="grid size-full place-items-center bg-[#e6e6ea] text-muted">
               <Icon name="pin" size={28} weight={1.6} />
             </span>
           ) : (
             <Photo photo={photo} sizes="(min-width: 40rem) 24rem, 5rem" onShow={onPhoto} />
           )}
         </span>
-        <span className="block min-w-0 flex-1 sm:mt-3.5 sm:px-1">
+        <span className="block min-w-0 flex-1 sm:mt-3 sm:px-1">
           <span className="line-clamp-2 font-semibold break-words sm:text-card">{name(trip)}</span>
-          <span className="block text-small text-soft sm:mt-0.5">{facts(trip)}</span>
+          <span className="block text-small text-soft sm:mt-0.5">
+            {facts(trip)}
+            {trip.chosen && ", wybrany wariant"}
+          </span>
           <span className="block text-note text-muted sm:text-small">
             {current ? "Otwarta teraz" : `Ostatnia zmiana: ${ago(trip.updated_at)}`}
           </span>
@@ -187,10 +271,10 @@ function LoadingTrips() {
   return (
     <div role="status" className="animate-wait">
       <span className="sr-only">Wczytuję podróże</span>
-      <div className="h-85 rounded-[2rem] bg-[#ececf0] sm:h-105 sm:rounded-[2.25rem] lg:h-[clamp(16rem,38vh,28rem)]" />
-      <div className="mt-9 grid gap-5 sm:grid-cols-3">
+      <div className="mb-3.5 h-7 w-44 rounded-lg bg-[#e6e6ea]" />
+      <div className={GRID}>
         {[1, 2, 3].map((card) => (
-          <div key={card} className="h-19 rounded-card bg-[#ececf0] sm:h-52 lg:h-40" />
+          <div key={card} className="h-19 rounded-[1.25rem] bg-[#e6e6ea] sm:h-52 lg:h-40" />
         ))}
       </div>
     </div>
@@ -200,9 +284,7 @@ function LoadingTrips() {
 function facts(trip: TripSummary): string {
   const { departure_date: start, return_date: end, people } = trip;
   const when = start && end ? days(start, end) : start ? `od ${day(start)}` : "Bez dat";
-  return [when, people && plural(people, "osoba", "osoby", "osób"), trip.chosen && "wybrany wariant"]
-    .filter(Boolean)
-    .join(", ");
+  return [when, people && plural(people, "osoba", "osoby", "osób")].filter(Boolean).join(", ");
 }
 
 const name = (trip: TripSummary) =>
@@ -221,6 +303,3 @@ function countdown(trip: TripSummary, today: string): string {
   if (left < 2) return left ? "Jutro" : "Dzisiaj";
   return `Za ${plural(left, "dzień", "dni", "dni")}`;
 }
-
-/** Two trips to one place have the same photo. */
-const unique = (photos: PhotoData[]) => [...new Map(photos.map((p) => [p.page, p])).values()];
