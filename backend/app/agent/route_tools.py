@@ -133,7 +133,8 @@ with nights on the way has come back once already. Its card then has a warning.
 stops. Never their home. Empty when they did not say it.
         ends_in: The stop the user said they want to go home from: Barcelona in "do Wenecji, a \
 powrót z Barcelony". Empty when they did not say it.
-        keep_order: true only when the user said in which order to see the towns.
+        keep_order: true only when the user named two or more of the stops and their order. Never \
+for the order you chose yourself.
     """
     brief = brief_of(runtime.state)
     if brief.needs_home and not brief.origins:

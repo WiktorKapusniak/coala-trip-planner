@@ -59,11 +59,15 @@ def sleep_on_the_way(state: dict[str, Any], brief: TripBrief, road: RoadOffer | 
         return None
     if not (nights := nights_on_the_way(brief, far.minutes)):
         return None  # The card of the straight way warns about the drive.
+    # "At least" two nights made the model add stops, and four of ten nights were left there.
+    away = _nights_away(brief)
+    left = f"the other {away - 2 * nights}" if away else "all the others"
     return (
         f"Not searched: {far.start} to {far.end} is {far.minutes // 60}h{far.minutes % 60:02} of "
-        f"driving, too much for one day. Call propose_routes with at least {nights} night(s) on "
-        "the way there and as many back, each in another town, so that no drive between two towns "
-        f"is over {TOO_LONG_DAY // 60} hours. Leave as many nights as possible at the destination."
+        f"driving, too much for one day. Call propose_routes with two routes that go there "
+        f"through different towns. In each: {nights} night(s) on the way there, {nights} on the "
+        f"way back, in the same towns if they fit, and {left} in {brief.destination}. No drive "
+        f"between two towns may be over {TOO_LONG_DAY // 60} hours."
     )
 
 
@@ -72,10 +76,14 @@ def nights_on_the_way(brief: TripBrief, minutes: int) -> int | None:
     # The way through a town is longer than the straight one, so not every day can be full. A
     # route has up to eight stops, so three there, three back and the destination.
     nights = min(max(minutes // GOOD_DAY, 1), 3)
-    away = brief.nights
-    if brief.departure_date and brief.return_date:
-        away = (brief.return_date - brief.departure_date).days
+    away = _nights_away(brief)
     return nights if away is None or away > 2 * nights else None
+
+
+def _nights_away(brief: TripBrief) -> int | None:
+    if brief.departure_date and brief.return_date:
+        return (brief.return_date - brief.departure_date).days
+    return brief.nights
 
 
 def had_a_choice(state: dict[str, Any]) -> bool:

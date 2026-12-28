@@ -110,6 +110,19 @@ def has_buttons(turn: Turn) -> str | None:
     return None if len(turn.view.get("answers", [])) > 1 else "no ready answers"
 
 
+def stays_in(town: str, nights: int) -> Check:
+    """Every route leaves enough time for the place they go to."""
+
+    def check(turn: Turn) -> str | None:
+        for card in (card for shown in turn.shown("routes") for card in shown["cards"]):
+            there = sum(s["nights"] for s in card["stops"] if s["city"].startswith(town))
+            if there < nights:
+                return f"a route has {there} nights in {town}, not {nights}"
+        return None
+
+    return check
+
+
 def routes_go(first: str, last: str) -> Check:
     """Every route starts and ends where the user said."""
 
@@ -263,9 +276,10 @@ TALKS = (
                 "Jedziemy własnym autem z Gdańska do Splitu od 10 do 20 lipca, 2 dorosłych i "
                 "dzieci 8 i 11 lat. Auto pali 7 litrów benzyny",
                 (
-                    # 18 hours of driving, so a night on the way.
+                    # 18 hours of driving, so two nights on the way there and two back.
                     note(transport="car", adults=2, children_ages=[8, 11]),
                     *ROUTES_FIRST,
+                    stays_in("Split", 6),
                 ),
             ),
         ),
