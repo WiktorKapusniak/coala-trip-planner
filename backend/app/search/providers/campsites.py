@@ -72,8 +72,12 @@ HIGH_SEASON = (7, 8)
 # A guess: there are no averages of such places, and those in German lists cost 9 to 25 EUR.
 STOPOVER = Decimal("0.5")
 STOPOVERS = re.compile(
-    r"\b(area (di )?sosta|sosta camper|stellplatz|wohnmobil\w*|aire|camper ?stop|parking)\b", re.I
+    r"\b(area (di )?sosta|sosta camper|(wohnmobil)?stellplatz|wohnmobil(park|hafen)\w*|camper ?stop"
+    r"|aires? (de )?(camping|services?|autocaravanas?)|[aá]rea (de )?autocaravanas?|parking)\b",
+    re.I,
 )
+# "Camping Aire Libre" is a full campsite, and "aire de camping-car" is not.
+FULL = re.compile(r"\bcamping(?![- ]?cars?\b)", re.I)
 RADIUS_KM = 30
 MOST = 20
 QUERY = (
@@ -152,10 +156,10 @@ class Campsites:
                 StayOffer(
                     **shared,
                     total_price=price(
-                        stopover=bool(STOPOVERS.search(site["nombre"])),
+                        stopover=_is_named_stopover(site["nombre"]),
                         least=_lowest(site.get("precio_desde")),
                     ),
-                    stopover=bool(STOPOVERS.search(site["nombre"])),
+                    stopover=_is_named_stopover(site["nombre"]),
                     provider=GUIDE,
                     seller="BuscaTuCamping",
                     url=site["url"],
@@ -264,7 +268,13 @@ def _lowest(text: str | None) -> Decimal | None:
 
 
 def _is_stopover(tags: dict[str, str]) -> bool:
-    return tags.get("tourism") == "caravan_site" or bool(STOPOVERS.search(tags["name"]))
+    if FULL.search(tags["name"]):
+        return False
+    return tags.get("tourism") == "caravan_site" or _is_named_stopover(tags["name"])
+
+
+def _is_named_stopover(name: str) -> bool:
+    return bool(STOPOVERS.search(name)) and not FULL.search(name)
 
 
 def _is_closed(tags: dict[str, str]) -> bool:

@@ -4,9 +4,10 @@ from decimal import Decimal
 
 import httpx
 import pytest
-from langchain_core.messages import AIMessage, ToolMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from app.agent.explorer import Area, explore
+from app.agent.plan_tools import was_named
 from app.agent.state import BriefChanges, Rejected
 from app.search.places import PlaceResolver
 from app.search.providers.base import PlaceError, ProviderError
@@ -295,14 +296,14 @@ async def test_model_does_not_choose_a_place_for_the_user(talk):  # noqa: F811
             call("update_trip_brief", changes={"origins": ["Warszawa"], "adults": 2}),
             call("check_destinations", treat=None, areas=[{"name": "Sicily"}], **look),
             call("show_destinations", picks=[{"number": "D1", "why": "Etna"}]),
-            call("update_trip_brief", changes={"destination": "Katania"}),
+            call("update_trip_brief", changes={"destination": "Katania", "budget": 4000}),
             AIMessage("Co wybierasz?"),
         ]
     )
     chat = talk(model, monthly_limit_per_user_usd=100, monthly_limit_usd=100)
     chat.service._engine = Explorer(FLIGHTS, STAYS)
     view = (await chat.say("gdzieś, gdzie ciepło, w maju"))[-1]["view"]
-    assert view["brief"]["destination"] is None
+    assert (view["brief"]["destination"], view["brief"]["budget"]) == (None, 4000)
     assert "has not chosen a place" in model.seen[-1][-1].text
 
 
@@ -319,6 +320,27 @@ async def test_town_picked_for_a_region_brings_up_routes(talk):  # noqa: F811
 
     assert "call propose_routes now" in await told("Katalonia, małe miasteczka")
     assert "propose_routes" not in await told("do Barcelony w maju")
+
+
+@pytest.mark.parametrize(
+    ("city", "said", "named"),
+    [
+        ("Malaga, Hiszpania", "Andaluzja, małe miasteczka", False),
+        ("Malaga, Hiszpania", "lecimy do Malagi", True),
+        ("Bari, Włochy", "bardzo tanio na południe Włoch", False),
+        ("Bari, Włochy", "tydzień w Bari", True),
+        ("Praga, Czechy", "weekend w Pradze", True),
+        ("Wiedeń, Austria", "do Wiednia pociągiem", True),
+        ("Madryt, Hiszpania", "w Madrycie", True),
+        ("Kopenhaga, Dania", "coś w Kopenhadze", True),
+        ("Kos, Grecja", "ile to kosztuje", False),
+        ("Kos, Grecja", "wyspa Kos", True),
+        ("Nowy Jork, USA", "do Nowego Jorku", True),
+    ],
+)
+def test_name_of_a_town_is_known_in_every_form(city, said, named):
+    message = HumanMessage(content=[{"type": "text", "text": said}])
+    assert was_named(city, [message]) is named
 
 
 async def test_card_of_a_place_warns_about_a_suspiciously_cheap_stay():

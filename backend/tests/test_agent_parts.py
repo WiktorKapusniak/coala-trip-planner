@@ -620,6 +620,9 @@ def test_change_between_two_airlines_is_at_their_own_risk():
     unsure = "MUC: przesiadka {}, sprawdź, czy to jeden bilet"
     assert warned("LOT", "Lufthansa", "kiwi") == [unsure.format("LOT i Lufthansa")]
     assert warned("Ryanair", "Ryanair") == [unsure.format("Ryanair")]
+    # Two companies of one group are not two strangers.
+    assert warned("Wizz Air", "Wizz Air Malta") == [unsure.format("Wizz Air i Wizz Air Malta")]
+    assert warned("Ryanair", "Buzz") == [unsure.format("Ryanair i Buzz")]
 
 
 def test_very_cheap_stay_is_worth_a_look():

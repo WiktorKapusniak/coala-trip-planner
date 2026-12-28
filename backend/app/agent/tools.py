@@ -18,7 +18,7 @@ from app.agent.finder import (
     OFFER_KEYS,
     Found,
     Pair,
-    best_left,
+    best_for,
     cheapest_stays,
     find_more_stays,
     find_offers,
@@ -115,12 +115,9 @@ async def update_trip_brief(changes: BriefChanges, runtime: Runtime) -> Command:
     """Write what the user said in the trip note. Send only the fields that change."""
     before = brief_of(runtime.state)
     card = latest_idea(runtime.state, changes.destination) if changes.destination else None
-    if changes.destination and not before.destination and just_shown(runtime.state):
-        return answer(
-            runtime,
-            "Not saved: the user has only now got the cards and has not chosen a place. Write "
-            "about them, ask which one appeals, and end your answer.",
-        )
+    too_early = changes.destination and not before.destination and just_shown(runtime.state)
+    if too_early:
+        changes, card = changes.model_copy(update={"destination": None}), None
     if changes.agreed and not was_said(changes.agreed, runtime.state["messages"]):
         changes.agreed = None
     try:
@@ -194,7 +191,12 @@ async def update_trip_brief(changes: BriefChanges, runtime: Runtime) -> Command:
             places.append("A tour with nights on the way does not fit a route, so it is gone.")
     note = after.model_dump_json(exclude_defaults=True)
     missing = after.missing()
-    if missing:
+    if too_early:
+        status = (
+            "The destination is NOT saved: the user has only now got the cards and has not chosen "
+            "a place. Write about them, ask which one appeals, and end your answer."
+        )
+    elif missing:
         status = f"Missing: {', '.join(missing)}."
     elif update.get("found", runtime.state.get("found")):
         status = "Nothing to search again: the current offers are still valid."
@@ -539,7 +541,7 @@ Nothing about the price or budget.
             if choice is None:
                 continue
             try:
-                best = best_left(kind, pairs, taken, brief)
+                best = best_for(kind, pairs, taken, brief)
                 if brief.route:
                     pair = _route_pair(kind, choice, offers, brief, best)
                 else:
@@ -743,6 +745,8 @@ def _check_standard(
     has = strengths(kind, pair, brief)
     lacks = [s for s in strengths(kind, best, brief) if s not in has]
     weaker = standard(kind, pair, brief) < standard(kind, best, brief)
+    if sum(s.stopover for s in pair.stays) > sum(s.stopover for s in best.stays):
+        weaker, lacks = True, [*lacks, "full campsites with showers"]
     if weaker and not _is_too_dear(best, pair, brief):
         numbers = {offer.id: number for number, offer in offers.items()}
         ids = " + ".join(numbers[o.id] for o in (best.flight, *best.stays) if o)

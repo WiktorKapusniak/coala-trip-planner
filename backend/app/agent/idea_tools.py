@@ -11,7 +11,7 @@ from app.agent.context import Runtime, answer
 from app.agent.explorer import MAX_CITIES, Area, Idea, explore, recheck
 from app.agent.period import When
 from app.agent.profile import load_profile
-from app.agent.school import lessons_lost
+from app.agent.school import lessons_lost, may_be_winter_break
 from app.agent.state import BriefChanges, TripBrief, brief_of, searched_part
 from app.search.places import plain
 from app.search.providers.base import ProviderError
@@ -284,7 +284,11 @@ def _line(idea: Idea, trip: TripBrief) -> str:
     if (budget := trip.total_budget()) and idea.total_price > budget:
         parts.append("OVER budget")
     if lost := lessons_lost(idea.departure, idea.back, trip.children_ages):
-        parts.append(f"SCHOOL TIME, about {lost} days of lessons lost")
+        winter = may_be_winter_break(idea.departure, idea.back)
+        parts.append(
+            f"SCHOOL TIME, about {lost} days of lessons lost"
+            + (" unless it is the winter break of their region" if winter else "")
+        )
     if idea.cautions:
         parts.append(f"the card warns: {'; '.join(idea.cautions)}")
     return " | ".join(parts)

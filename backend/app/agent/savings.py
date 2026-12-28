@@ -158,10 +158,6 @@ async def find_savings(
     best = {kind: found for kind, changes in answers.items() if (found := _best(now, changes))}
     budget, now_lost = trip.total_budget(), _lessons(now.trip)
     cards = [_saving(now, change, budget) for change in best.values()]
-    # The cheapest days are often in school time. A family sees them next to those in the holidays.
-    cheapest = max(_worth(now, answers.get("when")), key=partial(_saved, now), default=None)
-    if cheapest and cheapest is not best["when"]:
-        cards.append(_saving(now, cheapest, budget))
     if budget and len(best) > 1 and all(card.over_budget for card in cards):
         report("Liczę te zmiany razem")
         together = await _in_time(search.together(best))
@@ -169,6 +165,11 @@ async def find_savings(
             card = _saving(now, change, budget)
             if card.saved >= max(c.saved for c in cards) + WORTH:
                 cards.append(card)
+    # The cheapest days are often in school time. A family sees them next to those in the holidays.
+    # Added last, so that cheap school days do not hide what the other changes give together.
+    cheapest = max(_worth(now, answers.get("when")), key=partial(_saved, now), default=None)
+    if cheapest and cheapest is not best["when"]:
+        cards.append(_saving(now, cheapest, budget))
     return Savings(
         people=trip.adults + len(trip.children_ages),
         budget=budget,

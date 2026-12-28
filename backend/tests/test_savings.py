@@ -275,6 +275,11 @@ async def test_family_sees_the_holidays_next_to_cheaper_school_days():
         line.split(" | ")[1][:10]: line for line in _describe(found).splitlines() if " | " in line
     }
     assert "NO LESSONS LOST" in told[str(august)] and "SCHOOL TIME" in told[str(START)]
+    # School days within the budget do not hide what the other changes give together.
+    found = await savings(engine, family.model_copy(update={"budget": 3200}))
+    assert found.cards[-1].over_budget is None and found.cards[-1].lessons_lost == 5
+    [together] = [c for c in found.cards if len(c.kinds) > 1]
+    assert (together.departure, together.lessons_lost) == (august, 0)
     # Without children the cheapest time is enough.
     found = await savings(engine, CITY.model_copy(update=july))
     [card] = [c for c in found.cards if c.kinds == ["when"]]

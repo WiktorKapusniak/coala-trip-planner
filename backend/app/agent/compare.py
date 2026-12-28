@@ -25,7 +25,16 @@ LOW_RATING = 7
 # PLN for a person and a night. A bed for less is more often a mistake of the source.
 ONE_BED = 40
 # Airlines that sell no change between two flights, so each flight is a ticket of its own.
-ALONE = ("ryanair", "buzz", "wizz", "easyjet", "jet2", "volotea")
+# The names under which they fly, by the group.
+ALONE = {
+    "ryanair": "ryanair",
+    "buzz": "ryanair",
+    "lauda": "ryanair",
+    "wizz": "wizz",
+    "easyjet": "easyjet",
+    "jet2": "jet2",
+    "volotea": "volotea",
+}
 # They have to be at the airport two hours earlier, and there is hardly any transport before six.
 EARLY_RETURN = time(8)
 SEATS = 5
@@ -129,16 +138,20 @@ def own_changes(flight: FlightOffer) -> list[str]:
     bags have to be checked in again. No source says it, but the airlines do."""
     found = []
     for a, b in chain(pairwise(flight.outbound), pairwise(flight.inbound)):
-        alone = [any(name in s.carrier.lower() for name in ALONE) for s in (a, b)]
-        if a.carrier != b.carrier and any(alone):
+        one, other = _low_cost(a.carrier), _low_cost(b.carrier)
+        if one != other:
             found.append(
                 f"{a.to_airport}: przesiadka na własne ryzyko, {a.carrier} i {b.carrier} to osobne "
                 "bilety"
             )
-        elif all(alone) or (a.carrier != b.carrier and "kiwi" in flight.provider):
+        elif one or (a.carrier != b.carrier and "kiwi" in flight.provider):
             both = a.carrier if a.carrier == b.carrier else f"{a.carrier} i {b.carrier}"
             found.append(f"{a.to_airport}: przesiadka {both}, sprawdź, czy to jeden bilet")
     return found
+
+
+def _low_cost(carrier: str) -> str | None:
+    return next((group for name, group in ALONE.items() if name in carrier.lower()), None)
 
 
 def _hire_cautions(hire: HireOffer) -> list[str]:

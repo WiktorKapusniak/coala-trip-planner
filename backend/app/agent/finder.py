@@ -676,6 +676,13 @@ def suggest(pairs: list[Pair], brief: TripBrief) -> dict[str, Pair]:
     return chosen
 
 
+def best_for(kind: str, pairs: list[Pair], taken: list[Pair], brief: TripBrief) -> Pair | None:
+    """What a card of this kind is measured by. `taken` starts with the cheapest pair."""
+    if brief.transport == "camper" and (best := _better_campsites(pairs, taken[0]).get(kind)):
+        return best
+    return best_left(kind, pairs, taken, brief)
+
+
 def _better_campsites(pairs: list[Pair], cheapest: Pair) -> dict[str, Pair]:
     """Nobody rates campsites here, so the kind of the place and its stars have to say enough."""
     found = {}

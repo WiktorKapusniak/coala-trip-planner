@@ -9,15 +9,16 @@ from langchain_core.messages import AIMessage, ToolMessage
 
 from app.agent.compare import cautions, gains
 from app.agent.explorer import explore
-from app.agent.finder import Pair, find_offers, suggest
+from app.agent.finder import Pair, best_for, find_offers, suggest
 from app.agent.road import HIGH_SEASON, LOW_SEASON, road_query, usual_hire
 from app.agent.route_finder import find_route_offers
 from app.agent.route_plan import ride_item
 from app.agent.savings import find_savings
 from app.agent.state import BriefChanges, Camper, TripBrief, searched_part
+from app.agent.tools import _check_standard
 from app.search.places import Place
 from app.search.providers.base import ProviderError
-from app.search.providers.campsites import Campsites
+from app.search.providers.campsites import Campsites, _is_named_stopover
 from app.search.providers.openvan import OpenVan
 from app.search.schemas import RideOffer, StayOffer, StayQuery, StayResults
 from tests.test_agent_parts import END, START, FakeEngine, stay
@@ -152,6 +153,41 @@ def test_camper_gets_variants_by_the_kind_of_the_campsite():
     assert [pair.stay for pair in chosen.values()] == [lot, plain, starred]
     assert gains(chosen["sensible"], chosen["cheapest"]) == ["kemping z zapleczem zamiast postoju"]
     assert list(suggest([Pair(None, plain)], TRIP)) == ["cheapest"]
+
+
+@pytest.mark.parametrize(
+    ("name", "stopover"),
+    [
+        ("Camping Aire Libre", False),
+        ("Camping- und Wohnmobilpark Seeblick", False),
+        ("Aire de camping-car de Nice", True),
+        ("Aire de services", True),
+        ("Wohnmobilstellplatz am Hafen", True),
+        ("Area sosta camper Venezia", True),
+        ("Área de autocaravanas", True),
+        ("El aire de la montaña", False),
+    ],
+)
+def test_stopover_is_told_by_its_name(name, stopover):
+    assert _is_named_stopover(name) is stopover
+
+
+def test_better_camper_cards_are_not_stopovers():
+    """The model may leave the stays out, and then the code took the second cheapest ones."""
+
+    def site(price, **more):
+        return stay(price, 0).model_copy(
+            update={"stay_type": "campsite", "rating": None, "stars": None} | more
+        )
+
+    cheap, next_one, full = (
+        Pair(None, s) for s in (site(300, stopover=True), site(320, stopover=True), site(600))
+    )
+    best = best_for("sensible", [cheap, next_one, full], [cheap], TRIP)
+    assert best is full
+    offers = {"S1": next_one.stay, "S2": full.stay}
+    with pytest.raises(ValueError, match="showers"):
+        _check_standard("sensible", next_one, best, offers, TRIP)
 
 
 async def test_silent_guide_leaves_the_map():
