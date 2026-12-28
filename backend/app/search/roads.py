@@ -1,6 +1,7 @@
 """What a whole trip by car costs: the fuel, the motorways and the vignettes."""
 
 import asyncio
+import logging
 import re
 from collections import Counter
 from collections.abc import Iterable, Sequence
@@ -8,11 +9,13 @@ from datetime import date, timedelta
 from decimal import Decimal
 from itertools import pairwise
 
+from app.search.airports import located
 from app.search.places import Place, PlaceResolver
 from app.search.providers.base import ProviderError
 from app.search.providers.nbp import Rates
 from app.search.providers.openvan import NAME, PAGE, SELLER, OpenVan, Toll, Tolls, Vignette
 from app.search.schemas import RoadFee, RoadLeg, RoadOffer, RoadQuery, Vehicle
+from app.search.towns import Halts, on_the_way
 
 COUNTRIES = {
     "AD": "Andora",
@@ -64,6 +67,12 @@ COUNTRIES = {
 GROSZ = Decimal("0.01")
 # Minutes of driving that are enough for one day.
 LONG_DAY = 9 * 60
+# The towns on the way are only a help, so nobody waits long for them.
+HALTS_SECONDS = 12
+# Nobody should be sent through these on the way somewhere else.
+AVOIDED = {"BY": "Belarus", "RU": "Russia", "UA": "Ukraine"}
+
+log = logging.getLogger(__name__)
 
 
 class RoadSearch:
@@ -114,6 +123,37 @@ class RoadSearch:
             fees_missing=any(t.partial for t in tolls),
             unchecked=_names(code for t in tolls for code in t.unchecked),
         )
+
+    async def halts(self, road: RoadOffer, leg: RoadLeg, nights: int, count: int) -> list[Halts]:
+        """Up to `count` rows of towns that divide a long drive, the best first. Each asks OpenVan
+        about every part of it, and one that is not known in time is left out. Raises ProviderError
+        when none is known."""
+        start, end = [await self._places.resolve(town) for town in (leg.start, leg.end)]
+
+        async def drives(towns: tuple[Place, ...]) -> Halts:
+            ways = pairwise([start, *towns, end])
+            found = await asyncio.gather(
+                *(self._source.drive(a, b, road.fuel, road.consumption) for a, b in ways)
+            )
+            names = [f"{town.name}, {town.country}" for town in towns]
+            crossed = {AVOIDED.get(code) for drive in found for code in drive.countries} - {None}
+            if crossed - {start.country, end.country}:
+                raise ProviderError(f"Droga prowadzi przez {crossed}")
+            return Halts(names, [drive.minutes for drive in found])
+
+        rows = on_the_way(located(start), located(end), nights, count)
+        answers = await asyncio.gather(
+            *(asyncio.wait_for(drives(row), HALTS_SECONDS) for row in rows), return_exceptions=True
+        )
+        for row, answer in zip(rows, answers, strict=True):
+            if isinstance(answer, ProviderError | TimeoutError):
+                log.warning("No way through %s: %r", [town.name for town in row], answer)
+            elif isinstance(answer, BaseException):
+                raise answer
+        known = [answer for answer in answers if isinstance(answer, Halts)]
+        if rows and not known:
+            raise ProviderError("Nie udało się sprawdzić drogi przez żadne z miast") from answers[0]
+        return known
 
     async def _tolls(self, start: Place, end: Place, vehicle: Vehicle) -> Tolls:
         try:

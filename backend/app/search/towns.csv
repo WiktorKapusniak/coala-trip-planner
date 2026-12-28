@@ -1,0 +1,860 @@
+name,country,latitude,longitude,population
+Tirana,Albania,41.327,19.819,418495
+Durrës,Albania,41.324,19.455,195920
+Vlorë,Albania,40.47,19.484,115261
+Elbasan,Albania,41.111,20.082,100903
+Shkodër,Albania,42.068,19.513,95553
+Lushnjë,Albania,40.942,19.705,63135
+Berat,Albania,40.706,19.952,62232
+Vienna,Austria,48.208,16.372,1691468
+Graz,Austria,47.067,15.442,303270
+Linz,Austria,48.306,14.286,214272
+Salzburg,Austria,47.799,13.044,157834
+Innsbruck,Austria,47.263,11.395,132493
+Klagenfurt am Wörthersee,Austria,46.625,14.305,100316
+Sarajevo,Bosnia and Herzegovina,43.849,18.356,696731
+Banja Luka,Bosnia and Herzegovina,44.779,17.206,221106
+Zenica,Bosnia and Herzegovina,44.202,17.904,164423
+Tuzla,Bosnia and Herzegovina,44.538,18.667,142486
+Mostar,Bosnia and Herzegovina,43.343,17.808,104518
+Bihać,Bosnia and Herzegovina,44.817,15.871,75641
+Brussels,Belgium,50.85,4.349,1019022
+Antwerp,Belgium,51.22,4.4,529247
+Gent,Belgium,51.05,3.717,265086
+Charleroi,Belgium,50.411,4.444,200132
+Liège,Belgium,50.634,5.567,195278
+Brugge,Belgium,51.209,3.224,118509
+Namur,Belgium,50.467,4.867,110939
+Mons,Belgium,50.454,3.952,95299
+Hasselt,Belgium,50.931,5.338,77651
+Kortrijk,Belgium,50.828,3.265,73879
+Ostend,Belgium,51.216,2.927,69011
+Genk,Belgium,50.965,5.501,63666
+Sofia,Bulgaria,42.698,23.324,1152556
+Plovdiv,Bulgaria,42.154,24.75,329489
+Varna,Bulgaria,43.219,27.91,318737
+Burgas,Bulgaria,42.507,27.469,210646
+Stara Zagora,Bulgaria,42.432,25.643,121582
+Ruse,Bulgaria,43.849,25.953,121168
+Pleven,Bulgaria,43.418,24.617,90209
+Sliven,Bulgaria,42.686,26.326,83740
+Pernik,Bulgaria,42.597,23.033,82467
+Shumen,Bulgaria,43.271,26.923,72342
+Dobrich,Bulgaria,43.565,27.831,69434
+Blagoevgrad,Bulgaria,42.015,23.098,67810
+Haskovo,Bulgaria,41.934,25.556,64564
+Yambol,Bulgaria,42.482,26.5,63656
+Zürich,Switzerland,47.367,8.55,415367
+Geneva,Switzerland,46.202,6.146,201741
+Basel,Switzerland,47.558,7.573,177595
+Lausanne,Switzerland,46.516,6.633,139111
+Bern,Switzerland,46.948,7.447,121631
+Luzern,Switzerland,47.05,8.306,81691
+Sankt Gallen,Switzerland,47.424,9.375,75833
+Lugano,Switzerland,46.01,8.96,63185
+Prague,Czechia,50.088,14.421,1165581
+Brno,Czechia,49.195,16.608,404296
+Ostrava,Czechia,49.835,18.282,280853
+Pilsen,Czechia,49.747,13.378,187863
+Liberec,Czechia,50.767,15.056,102951
+Olomouc,Czechia,49.596,17.252,99496
+České Budějovice,Czechia,48.974,14.474,93426
+Hradec Králové,Czechia,50.209,15.833,90596
+Ústí nad Labem,Czechia,50.661,14.032,90378
+Pardubice,Czechia,50.041,15.777,88520
+Zlín,Czechia,49.226,17.671,72973
+Most,Czechia,50.503,13.636,63474
+Berlin,Germany,52.524,13.411,3426354
+Hamburg,Germany,53.551,9.993,1973896
+Munich,Germany,48.137,11.575,1505005
+Köln,Germany,50.933,6.95,1024621
+Frankfurt am Main,Germany,50.116,8.684,650000
+Düsseldorf,Germany,51.223,6.779,618685
+Stuttgart,Germany,48.782,9.177,612663
+Essen,Germany,51.457,7.012,593085
+Dortmund,Germany,51.515,7.466,588462
+Dresden,Germany,51.051,13.738,564904
+Bremen,Germany,53.076,8.807,546501
+Nuremberg,Germany,49.454,11.078,515543
+Hannover,Germany,52.371,9.733,515140
+Leipzig,Germany,51.34,12.371,504971
+Duisburg,Germany,51.432,6.765,504358
+Bochum,Germany,51.482,7.216,385729
+Wuppertal,Germany,51.256,7.148,360797
+Bielefeld,Germany,52.033,8.533,331906
+Münster,Germany,51.962,7.626,308258
+Mannheim,Germany,49.489,8.467,307960
+Augsburg,Germany,48.372,10.899,301105
+Wiesbaden,Germany,50.086,8.244,288850
+Karlsruhe,Germany,49.009,8.404,283799
+Aachen,Germany,50.777,6.083,265208
+Kiel,Germany,54.321,10.135,252668
+Chemnitz,Germany,50.836,12.929,247220
+Braunschweig,Germany,52.266,10.527,244715
+Magdeburg,Germany,52.131,11.632,244329
+Halle (Saale),Germany,51.482,11.979,237865
+Freiburg,Germany,47.996,7.852,237460
+Mainz,Germany,49.982,8.28,222889
+Erfurt,Germany,50.977,11.035,218793
+Lübeck,Germany,53.869,10.687,212207
+Rostock,Germany,54.089,12.14,198293
+Kassel,Germany,51.317,9.5,197230
+Potsdam,Germany,52.399,13.066,184754
+Saarbrücken,Germany,49.233,7.01,182971
+Hamm,Germany,51.68,7.821,178967
+Darmstadt,Germany,49.872,8.65,167029
+Osnabrück,Germany,52.274,8.051,166462
+Ludwigshafen am Rhein,Germany,49.481,8.446,163196
+Oldenburg,Germany,53.14,8.215,159218
+Regensburg,Germany,49.015,12.102,151389
+Paderborn,Germany,51.719,8.754,142161
+Würzburg,Germany,49.794,9.951,133731
+Wolfsburg,Germany,52.424,10.776,123064
+Göttingen,Germany,51.534,9.932,122149
+Heilbronn,Germany,49.14,9.221,120733
+Ingolstadt,Germany,48.765,11.424,120658
+Ulm,Germany,48.398,9.992,120451
+Pforzheim,Germany,48.884,8.699,119313
+Bremerhaven,Germany,53.554,8.576,118610
+Reutlingen,Germany,48.491,9.204,112627
+Koblenz,Germany,50.354,7.579,107319
+Siegen,Germany,50.875,8.024,107242
+Jena,Germany,50.929,11.59,104712
+Gera,Germany,50.88,12.082,104659
+Hildesheim,Germany,52.151,9.951,103052
+Trier,Germany,49.756,6.639,100129
+Zwickau,Germany,50.727,12.488,98796
+Kaiserslautern,Germany,49.443,7.772,98732
+Schwerin,Germany,53.629,11.413,96641
+Düren,Germany,50.804,6.493,93440
+Tübingen,Germany,48.523,9.052,92322
+Gießen,Germany,50.587,8.676,89179
+Flensburg,Germany,54.788,9.437,85838
+Cottbus,Germany,51.758,14.329,84754
+Wilhelmshaven,Germany,53.548,8.104,84393
+Minden,Germany,52.29,8.915,82879
+Villingen-Schwenningen,Germany,48.062,8.494,81770
+Konstanz,Germany,47.66,9.176,81275
+Neumünster,Germany,54.074,9.985,80196
+Lüdenscheid,Germany,51.22,7.627,79386
+Marburg an der Lahn,Germany,50.809,8.771,78895
+Rheine,Germany,52.282,7.441,76491
+Viersen,Germany,51.254,6.394,76153
+Arnsberg,Germany,51.383,8.083,74879
+Bocholt,Germany,51.839,6.615,73943
+Detmold,Germany,51.939,8.873,73680
+Bayreuth,Germany,49.948,11.579,72940
+Landshut,Germany,48.53,12.162,71863
+Lüneburg,Germany,53.251,10.415,71260
+Celle,Germany,52.623,10.08,71010
+Bamberg,Germany,49.899,10.901,70047
+Aschaffenburg,Germany,49.977,9.152,68551
+Neubrandenburg,Germany,53.557,13.261,68082
+Dessau,Germany,51.839,12.246,67747
+Lippstadt,Germany,51.674,8.345,67219
+Aalen,Germany,48.838,10.093,67085
+Neuwied,Germany,50.434,7.471,66805
+Plauen,Germany,50.497,12.138,66412
+Fulda,Germany,50.552,9.675,63760
+Wesel,Germany,51.667,6.62,61685
+Kempten (Allgäu),Germany,47.727,10.314,61399
+Schwäbisch Gmünd,Germany,48.799,9.798,61216
+Rosenheim,Germany,47.856,12.122,60167
+Copenhagen,Denmark,55.676,12.566,1153615
+Århus,Denmark,56.157,10.211,285273
+Odense,Denmark,55.396,10.388,180863
+Aalborg,Denmark,57.048,9.919,142937
+Esbjerg,Denmark,55.47,8.452,71698
+Randers,Denmark,56.461,10.036,62802
+Kolding,Denmark,55.49,9.472,61638
+Horsens,Denmark,55.861,9.85,61074
+Vejle,Denmark,55.709,9.536,60231
+Tallinn,Estonia,59.437,24.754,394024
+Tartu,Estonia,58.381,26.725,91407
+Madrid,Spain,40.416,-3.703,3255944
+Barcelona,Spain,41.389,2.159,1686208
+Valencia,Spain,39.474,-0.38,824340
+Zaragoza,Spain,41.656,-0.877,686986
+Sevilla,Spain,37.383,-5.973,686741
+Málaga,Spain,36.72,-4.42,592346
+Murcia,Spain,37.987,-1.13,471982
+Palma,Spain,39.569,2.65,438234
+Alicante,Spain,38.345,-0.481,348901
+Bilbao,Spain,43.263,-2.925,347342
+Córdoba,Spain,37.892,-4.773,325708
+Valladolid,Spain,41.655,-4.724,300618
+Vigo,Spain,42.233,-8.723,293642
+Gijón,Spain,43.536,-5.662,271780
+Vitoria-Gasteiz,Spain,42.85,-2.673,257407
+A Coruña,Spain,43.371,-8.396,250438
+Elche,Spain,38.262,-0.701,234765
+Granada,Spain,37.188,-3.607,233532
+Oviedo,Spain,43.36,-5.845,220027
+Cartagena,Spain,37.602,-0.984,213943
+Jerez de la Frontera,Spain,36.686,-6.136,212879
+Pamplona,Spain,42.817,-1.643,208243
+Almería,Spain,36.838,-2.46,196851
+Alcalá de Henares,Spain,40.482,-3.36,193751
+San Sebastián,Spain,43.313,-1.975,185357
+Castelló de la Plana,Spain,39.986,-0.049,183711
+Burgos,Spain,42.341,-3.702,176418
+Santander,Spain,43.466,-3.805,173635
+Albacete,Spain,38.994,-1.856,173050
+Marbella,Spain,36.515,-4.886,156295
+Logroño,Spain,42.466,-2.451,151164
+Badajoz,Spain,38.878,-6.971,150530
+Salamanca,Spain,40.969,-5.664,144825
+Huelva,Spain,37.266,-6.94,144258
+Tarragona,Spain,41.119,1.245,141542
+Lleida,Spain,41.617,0.622,140797
+Mataró,Spain,41.542,2.445,126988
+León,Spain,42.6,-5.57,124772
+Algeciras,Spain,36.133,-5.451,121414
+Cadiz,Spain,36.527,-6.289,116979
+Jaén,Spain,37.769,-3.79,113457
+Ourense,Spain,42.337,-7.864,105233
+Reus,Spain,41.156,1.107,103477
+Girona,Spain,41.983,2.825,100266
+Santiago de Compostela,Spain,42.881,-8.546,99536
+Lugo,Spain,43.01,-7.556,98025
+Cáceres,Spain,39.476,-6.372,96068
+Lorca,Spain,37.671,-1.702,93079
+Talavera de la Reina,Spain,39.963,-4.831,88856
+Toledo,Spain,39.858,-4.023,86526
+Melilla,Spain,35.294,-2.938,85985
+El Ejido,Spain,36.776,-2.815,84710
+Chiclana de la Frontera,Spain,36.42,-6.144,83831
+Ceuta,Spain,35.889,-5.32,83179
+Torrevieja,Spain,37.979,-0.682,82599
+Palencia,Spain,42.01,-4.524,78629
+Manresa,Spain,41.728,1.824,76250
+Valdemoro,Spain,40.191,-3.679,74745
+Ciudad Real,Spain,38.986,-3.929,74743
+Vélez-Málaga,Spain,36.781,-4.103,74190
+Gandia,Spain,38.967,-0.183,73829
+Benidorm,Spain,38.538,-0.131,70450
+Ponferrada,Spain,42.547,-6.596,68736
+Campiña,Spain,38.219,-2.981,67904
+Estepona,Spain,36.428,-5.146,67012
+Sagunto,Spain,39.683,-0.267,66070
+Vilanova i la Geltrú,Spain,41.224,1.725,65890
+La Línea de la Concepción,Spain,36.168,-5.348,64595
+Collado-Villalba,Spain,40.635,-4.005,63074
+Zamora,Spain,41.506,-5.745,61827
+Alcoy,Spain,38.705,-0.474,61552
+Motril,Spain,36.751,-3.518,60592
+Helsinki,Finland,60.17,24.935,658864
+Tampere,Finland,61.499,23.787,260646
+Oulu,Finland,65.012,25.468,216066
+Turku,Finland,60.451,22.269,206655
+Jyväskylä,Finland,62.241,25.721,148744
+Kuopio,Finland,62.892,27.677,125462
+Lahti,Finland,60.983,25.662,121622
+Pori,Finland,61.481,21.785,83157
+Joensuu,Finland,62.601,29.763,78398
+Kouvola,Finland,60.867,26.7,78094
+Lappeenranta,Finland,61.059,28.189,72909
+Vaasa,Finland,63.096,21.616,69819
+Hämeenlinna,Finland,60.996,24.464,68473
+Seinäjoki,Finland,62.794,22.828,66848
+Rovaniemi,Finland,66.499,25.689,65670
+Paris,France,48.853,2.349,2138551
+Marseille,France,43.297,5.381,877215
+Lyon,France,45.749,4.848,520774
+Toulouse,France,43.604,1.444,511684
+Nice,France,43.703,7.266,342669
+Nantes,France,47.217,-1.553,325070
+Strasbourg,France,48.584,7.746,274845
+Bordeaux,France,44.841,-0.58,265328
+Montpellier,France,43.611,3.876,248252
+Lille,France,50.634,3.055,238695
+Rennes,France,48.111,-1.674,227830
+Reims,France,49.265,4.029,196565
+Le Havre,France,49.493,0.108,185972
+Cergy-Pontoise,France,49.039,2.078,183430
+Saint-Étienne,France,45.434,4.39,176280
+Toulon,France,43.124,5.928,168701
+Angers,France,47.472,-0.552,168279
+Dijon,France,47.313,5.014,159941
+Grenoble,France,45.179,5.715,158552
+Nîmes,France,43.837,4.358,148236
+Clermont-Ferrand,France,45.78,3.087,147865
+Aix-en-Provence,France,43.528,5.45,146821
+Saint-Quentin-en-Yvelines,France,48.772,2.019,146598
+Brest,France,48.39,-4.486,144899
+Le Mans,France,48.002,0.203,144515
+Amiens,France,49.9,2.3,143086
+Tours,France,47.395,0.704,141621
+Limoges,France,45.834,1.248,141176
+Besançon,France,47.249,6.018,128426
+Metz,France,49.119,6.173,123914
+Orléans,France,47.902,1.904,116344
+Rouen,France,49.443,1.099,116331
+Mulhouse,France,47.752,7.329,111430
+Perpignan,France,42.698,2.895,110706
+Caen,France,49.186,-0.359,110624
+Nancy,France,48.684,6.185,105058
+Avignon,France,43.948,4.809,89769
+Dunkirk,France,51.034,2.377,86263
+Poitiers,France,46.583,0.343,85960
+Pau,France,43.311,-0.356,82697
+La Rochelle,France,46.163,-1.152,76810
+Cannes,France,43.551,7.013,74545
+Calais,France,50.952,1.856,74433
+Béziers,France,43.341,3.214,74081
+Bourges,France,47.083,2.4,67987
+Saint-Nazaire,France,47.275,-2.218,67054
+Colmar,France,48.081,7.356,65405
+Valence,France,44.926,4.91,63864
+Quimper,France,47.996,-4.098,63849
+Chambéry,France,45.566,5.921,61640
+Troyes,France,48.301,4.085,60785
+London,United Kingdom,51.509,-0.126,8961989
+Birmingham,United Kingdom,52.481,-1.9,1157603
+Glasgow,United Kingdom,55.865,-4.258,626410
+Manchester,United Kingdom,53.481,-2.237,568996
+Sheffield,United Kingdom,53.383,-1.466,556500
+Leeds,United Kingdom,53.796,-1.548,536280
+Edinburgh,United Kingdom,55.952,-3.196,514990
+Liverpool,United Kingdom,53.411,-2.978,496770
+Bristol,United Kingdom,51.455,-2.597,479024
+Cardiff,United Kingdom,51.48,-3.18,372089
+Leicester,United Kingdom,52.639,-1.132,368600
+Bradford,United Kingdom,53.794,-1.752,366187
+Belfast,United Kingdom,54.597,-5.925,348005
+Coventry,United Kingdom,52.407,-1.512,345324
+Birkenhead,United Kingdom,53.393,-3.015,325264
+Nottingham,United Kingdom,52.954,-1.15,323632
+Reading,United Kingdom,51.456,-0.971,318014
+Kingston upon Hull,United Kingdom,53.745,-0.335,314018
+Preston,United Kingdom,53.763,-2.705,313332
+Swansea,United Kingdom,51.621,-3.943,300352
+Newcastle upon Tyne,United Kingdom,54.973,-1.614,300125
+Southend-on-Sea,United Kingdom,51.538,0.714,295310
+Brighton,United Kingdom,50.828,-0.139,283870
+Derby,United Kingdom,52.923,-1.477,270468
+Southampton,United Kingdom,50.904,-1.404,269781
+Plymouth,United Kingdom,50.372,-4.143,260203
+Stoke-on-Trent,United Kingdom,53.004,-2.185,258366
+Milton Keynes,United Kingdom,52.042,-0.756,256385
+Northampton,United Kingdom,52.25,-0.883,245899
+Luton,United Kingdom,51.88,-0.417,225262
+Portsmouth,United Kingdom,50.799,-1.091,208100
+Swindon,United Kingdom,51.558,-1.781,201669
+Aberdeen,United Kingdom,57.144,-2.098,198590
+Ipswich,United Kingdom,52.059,1.155,178835
+Wigan,United Kingdom,53.543,-2.637,175405
+Mansfield,United Kingdom,53.133,-1.2,171958
+Sunderland,United Kingdom,54.905,-1.382,170134
+Slough,United Kingdom,51.509,-0.595,164793
+Bournemouth,United Kingdom,50.72,-1.879,163600
+Peterborough,United Kingdom,52.574,-0.248,163379
+Oxford,United Kingdom,51.752,-1.256,162100
+York,United Kingdom,53.958,-1.083,156135
+Telford,United Kingdom,52.677,-2.449,155570
+Poole,United Kingdom,50.714,-1.985,151500
+Burnley,United Kingdom,53.8,-2.233,149422
+Dundee,United Kingdom,56.469,-2.975,148210
+Cambridge,United Kingdom,52.2,0.117,145674
+Norwich,United Kingdom,52.628,1.298,143135
+Middlesbrough,United Kingdom,54.576,-1.235,142707
+Gloucester,United Kingdom,51.866,-2.243,132416
+Exeter,United Kingdom,50.724,-3.528,130709
+Colchester,United Kingdom,51.889,0.904,130245
+Saint Peters,United Kingdom,51.367,1.417,125370
+Crawley,United Kingdom,51.113,-0.183,124008
+Cheltenham,United Kingdom,51.9,-2.08,118836
+Doncaster,United Kingdom,53.523,-1.131,113566
+Chelmsford,United Kingdom,51.736,0.47,111511
+Maidstone,United Kingdom,51.267,0.517,107627
+Woking,United Kingdom,51.319,-0.559,103900
+Lincoln,United Kingdom,53.227,-0.538,103813
+Eastbourne,United Kingdom,50.769,0.285,101689
+Worcester,United Kingdom,52.189,-2.22,101659
+Harlow,United Kingdom,51.777,0.112,93300
+Hastings,United Kingdom,50.856,0.58,92855
+High Peak,United Kingdom,53.368,-1.845,92666
+Darlington,United Kingdom,54.524,-1.55,92363
+Grays,United Kingdom,51.476,0.325,89755
+Hartlepool,United Kingdom,54.686,-1.21,88855
+Grimsby,United Kingdom,53.565,-0.076,86138
+Derry,United Kingdom,54.998,-7.309,83652
+Scunthorpe,United Kingdom,53.579,-0.654,81576
+Stockton-on-Tees,United Kingdom,54.568,-1.319,79957
+Carlisle,United Kingdom,54.895,-2.938,78470
+Aylesbury,United Kingdom,51.817,-0.815,74748
+Guildford,United Kingdom,51.235,-0.574,71873
+Lowestoft,United Kingdom,52.475,1.752,71327
+Rhondda,United Kingdom,51.659,-3.449,69506
+Royal Tunbridge Wells,United Kingdom,51.133,0.263,68910
+Corby,United Kingdom,52.496,-0.689,68164
+Paignton,United Kingdom,50.436,-3.568,67520
+Folkestone,United Kingdom,51.082,1.167,66429
+Wrexham,United Kingdom,53.047,-2.991,65692
+Torquay,United Kingdom,50.462,-3.525,65388
+Taunton,United Kingdom,51.015,-3.103,64621
+Bognor Regis,United Kingdom,50.782,-0.68,63885
+Buckley,United Kingdom,53.167,-3.083,63576
+Great Yarmouth,United Kingdom,52.608,1.731,63434
+Margate,United Kingdom,51.381,1.386,63322
+Ashford,United Kingdom,51.146,0.874,62787
+Scarborough,United Kingdom,54.28,-0.404,61749
+Hereford,United Kingdom,52.057,-2.715,60415
+Athens,Greece,37.984,23.728,664046
+Thessaloníki,Greece,40.641,22.935,317778
+Pátra,Greece,38.246,21.735,168034
+Lárisa,Greece,39.628,22.421,146926
+Irákleion,Greece,35.328,25.143,137154
+Volos,Greece,39.369,22.948,86048
+Ioánnina,Greece,39.663,20.852,65574
+Tríkala,Greece,39.555,21.768,61653
+Zagreb,Croatia,45.814,15.978,663592
+Split,Croatia,43.509,16.439,149830
+Rijeka,Croatia,45.327,14.442,107964
+Osijek,Croatia,45.551,18.694,75535
+Zadar,Croatia,44.116,15.225,67309
+Budapest,Hungary,47.498,19.04,1741041
+Debrecen,Hungary,47.532,21.624,202402
+Szeged,Hungary,46.253,20.148,160766
+Miskolc,Hungary,48.103,20.778,154521
+Pécs,Hungary,46.076,18.228,145347
+Győr,Hungary,47.683,17.635,129301
+Nyíregyháza,Hungary,47.955,21.717,117689
+Kecskemét,Hungary,46.906,19.691,109847
+Székesfehérvár,Hungary,47.19,18.41,101600
+Szombathely,Hungary,47.231,16.622,78025
+Szolnok,Hungary,47.181,20.198,71285
+Tatabánya,Hungary,47.592,18.381,65849
+Kaposvár,Hungary,46.367,17.8,64280
+Sopron,Hungary,47.685,16.59,62246
+Zalaegerszeg,Hungary,46.837,16.844,61898
+Dublin,Ireland,53.333,-6.249,1024027
+Cork,Ireland,51.898,-8.471,224004
+Limerick,Ireland,52.665,-8.623,102287
+Galway,Ireland,53.272,-9.051,85910
+Waterford,Ireland,52.258,-7.112,60079
+Rome,Italy,41.892,12.511,2318895
+Milan,Italy,45.464,9.19,1371498
+Naples,Italy,40.852,14.268,909048
+Turin,Italy,45.07,7.687,847287
+Palermo,Italy,38.117,13.364,648260
+Genoa,Italy,44.405,8.944,580097
+Bologna,Italy,44.494,11.339,394843
+Florence,Italy,43.779,11.246,367150
+Bari,Italy,41.121,16.87,316491
+Catania,Italy,37.492,15.07,311584
+Verona,Italy,45.439,10.994,258031
+Messina,Italy,38.194,15.553,219948
+Trieste,Italy,45.65,13.777,204338
+Padua,Italy,45.408,11.886,203725
+Brescia,Italy,45.536,10.215,200423
+Taranto,Italy,40.464,17.247,198585
+Parma,Italy,44.799,10.326,198292
+Prato,Italy,43.88,11.097,195089
+Modena,Italy,44.648,10.925,184732
+Reggio Calabria,Italy,38.11,15.661,182455
+Reggio nell'Emilia,Italy,44.698,10.631,171944
+Livorno,Italy,43.544,10.326,157017
+Cagliari,Italy,39.231,9.119,149257
+Rimini,Italy,44.058,12.565,148688
+Mestre,Italy,45.492,12.245,147662
+Foggia,Italy,41.458,15.552,137032
+Ferrara,Italy,44.838,11.621,132009
+Salerno,Italy,40.675,14.793,125797
+Siracusa,Italy,37.075,15.287,121605
+Bergamo,Italy,45.696,9.667,121200
+Trento,Italy,46.068,11.121,120709
+Perugia,Italy,43.112,12.389,120137
+Pescara,Italy,42.458,14.203,119554
+Forlì,Italy,44.222,12.041,116696
+Vicenza,Italy,45.547,11.547,111980
+Terni,Italy,42.563,12.643,111189
+Pisa,Italy,43.709,10.404,109960
+Bolzano,Italy,46.491,11.34,107436
+Piacenza,Italy,45.052,9.693,103607
+Novara,Italy,45.447,8.621,101916
+Arezzo,Italy,43.463,11.881,100734
+Udine,Italy,46.069,13.237,100170
+Andria,Italy,41.231,16.298,99784
+Cesena,Italy,44.139,12.243,97137
+La Spezia,Italy,44.103,9.824,93288
+Barletta,Italy,41.314,16.282,93279
+Alessandria,Italy,44.909,8.61,92104
+Sassari,Italy,40.726,8.556,91895
+Ancona,Italy,43.607,13.51,89994
+Brindisi,Italy,40.632,17.936,87141
+Treviso,Italy,45.667,12.242,85760
+Lido di Ostia,Italy,41.732,12.277,85301
+Como,Italy,45.808,9.083,84808
+Busto Arsizio,Italy,45.611,8.849,82538
+Lucca,Italy,43.844,10.504,81748
+Ravenna,Italy,44.413,12.201,80868
+Fiumicino,Italy,41.771,12.237,80738
+Lecce,Italy,40.355,18.172,80695
+Varese,Italy,45.821,8.825,80588
+Catanzaro,Italy,38.882,16.601,78970
+Marsala,Italy,37.799,12.437,77915
+Pesaro,Italy,43.909,12.916,77241
+Latina,Italy,41.466,12.904,76305
+Gela,Italy,37.074,14.24,75001
+Aprilia,Italy,41.595,12.654,74977
+Asti,Italy,44.902,8.208,74348
+Ragusa,Italy,36.926,14.724,74251
+Caserta,Italy,41.073,14.332,72844
+Cremona,Italy,45.133,10.021,71223
+Altamura,Italy,40.827,16.55,70539
+Lamezia Terme,Italy,38.963,16.309,70501
+Imola,Italy,44.359,11.713,69953
+Trapani,Italy,38.018,12.536,67531
+Pavia,Italy,45.192,9.159,65734
+Massa,Italy,44.035,10.139,64783
+Crotone,Italy,39.081,17.128,64603
+Cosenza,Italy,39.299,16.253,63852
+Caltanissetta,Italy,37.49,14.062,62797
+Viareggio,Italy,43.867,10.25,62169
+Savona,Italy,44.309,8.477,61345
+Fano,Italy,43.841,13.017,60978
+Grosseto,Italy,42.763,11.109,60922
+Matera,Italy,40.666,16.605,60403
+Olbia,Italy,40.923,9.498,60345
+Vilnius,Lithuania,54.689,25.28,542366
+Kaunas,Lithuania,54.902,23.909,289380
+Klaipėda,Lithuania,55.707,21.139,172292
+Šiauliai,Lithuania,55.933,23.317,99462
+Panevėžys,Lithuania,55.732,24.36,85885
+Luxembourg,Luxembourg,49.61,6.133,76684
+Riga,Latvia,56.946,24.106,742572
+Daugavpils,Latvia,55.883,26.533,78126
+Liepāja,Latvia,56.505,21.011,67421
+Chisinau,Moldova,47.009,28.859,635994
+Tiraspol,Moldova,46.843,29.628,157000
+Bălţi,Moldova,47.763,27.929,125000
+Bender,Moldova,46.832,29.477,110175
+Podgorica,Montenegro,42.441,19.263,236852
+Skopje,North Macedonia,41.996,21.431,474889
+Kumanovo,North Macedonia,42.133,21.716,75051
+Prilep,North Macedonia,41.346,21.554,73814
+Bitola,North Macedonia,41.032,21.336,69287
+Tetovo,North Macedonia,42.01,20.971,63176
+Rotterdam,The Netherlands,51.922,4.479,868135
+Amsterdam,The Netherlands,52.374,4.89,741636
+The Hague,The Netherlands,52.077,4.299,474292
+Utrecht,The Netherlands,52.091,5.122,376435
+Groningen,The Netherlands,53.219,6.567,244807
+Eindhoven,The Netherlands,51.441,5.478,235691
+Tilburg,The Netherlands,51.556,5.091,221947
+Breda,The Netherlands,51.587,4.776,184126
+Nijmegen,The Netherlands,51.843,5.853,177359
+Arnhem,The Netherlands,51.98,5.911,162424
+'s-Hertogenbosch,The Netherlands,51.699,5.304,160783
+Enschede,The Netherlands,52.218,6.896,153655
+Apeldoorn,The Netherlands,52.21,5.969,136670
+Zwolle,The Netherlands,52.513,6.094,129840
+Leeuwarden,The Netherlands,53.203,5.81,124481
+Maastricht,The Netherlands,50.848,5.689,122378
+Venlo,The Netherlands,51.37,6.168,101988
+Deventer,The Netherlands,52.255,6.164,97331
+Alkmaar,The Netherlands,52.632,4.749,94853
+Hengelo,The Netherlands,52.266,6.793,82311
+Lelystad,The Netherlands,52.508,5.475,79811
+Hoorn,The Netherlands,52.642,5.06,68852
+Bergen op Zoom,The Netherlands,51.495,4.292,66256
+Oslo,Norway,59.913,10.746,1082575
+Bergen,Norway,60.393,5.324,294029
+Trondheim,Norway,63.43,10.395,216518
+Stavanger,Norway,58.97,5.733,151669
+Kristiansand,Norway,58.147,7.996,117237
+Drammen,Norway,59.744,10.204,106013
+Sandnes,Norway,58.852,5.735,85386
+Fredrikstad,Norway,59.218,10.93,83761
+Sandefjord,Norway,59.131,10.217,64345
+Warsaw,Poland,52.23,21.012,1702139
+Kraków,Poland,50.061,19.937,816614
+Wrocław,Poland,51.103,17.03,672545
+Łódź,Poland,51.771,19.474,639890
+Poznań,Poland,52.407,16.93,536151
+Gdańsk,Poland,54.352,18.649,487371
+Szczecin,Poland,53.429,14.553,395513
+Lublin,Poland,51.251,22.57,336339
+Bydgoszcz,Poland,53.123,18.008,330038
+Białystok,Poland,53.133,23.164,295683
+Katowice,Poland,50.26,19.022,286960
+Gdynia,Poland,54.519,18.532,257000
+Częstochowa,Poland,50.796,19.124,248125
+Sosnowiec,Poland,50.287,19.104,227295
+Radom,Poland,51.403,21.147,226794
+Gliwice,Poland,50.298,18.677,198835
+Rzeszów,Poland,50.041,21.999,198317
+Toruń,Poland,53.014,18.598,196935
+Kielce,Poland,50.87,20.628,192468
+Zabrze,Poland,50.325,18.786,192177
+Bytom,Poland,50.348,18.933,189186
+Bielsko-Biala,Poland,49.822,19.047,176515
+Olsztyn,Poland,53.784,20.493,169793
+Ruda Śląska,Poland,50.258,18.856,146189
+Rybnik,Poland,50.097,18.542,142510
+Opole,Poland,50.671,17.926,127676
+Elbląg,Poland,54.152,19.409,127558
+Płock,Poland,52.547,19.706,127474
+Wałbrzych,Poland,50.771,16.284,127431
+Włocławek,Poland,52.648,19.068,120339
+Zielona Góra,Poland,51.935,15.506,118433
+Tarnów,Poland,50.014,20.987,117799
+Gorzów Wielkopolski,Poland,52.734,15.225,114567
+Kalisz,Poland,51.761,18.091,108759
+Koszalin,Poland,54.194,16.172,107450
+Legnica,Poland,51.21,16.162,106033
+Słupsk,Poland,54.464,17.029,98608
+Grudziądz,Poland,53.484,18.754,92552
+Nowy Sącz,Poland,49.622,20.697,84376
+Konin,Poland,52.223,18.251,81258
+Piotrków Trybunalski,Poland,51.405,19.703,80128
+Inowrocław,Poland,52.799,18.264,77597
+Lubin,Poland,51.401,16.201,77532
+Jelenia Góra,Poland,50.9,15.729,77366
+Siedlce,Poland,52.168,22.29,77185
+Piła,Poland,53.151,16.738,75532
+Ostrowiec Świętokrzyski,Poland,50.929,21.385,73989
+Ostrów Wielkopolski,Poland,51.655,17.807,72898
+Stargard,Poland,53.337,15.05,71224
+Gniezno,Poland,52.535,17.583,70269
+Suwałki,Poland,54.112,22.931,69222
+Tomaszów Mazowiecki,Poland,51.531,20.009,67197
+Przemyśl,Poland,49.785,22.767,67013
+Stalowa Wola,Poland,50.583,22.053,66495
+Zamość,Poland,50.723,23.252,66034
+Kędzierzyn-Koźle,Poland,50.35,18.226,65636
+Głogów,Poland,51.664,16.084,65400
+Leszno,Poland,51.84,16.575,63565
+Bełchatów,Poland,51.369,19.357,62896
+Łomża,Poland,53.178,22.059,62019
+Chełm,Poland,51.143,23.472,60231
+Tczew,Poland,54.092,18.778,60133
+Lisbon,Portugal,38.725,-9.15,517802
+Porto,Portugal,41.148,-8.611,252687
+Braga,Portugal,41.551,-8.423,193324
+Coimbra,Portugal,40.207,-8.42,140796
+Leiria,Portugal,39.744,-8.807,128640
+Setúbal,Portugal,38.524,-8.888,118166
+Viseu,Portugal,40.662,-7.909,103502
+Aveiro,Portugal,40.646,-8.646,80880
+Faro,Portugal,37.019,-7.927,70347
+Bucharest,Romania,44.432,26.106,1877155
+Iaşi,Romania,47.167,27.6,378954
+Constanţa,Romania,44.181,28.634,317832
+Cluj-Napoca,Romania,46.767,23.6,286598
+Braşov,Romania,45.649,25.606,253200
+Timişoara,Romania,45.754,21.226,250849
+Craiova,Romania,44.317,23.8,234140
+Galaţi,Romania,45.437,28.05,217851
+Târgu Mureş,Romania,46.542,24.557,212752
+Oradea,Romania,47.046,21.918,183105
+Ploieşti,Romania,44.95,26.017,180540
+Arad,Romania,46.183,21.317,169065
+Brăila,Romania,45.272,27.974,154686
+Piteşti,Romania,44.85,24.867,141275
+Bacău,Romania,46.567,26.914,136087
+Sibiu,Romania,45.8,24.15,134309
+Satu Mare,Romania,47.799,22.863,112490
+Baia Mare,Romania,47.657,23.568,108759
+Buzău,Romania,45.15,26.833,103481
+Piatra Neamţ,Romania,46.917,26.333,102688
+Râmnicu Vâlcea,Romania,45.1,24.367,93151
+Botoşani,Romania,47.75,26.667,90010
+Suceava,Romania,47.633,26.25,84308
+Reşiţa,Romania,45.301,21.889,81228
+Drobeta-Turnu Severin,Romania,44.627,22.653,79865
+Bistriţa,Romania,47.133,24.5,78877
+Târgu Jiu,Romania,45.05,23.283,73545
+Hunedoara,Romania,45.75,22.9,69136
+Roman,Romania,46.921,26.926,67819
+Bârlad,Romania,46.232,27.669,67818
+Deva,Romania,45.883,22.9,67802
+Târgovişte,Romania,44.925,25.457,66965
+Focșani,Romania,45.7,27.183,66648
+Tulcea,Romania,45.179,28.805,65624
+Alba Iulia,Romania,46.067,23.583,64227
+Slatina,Romania,44.433,24.367,63487
+Vaslui,Romania,46.633,27.733,63035
+Belgrade,Serbia,44.804,20.465,1273651
+Niš,Serbia,43.325,21.903,250000
+Novi Sad,Serbia,45.252,19.837,215400
+Kragujevac,Serbia,44.017,20.917,147473
+Čačak,Serbia,43.891,20.35,117072
+Subotica,Serbia,46.1,19.667,100000
+Leskovac,Serbia,42.998,21.946,94758
+Novi Pazar,Serbia,43.137,20.512,85996
+Kraljevo,Serbia,43.726,20.689,82846
+Zrenjanin,Serbia,45.384,20.382,79773
+Kruševac,Serbia,43.58,21.334,75256
+Užice,Serbia,43.859,19.849,63577
+Smederevo,Serbia,44.664,20.928,62000
+Valjevo,Serbia,44.275,19.898,61035
+Stockholm,Sweden,59.329,18.069,1515017
+Gothenburg,Sweden,57.707,11.967,608462
+Malmö,Sweden,55.606,13.001,362133
+Uppsala,Sweden,59.859,17.639,177074
+Linköping,Sweden,58.411,15.622,166673
+Örebro,Sweden,59.274,15.207,155989
+Umeå,Sweden,63.828,20.26,130224
+Västerås,Sweden,59.616,16.553,127799
+Jönköping,Sweden,57.781,14.156,112766
+Helsingborg,Sweden,56.047,12.694,104250
+Norrköping,Sweden,58.594,16.183,93765
+Luleå,Sweden,65.584,22.155,77832
+Gävle,Sweden,60.675,17.142,74884
+Borås,Sweden,57.721,12.94,71700
+Växjö,Sweden,56.878,14.809,71282
+Södertälje,Sweden,59.196,17.625,70777
+Halmstad,Sweden,56.674,12.857,70480
+Eskilstuna,Sweden,59.367,16.508,67359
+Karlskrona,Sweden,56.162,15.587,66675
+Karlstad,Sweden,59.379,13.504,61492
+Ljubljana,Slovenia,46.051,14.505,272220
+Maribor,Slovenia,46.556,15.646,96209
+Bratislava,Slovakia,48.148,17.107,423737
+Košice,Slovakia,48.714,21.258,225044
+Nitra,Slovakia,48.308,18.085,86329
+Prešov,Slovakia,48.999,21.235,82927
+Žilina,Slovakia,49.223,18.739,81219
+Banská Bystrica,Slovakia,48.739,19.149,74590
+Trnava,Slovakia,48.378,17.586,62806
+Istanbul,Türkiye,41.014,28.95,15701602
+Ankara,Türkiye,39.92,32.854,3517182
+Bursa,Türkiye,40.196,29.06,3101833
+İzmir,Türkiye,38.413,27.138,2938292
+Gaziantep,Türkiye,37.059,37.383,2222415
+Diyarbakır,Türkiye,37.914,40.217,1833684
+Adana,Türkiye,36.986,35.325,1816750
+Kayseri,Türkiye,38.732,35.485,1452458
+Konya,Türkiye,37.871,32.485,1433861
+Antalya,Türkiye,36.908,30.696,1335002
+Eskişehir,Türkiye,39.777,30.521,921630
+Erzurum,Türkiye,39.909,41.277,767848
+Malatya,Türkiye,38.35,38.317,750491
+Mersin,Türkiye,36.812,34.639,537842
+Van,Türkiye,38.495,43.383,525016
+Batman,Türkiye,37.887,41.132,452157
+Şanlıurfa,Türkiye,37.167,38.794,449549
+Elazığ,Türkiye,38.674,39.223,443363
+Beylikdüzü,Türkiye,40.982,28.64,415290
+Antakya,Türkiye,36.207,36.157,399045
+Samsun,Türkiye,41.28,36.336,394050
+Kahramanmaraş,Türkiye,37.585,36.926,384953
+Uşak,Türkiye,38.674,29.406,369433
+Alanya,Türkiye,36.544,32.0,364180
+Sultanbeyli,Türkiye,40.961,29.271,358201
+Tarsus,Türkiye,36.918,34.893,350732
+Aksaray,Türkiye,38.373,34.025,327575
+Denizli,Türkiye,37.774,29.087,313238
+Adıyaman,Türkiye,37.764,38.276,290883
+Adapazarı,Türkiye,40.781,30.403,286787
+Gebze,Türkiye,40.803,29.431,281436
+Merkezefendi,Türkiye,37.805,29.042,280341
+Çorum,Türkiye,40.549,34.953,269595
+Sivas,Türkiye,39.748,37.016,264022
+Afyonkarahisar,Türkiye,38.757,30.543,251799
+İskenderun,Türkiye,36.587,36.173,251682
+Trabzon,Türkiye,41.005,39.727,244083
+Manisa,Türkiye,38.612,27.426,243971
+Balıkesir,Türkiye,39.649,27.886,238151
+Ordu,Türkiye,40.978,37.89,229214
+Osmaniye,Türkiye,37.074,36.248,202837
+Çorlu,Türkiye,41.161,27.801,202578
+İzmit,Türkiye,40.765,29.929,196571
+Düzce,Türkiye,40.839,31.164,194097
+Kırıkkale,Türkiye,39.845,33.506,186960
+Kütahya,Türkiye,39.424,29.983,185008
+Bolu,Türkiye,40.736,31.606,184682
+Edirne,Türkiye,41.677,26.556,180002
+Karaman,Türkiye,37.181,33.215,175390
+Siverek,Türkiye,37.755,39.317,175341
+Isparta,Türkiye,37.764,30.552,172334
+Aydın,Türkiye,37.845,27.84,163022
+Ereğli,Türkiye,37.513,34.047,156253
+Viranşehir,Türkiye,37.223,39.755,154163
+Erzincan,Türkiye,39.739,39.49,150714
+Kırşehir,Türkiye,39.146,34.164,150700
+Kızıltepe,Türkiye,37.188,40.577,150174
+Çanakkale,Türkiye,40.156,26.413,143622
+Cizre,Türkiye,37.33,42.185,134041
+İnegol,Türkiye,40.078,29.513,133959
+Silifke,Türkiye,36.378,33.934,132665
+Mardin,Türkiye,37.313,40.744,129864
+Tokat,Türkiye,40.314,36.554,129702
+Bingöl,Türkiye,38.885,40.494,128935
+Giresun,Türkiye,40.917,38.387,125682
+Kastamonu,Türkiye,41.378,33.775,125622
+Derince,Türkiye,40.757,29.815,125485
+Karabük,Türkiye,41.205,32.628,125403
+Ağrı,Türkiye,39.715,43.04,124483
+Tekirdağ,Türkiye,40.978,27.511,122287
+Rize,Türkiye,41.021,40.522,119828
+Nazilli,Türkiye,37.916,28.322,119370
+Salihli,Türkiye,38.483,28.148,119311
+Amasya,Türkiye,40.653,35.833,114921
+Silopi,Türkiye,37.244,42.463,114645
+Siirt,Türkiye,37.929,41.941,114034
+Kilis,Türkiye,36.716,37.115,111648
+Turhal,Türkiye,40.388,36.081,110884
+Arsuz,Türkiye,36.413,35.89,109550
+Bandırma,Türkiye,40.352,27.977,107631
+Turgutlu,Türkiye,38.495,27.7,103292
+Zonguldak,Türkiye,41.451,31.793,101749
+Iğdır,Türkiye,39.924,44.045,101700
+Suruç,Türkiye,36.976,38.425,101178
+Manavgat,Türkiye,36.787,31.441,99254
+Soma,Türkiye,39.186,27.609,98714
+Kâhta,Türkiye,37.786,38.624,97875
+Kars,Türkiye,40.598,43.085,96915
+Ceyhan,Türkiye,37.025,35.818,96303
+Burdur,Türkiye,37.72,30.291,95436
+Polatlı,Türkiye,39.577,32.141,93262
+Bafra,Türkiye,41.568,35.903,92944
+Muğla,Türkiye,37.218,28.366,92328
+Erciş,Türkiye,39.026,43.36,91915
+Niğde,Türkiye,37.966,34.679,91039
+Lüleburgaz,Türkiye,41.402,27.357,90899
+Çankırı,Türkiye,40.6,33.615,90564
+Nusaybin,Türkiye,37.07,41.215,88977
+Ereğli,Türkiye,41.283,31.418,88848
+Kozan,Türkiye,37.455,35.816,88115
+Yozgat,Türkiye,39.82,34.804,87881
+Akhisar,Türkiye,38.919,27.84,84659
+Akçapınar,Türkiye,38.947,38.942,84366
+Muş,Türkiye,38.732,41.485,82536
+Nizip,Türkiye,37.01,37.794,82308
+Fatsa,Türkiye,41.029,37.5,82160
+Bartın,Türkiye,41.636,32.337,81692
+Doğubayazıt,Türkiye,39.547,44.084,81136
+Elbistan,Türkiye,38.206,37.198,80456
+Hakkâri,Türkiye,37.574,43.741,77699
+Ünye,Türkiye,41.14,37.289,77585
+Midyat,Türkiye,37.419,41.339,76268
+Nevşehir,Türkiye,38.625,34.712,75527
+Bismil,Türkiye,37.845,40.659,74493
+Bilecik,Türkiye,40.142,29.979,74457
+Belek,Türkiye,36.863,31.065,73260
+Tatvan,Türkiye,38.492,42.283,73222
+Yüksekova,Türkiye,37.574,44.287,71729
+Gemlik,Türkiye,40.431,29.16,71063
+Kadirli,Türkiye,37.374,36.096,70248
+Ayvalık,Türkiye,39.319,26.693,70002
+Söke,Türkiye,37.748,27.406,68230
+Ardeşen,Türkiye,41.191,40.979,67965
+Şırnak,Türkiye,37.514,42.454,67662
+Ödemiş,Türkiye,38.228,27.97,67153
+Silvan,Türkiye,38.137,41.008,65956
+Ahlat,Türkiye,38.749,42.48,64695
+Akşehir,Türkiye,38.358,31.416,64446
+Kuşadası,Türkiye,37.86,27.257,63177
+Urla,Türkiye,38.323,26.764,62989
+Sorgun,Türkiye,39.81,35.186,62862
+Mustafakemalpaşa,Türkiye,40.038,28.409,62611
+Çubuk,Türkiye,40.239,33.032,62602
+Biga,Türkiye,40.228,27.242,61066
+Fethiye,Türkiye,36.64,29.128,60437
+Pristina,Kosovo,42.673,21.167,550000
+Prizren,Kosovo,42.214,20.74,171464
+Mitrovicë,Kosovo,42.883,20.867,107045
+Gjakovë,Kosovo,42.38,20.431,94158

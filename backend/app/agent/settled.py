@@ -4,15 +4,19 @@ The prompt asks for it too, but the model followed it only sometimes: it made up
 route, or a drive of 18 hours in one day, and searched at once.
 """
 
+import logging
 import re
 from typing import Any
 
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from app.agent.route import TOO_LONG_DAY
+from app.agent.route import LONG_DAY, TOO_LONG_DAY
 from app.agent.state import Stop, TripBrief
+from app.search.engine import SearchEngine
 from app.search.places import plain
-from app.search.schemas import RoadOffer
+from app.search.providers.base import PlaceError, ProviderError
+from app.search.schemas import RoadLeg, RoadOffer
+from app.search.towns import Halts
 
 # After so many tries without a card the sources are silent or the wish is unusual.
 TRIES = 2
@@ -40,6 +44,10 @@ EASY_DAY = 6 * 60
 SMALL = 7
 # How far a number may stand from the name of the town.
 NEAR = 25
+# OpenVan allows 30 in a minute, and the prices of the routes need some of them.
+QUESTIONS = 12
+
+log = logging.getLogger(__name__)
 
 
 def choose_first(state: dict[str, Any], brief: TripBrief) -> str | None:
@@ -53,11 +61,13 @@ def choose_first(state: dict[str, Any], brief: TripBrief) -> str | None:
     )
 
 
-def sleep_on_the_way(state: dict[str, Any], brief: TripBrief, road: RoadOffer | None) -> str | None:
+async def sleep_on_the_way(
+    engine: SearchEngine, state: dict[str, Any], brief: TripBrief, road: RoadOffer | None
+) -> str | None:
     """Why this drive must not be offered without a night on the way, or None."""
     if road is None or not brief.by_road or brief.route or had_a_choice(state):
         return None
-    far = max(road.legs, key=lambda leg: leg.minutes)
+    far = longest_drive(road)
     if far.minutes <= TOO_LONG_DAY:
         return None
     if not (nights := nights_on_the_way(brief, far.minutes)):
@@ -65,31 +75,84 @@ def sleep_on_the_way(state: dict[str, Any], brief: TripBrief, road: RoadOffer | 
     # "At least" two nights made the model add stops, and four of ten nights were left there.
     away = _nights_away(brief)
     left = f"the other {away - 2 * nights}" if away else "all the others"
-    # Without the distances the model tried five times until the towns were right.
-    hours = (round(far.minutes * n / (nights + 1) / 60) for n in range(1, nights + 1))
-    where = " and ".join(map(str, hours))
+    towns = await towns_between(engine, brief, road, nights, QUESTIONS)
+    if len(towns) == 2:
+        where = "in every town of its line below"
+        checked = "\nThe code has checked these drives:\n" + "\n".join(towns)
+    else:
+        # Without the distances the model tried five times until the towns were right.
+        hours = (round(far.minutes * n / (nights + 1) / 60) for n in range(1, nights + 1))
+        about = " and ".join(map(str, hours))
+        where = f"in a town about {about} hours of driving from {far.start}"
+        checked = "".join(f"\nThe code has checked one: {line}" for line in towns)
     return (
         f"Not searched: {far.start} to {far.end} is {far.minutes // 60}h{far.minutes % 60:02} of "
-        "driving, too much for one day. Call propose_routes with two routes. Each of them: one "
-        f"night in a town about {where} hours of driving from {road.legs[0].start}, the same on "
-        f"the way back, and {left} night(s) in {brief.destination}. The two routes go through "
-        "different towns, but both keep every town the user named. Write the towns in the order "
-        f"they pass them. No drive between two of them may be over {TOO_LONG_DAY // 60} hours."
+        f"driving, too much for one day. Call propose_routes with two routes. Each of them: one "
+        f"night {where}, the same on the way back in the opposite order, and {left} night(s) in "
+        f"{brief.destination}. The two routes go through different towns. When the user named a "
+        "town on the way, both have it in place of the nearest one. Write the towns in the order "
+        "they pass them. No drive between two of them "
+        f"may be over {TOO_LONG_DAY // 60} hours.{checked}"
     )
 
 
-def nights_on_the_way(brief: TripBrief, minutes: int) -> int | None:
-    """How many such a drive needs in each direction, or None when the trip is too short."""
+async def towns_between(
+    engine: SearchEngine, brief: TripBrief, road: RoadOffer, nights: int, questions: int
+) -> list[str]:
+    """Up to two ways to divide the longest drive, for the model: "Kraków, Poland (5h50), then
+    Budapest, Hungary (6h10), then 7h05 to Split". It used to guess, and most of its towns did not
+    fit. Empty when nobody knows, and then the model still has to choose by itself."""
+    leg = longest_drive(road)
+    try:
+        rows = await engine.halts(road, leg, nights, questions // (nights + 1))
+        near = [row for row in rows if max(row.minutes) <= LONG_DAY]
+        if rows and not near:
+            log.info("Every town from %s to %s is too far: %s", leg.start, leg.end, rows)
+        rows = near
+        if brief.rejected:
+            rows = [row for row in rows if not await _has_rejected(engine, brief, row)]
+    except ProviderError as error:
+        log.warning("The towns on the way are not known: %r", error)
+        return []
+    lines = []
+    for row in rows[:2]:
+        times = [f"{minutes // 60}h{minutes % 60:02}" for minutes in row.minutes]
+        towns = [f"{town} ({time})" for town, time in zip(row.towns, times[:-1], strict=True)]
+        lines.append(f"{', then '.join(towns)}, then {times[-1]} to {leg.end}")
+    return lines
+
+
+def longest_drive(road: RoadOffer) -> RoadLeg:
+    """The first one of them, so on the way there and not on the way back."""
+    return max(road.legs, key=lambda leg: leg.minutes)
+
+
+async def _has_rejected(engine: SearchEngine, brief: TripBrief, row: Halts) -> bool:
+    # The note has Polish names.
+    towns = (town.rsplit(", ", 1) for town in row.towns)
+    try:
+        return any([brief.has_rejected(await engine.polish_name(*town)) for town in towns])
+    except PlaceError:
+        return True  # A route could not use such a town either.
+
+
+def nights_on_the_way(brief: TripBrief, minutes: int, drives: int = 2) -> int | None:
+    """How many each of so long `drives` needs, or None when the trip is too short. Usually there
+    are two: there and back."""
     # The way through a town is longer than the straight one, so not every day can be full. A
     # route has up to eight stops, so three there, three back and the destination.
-    nights = min(max(minutes // GOOD_DAY, 1), 3)
+    nights = _full_days(minutes)
     away = _nights_away(brief)
     if brief.transport == "camper" or min(brief.children_ages, default=18) < SMALL:
         # Only when at least half of the nights are left for the destination.
-        easy = min(max(minutes // EASY_DAY, 1), 3)
-        if away is None or away >= 4 * easy:
+        easy = _full_days(minutes, EASY_DAY)
+        if away is None or away >= 2 * drives * easy:
             nights = easy
-    return nights if away is None or away > 2 * nights else None
+    return nights if away is None or away > drives * nights else None
+
+
+def _full_days(minutes: int, day: int = GOOD_DAY) -> int:
+    return min(max(minutes // day, 1), 3)
 
 
 def _nights_away(brief: TripBrief) -> int | None:

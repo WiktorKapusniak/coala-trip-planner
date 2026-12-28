@@ -5,6 +5,7 @@ minute about the way and 20 about the tolls, so both directions share one answer
 """
 
 import asyncio
+import logging
 from collections.abc import Awaitable, Callable
 from decimal import Decimal
 from typing import Any
@@ -29,6 +30,8 @@ CLASSES: dict[Vehicle, str] = {"car": "car", "camper": "van"}
 # A country behind the sea. Without a ferry, a bridge or a tunnel on the list something is missing.
 ISLANDS = {"CY", "GB", "IE", "IS", "MT"}
 CROSSINGS = {"ferry", "bridge", "tunnel"}
+
+log = logging.getLogger(__name__)
 
 
 class Drive(BaseModel):
@@ -127,6 +130,7 @@ class OpenVan:
         if key not in self._running:
             task = self._running[key] = asyncio.create_task(answer())
             task.add_done_callback(lambda _: self._running.pop(key, None))
+            task.add_done_callback(_note_failure)
         return await asyncio.shield(self._running[key])
 
     async def _get(self, method: str, path: str, **question: Any) -> dict[str, Any]:
@@ -174,6 +178,12 @@ def read_tolls(data: dict[str, Any]) -> Tolls:
         partial=bool(data.get("partial") or overseas),
         unchecked=sorted({*unchecked, *overseas}),
     )
+
+
+def _note_failure(task: asyncio.Task[Any]) -> None:
+    """Whoever stopped waiting will not read the error, and asyncio would log its long trace."""
+    if not task.cancelled() and (error := task.exception()):
+        log.info("A question to OpenVan failed: %r", error)
 
 
 def _ends(start: Place, end: Place) -> list[str]:

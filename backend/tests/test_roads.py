@@ -1,7 +1,9 @@
 """A trip in their own car: the way from home and back, its cost, the cards and the plan."""
 
+import asyncio
 from datetime import datetime, timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -19,7 +21,8 @@ from app.search.providers.base import ProviderError
 from app.search.providers.openvan import OpenVan, Vignette, read_tolls
 from app.search.rides import RideSearch
 from app.search.roads import RoadSearch, cheapest_vignettes
-from app.search.schemas import RideQuery, RoadOffer, RoadQuery, StayResults
+from app.search.schemas import RideQuery, RoadLeg, RoadOffer, RoadQuery, StayResults
+from app.search.towns import Halts
 from tests.conftest import WARSAW, load
 from tests.test_agent_parts import END, START, STAYS, FakeEngine, stay
 from tests.test_chat import Script, call, talk  # noqa: F401
@@ -116,6 +119,35 @@ async def test_way_there_and_back_with_fuel_and_vignettes():
     # Both directions share an answer, and the same trip needs no new ones.
     await source.search(query)
     assert len(site.asked) == 2
+
+
+async def test_towns_to_sleep_in_with_the_checked_drives(monkeypatch):
+    asked = []
+
+    class Drives:
+        async def drive(self, start, end, fuel, consumption):
+            asked.append((start.name, end.name))
+            if "Berlin" in (start.name, end.name):
+                raise ProviderError("OpenVan nie odpowiada")
+            east = "Linz" in (start.name, end.name)
+            return SimpleNamespace(minutes=len(asked), countries=["PL", "UA" if east else "CZ"])
+
+    leg = RoadLeg(start="Gdańsk", end="Wenecja", day=START, km=1500, minutes=950)
+    way = RoadOffer.model_construct(legs=[leg], fuel="petrol", consumption=7)
+    rows = await RoadSearch(Places(), Drives(), FakeRates()).halts(way, leg, 2, 4)
+    # Four rows of two towns. The silent one is left out, and so is a way through Ukraine.
+    assert len(asked) <= 12 and len(rows) == 2
+    assert all(len(row.minutes) == len(row.towns) + 1 for row in rows)
+
+    # One that hangs does not hold back the others, and is no reason to say that there are none.
+    monkeypatch.setattr("app.search.roads.HALTS_SECONDS", 0.05)
+
+    class Silent:
+        async def drive(self, *_):
+            await asyncio.sleep(60)
+
+    with pytest.raises(ProviderError):
+        await RoadSearch(Places(), Silent(), FakeRates()).halts(way, leg, 2, 4)
 
 
 async def test_one_vignette_for_a_night_on_the_way():
@@ -404,10 +436,18 @@ async def test_route_with_too_long_a_drive_goes_back_for_a_night(talk, monkeypat
     chat = talk(model, monthly_limit_per_user_usd=100, monthly_limit_usd=100)
     chat.service._engine = engine = with_roads(Towns([], []))
     engine.where = where
+
+    async def halts(road, leg, nights, count):
+        return [Halts(["Brno, Czechia"] * nights, [200, 100])]
+
+    engine.halts = halts
     view = (await chat.say("autem do Wenecji"))[-1]["view"]
     told = [m.text for m in model.seen[-1] if m.type == "tool"]
     assert "NOT SHOWN Wenecja autem: Warszawa to Wiedeń" in told[1]
     assert "Add a night in a town on the way" in told[1]
+    # Once, although the way back is too long as well.
+    checked = "Checked towns for the drive from Warszawa: Brno, Czechia (3h20), then 1h40 to Wiedeń"
+    assert checked in told[1] and told[1].count("Checked") == 1
     assert "One route is on the screen" in told[2]
     assert len([e for e in view["entries"] if e["role"] == "routes"]) == 1
 
