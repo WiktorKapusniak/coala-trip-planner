@@ -74,7 +74,7 @@ export function DayPlan({ plan, place, trip }: Props) {
       <div className="flex min-w-0 flex-1 flex-col">
         <div
           className={`relative isolate flex shrink-0 flex-col justify-end overflow-hidden rounded-card ${
-            withPhoto ? "h-59 text-white lg:h-[clamp(9rem,19vh,15rem)] lg:[--rise:3rem]" : "bg-fill"
+            withPhoto ? "h-59 text-white lg:h-[clamp(9rem,19vh,15rem)] lg:[--reach:2rem] lg:[--rise:3rem]" : "bg-fill"
           }`}
         >
           {withPhoto && (

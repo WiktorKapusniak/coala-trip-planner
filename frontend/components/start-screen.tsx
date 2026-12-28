@@ -7,7 +7,7 @@ import { Composer } from "./composer";
 import { IconButton } from "./button";
 import { Logo } from "./logo";
 import { StandInNote } from "./stand-in-note";
-import { StartPhoto } from "./start-photo";
+import { StartPhoto, StartPhotoCredit } from "./start-photo";
 
 const IDEAS = [
   "Ciepło w maju, do 3000 zł",
@@ -94,9 +94,7 @@ export function StartScreen({ email, standIn, problem, onSend, onTrips }: Props)
           </ul>
         )}
       </main>
-      <p className="glass-dark absolute right-5 bottom-5 rounded-full px-3.5 py-1.5 text-note font-medium max-sm:hidden">
-        {photo.place}. Fot. {photo.author}
-      </p>
+      <StartPhotoCredit photo={photo} className="bottom-5" />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { countPlaces, money, plural, roughMoney } from "./format";
+import { countPlaces, countRoutes, money, plural, roughMoney } from "./format";
 import type { Entry, Stage, Transport } from "./types";
 
 const STAGE_NAMES: Record<Stage, string> = {
@@ -28,6 +28,13 @@ export const STAGES = Object.keys(STAGE_NAMES) as Stage[];
 export const isChoice = (stage: Stage | null) =>
   stage === "ideas" || stage === "routes" || stage === "savings";
 
+/** The columns for cards side by side, for the class of their `@container` list. One or two cards get
+ *  wider, or most of a large screen would stay empty. */
+export function columnsFor(count: number): string {
+  if (count === 1) return "@4xl:grid-cols-[minmax(0,50rem)]";
+  return `@2xl:grid-cols-2 ${count === 2 ? "@4xl:grid-cols-[repeat(2,minmax(0,42rem))]" : "@4xl:grid-cols-[repeat(3,minmax(0,37rem))]"}`;
+}
+
 /** The stage whose cards the entry holds, or null for a plain message. */
 export function stageOf(entry: Entry | undefined): Stage | null {
   return entry && entry.role !== "user" && entry.role !== "assistant" ? entry.role : null;
@@ -37,8 +44,7 @@ export function stageOf(entry: Entry | undefined): Stage | null {
 export function titleOf({ ideas, routes, proposal, savings, tours, plan }: Entry): string {
   if (ideas) return `${countPlaces(ideas.cards.length)} do wyboru`;
   if (routes) {
-    const count = plural(routes.cards.length, "trasa", "trasy", "tras");
-    return `${count} do wyboru`;
+    return `${countRoutes(routes.cards.length)} do wyboru`;
   }
   if (proposal) {
     const { variants } = proposal;

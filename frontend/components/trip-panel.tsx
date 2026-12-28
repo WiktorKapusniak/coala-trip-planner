@@ -316,7 +316,7 @@ function NothingYet({ chat, className }: { chat: Chat; className: string }) {
             <StartPhoto photo={today} low />
           )}
         </div>
-        <div className="shade px-6.5 pb-6.5">
+        <div className="shade px-6.5 pb-6.5 [--fade:linear-gradient(to_right,black_55%,rgb(0_0_0/0.35)_85%)]">
           <h1 className="text-title font-semibold">{(brief && placeOf(brief)) ?? "Twoja podróż"}</h1>
           <p className="mt-1.5 max-w-[34em] font-medium text-pretty">
             Tu zobaczysz miejsca, ceny i plan. Na razie ustalamy szczegóły.
@@ -334,7 +334,7 @@ function LoadingTrip({ className }: { className: string }) {
       aria-hidden
       className={`min-w-0 flex-1 overflow-hidden max-lg:h-full lg:p-3 ${className}`}
     >
-      <div className="h-[calc(12.5rem+env(safe-area-inset-top))] animate-wait bg-[#ececf0] lg:h-[clamp(9rem,20vh,14rem)] lg:rounded-photo short:h-24" />
+      <div className="h-[calc(12.5rem+env(safe-area-inset-top))] animate-wait bg-[#ececf0] lg:h-[clamp(9rem,20vh,14rem)] lg:rounded-photo short:h-29" />
       <div className="@container px-3 pt-4 lg:px-0 lg:pt-3.5">
         <CardsSkeleton stage="proposal" />
       </div>

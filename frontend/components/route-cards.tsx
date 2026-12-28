@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { columnsFor } from "@/lib/cards";
 import { checkedAt, cityOf, days, duration, plural, roughMoney, routeOf } from "@/lib/format";
 import { MODES } from "@/lib/route";
 import type { Photo as PhotoData, RouteCard, Routes } from "@/lib/types";
@@ -32,7 +33,7 @@ export function RouteCards({ routes, chosen, busy, onChoose }: Props) {
   const unpriced = cards.some((card) => card.rides.some((ride) => !ride.price && !ride.in_road));
   return (
     <section aria-label="Pomysły na trasę" className="flex flex-col gap-4 lg:gap-3">
-      <ul className="grid gap-4 lg:gap-3 @2xl:grid-cols-2 @4xl:grid-cols-[repeat(3,minmax(0,37rem))]">
+      <ul className={`grid gap-4 lg:gap-3 ${columnsFor(cards.length)}`}>
         {cards.map((card, index) => (
           <Route
             key={card.number}
@@ -78,7 +79,7 @@ function Route({ card, place, chosen, main, busy, onChoose, onPhoto }: RouteProp
       className={`row-span-3 grid grid-rows-subgrid gap-0 overflow-hidden rounded-card bg-fill ring-ink ${chosen ? "ring-2" : ""}`}
     >
       <header>
-        <div className="relative isolate flex h-48 flex-col justify-end overflow-hidden text-white lg:h-32 lg:[--rise:2.5rem] short:h-24 short:[--rise:2rem]">
+        <div className="relative isolate flex h-48 flex-col justify-end overflow-hidden text-white lg:h-32 lg:[--reach:1.5rem] lg:[--rise:2.5rem] short:h-24 short:[--rise:2rem]">
           <div className="absolute inset-0 -z-10">
             <Photo photo={photo} first sizes="(min-width: 64rem) 30vw, 100vw" onShow={onPhoto} />
           </div>

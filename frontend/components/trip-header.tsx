@@ -19,7 +19,7 @@ export function TripHeader({ title, text, note, photo, tabs }: Props) {
   return (
     <header
       // The cards below are what people compare, so on a low window the photo gives them the room.
-      className="relative isolate flex h-[calc(12.5rem+env(safe-area-inset-top))] shrink-0 flex-col justify-end overflow-hidden text-white lg:h-auto lg:min-h-[clamp(9rem,20vh,14rem)] lg:rounded-photo lg:[--rise:3rem] short:min-h-24"
+      className="relative isolate flex h-[calc(12.5rem+env(safe-area-inset-top))] shrink-0 flex-col justify-end overflow-hidden text-white lg:h-auto lg:min-h-[clamp(9rem,20vh,14rem)] lg:rounded-photo lg:[--fade:linear-gradient(to_right,black_50%,rgb(0_0_0/0.3)_85%)] lg:[--reach:2rem] lg:[--rise:3rem] short:min-h-29"
     >
       <div className="absolute inset-0 -z-10">
         <Photo photo={photo} first sizes="(min-width: 64rem) 75vw, 100vw" />
@@ -28,7 +28,7 @@ export function TripHeader({ title, text, note, photo, tabs }: Props) {
       <div
         className={`flex items-end justify-between gap-4 px-5 pb-4 lg:px-5 lg:pb-4 ${photo ? "shade" : ""}`}
       >
-        <div className="min-w-0 short:flex short:flex-wrap short:items-center short:gap-x-4">
+        <div className="min-w-0 short:flex short:flex-wrap short:items-center short:gap-x-4 short:gap-y-1.5">
           <h1
             className={`font-semibold break-words ${title.length > LONG ? "text-head lg:text-price" : "text-title"}`}
           >
@@ -43,7 +43,7 @@ export function TripHeader({ title, text, note, photo, tabs }: Props) {
         </div>
         <PhotoCredit
           photos={[photo]}
-          className="max-w-[45%] shrink-0 text-right text-white/90 max-lg:hidden"
+          className="glass-dark max-w-[45%] shrink-0 rounded-full px-3 py-1 max-lg:hidden"
         />
       </div>
     </header>

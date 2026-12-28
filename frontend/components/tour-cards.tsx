@@ -1,3 +1,4 @@
+import { columnsFor } from "@/lib/cards";
 import { checkedAt, duration, money, plural, safeUrl } from "@/lib/format";
 import type { Pressed, Tour } from "@/lib/types";
 import { Button } from "./button";
@@ -17,7 +18,7 @@ type Props = {
 export function TourCards({ cards, added, busy, onPress }: Props) {
   return (
     <section aria-label="Wycieczki na miejscu" className="flex flex-col gap-4 lg:gap-3">
-      <ul className="grid gap-4 lg:gap-3 @2xl:grid-cols-2 @4xl:grid-cols-[repeat(3,minmax(0,37rem))]">
+      <ul className={`grid gap-4 lg:gap-3 ${columnsFor(cards.length)}`}>
         {cards.map((card) => (
           <TourCard
             key={card.number}
