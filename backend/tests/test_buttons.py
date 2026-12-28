@@ -19,7 +19,7 @@ def test_answers_are_cut_out_and_checked():
     # The model once forgot the tag.
     said = "Są trzy. Co zmienić? Tańsze noclegi | Inne loty"
     assert split_answers(said) == (
-        "Mam trzy warianty. Co zmienić?",
+        "Są trzy. Co zmienić?",
         ["Tańsze noclegi", "Inne loty"],
     )
     assert split_answers("Kiedy?\nW maju | W czerwcu") == ("Kiedy?", ["W maju", "W czerwcu"])
