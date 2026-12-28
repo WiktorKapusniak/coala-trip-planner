@@ -19,6 +19,9 @@ updates:
       # typescript-eslint, which checks our code, does not support TypeScript 7 yet.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
+      # The plugins of eslint-config-next 16 stop at ESLint 9.
+      - dependency-name: eslint
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
