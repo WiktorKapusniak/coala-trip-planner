@@ -114,31 +114,44 @@ def _burden(kind: str, ride: RideOffer) -> Decimal:
 
 
 def shorter_order(
-    points: Sequence[Point], home: Point | None = None
+    points: Sequence[Point],
+    home: Point | None = None,
+    first: int | None = None,
+    last: int | None = None,
 ) -> tuple[list[int], int] | None:
     """A better order of the stops and the kilometres it saves, or None when this one is fine.
 
     With a home the way there and back counts too, so a loop by car does not end far from it.
-    The first and the last one change only when that alone is not enough.
+    `first` and `last` are the stops that the user wants there, whatever it costs. Without them the
+    ends change only when a better order of the middle is not enough.
     """
-    if not 3 <= len(points) <= 7:
+    size = range(len(points))
+    pinned = first is not None or last is not None
+    if not (2 if pinned else 3) <= len(points) <= 7:
         return None
 
     def length(order: Sequence[int]) -> float:
         way = [points[number] for number in order]
         return sum(distance_km(a, b) for a, b in pairwise([home, *way, home] if home else way))
 
-    mine = length(range(len(points)))
-    best = min(permutations(range(len(points))), key=length)
-    if mine < length(best) * DETOUR:
+    def fits(order: Sequence[int]) -> bool:
+        return first in (None, order[0]) and last in (None, order[-1])
+
+    allowed = [order for order in permutations(size) if fits(order)]
+    if not allowed:
         return None
-    # The user may have named where they land and where they fly home from.
-    first, *middle, last = range(len(points))
-    same_ends = min(((first, *way, last) for way in permutations(middle)), key=length)
-    if length(same_ends) < length(best) * DETOUR:
-        return list(same_ends), round(mine - length(same_ends))
-    # The same way back to front is as short, so keep the one closer to what was asked for.
-    return list(best if best[0] < best[-1] else best[::-1]), round(mine - length(best))
+    mine = length(size)
+    best = min(allowed, key=length)
+    if fits(size) and mine < length(best) * DETOUR:
+        return None
+    # Those who wrote the route may have had a reason for the other end as well.
+    same_ends = [order for order in allowed if (order[0], order[-1]) == (0, size[-1])]
+    if same_ends and length(closest := min(same_ends, key=length)) < length(best) * DETOUR:
+        best = closest
+    elif not pinned and best[0] > best[-1]:
+        # The same way back to front is as short, so keep the one closer to what was asked for.
+        best = best[::-1]
+    return list(best), round(mine - length(best))
 
 
 def route_pairs(

@@ -408,7 +408,7 @@ async def test_route_with_too_long_a_drive_goes_back_for_a_night(talk, monkeypat
     told = [m.text for m in model.seen[-1] if m.type == "tool"]
     assert "NOT SHOWN Wenecja autem: Warszawa to Wiedeń" in told[1]
     assert "Add a night in a town on the way" in told[1]
-    assert "The routes are on the screen" in told[2]
+    assert "One route is on the screen" in told[2]
     assert len([e for e in view["entries"] if e["role"] == "routes"]) == 1
 
 

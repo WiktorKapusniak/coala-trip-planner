@@ -12,7 +12,7 @@ from app.agent.plan_tools import PlanDay
 from app.agent.route import nights_of, pick_rides, shorter_order, usable_rides
 from app.agent.route_finder import find_route_offers, route_flights
 from app.agent.route_plan import with_towns
-from app.agent.route_tools import RouteStop, _in_order
+from app.agent.route_tools import RouteIdea, RouteStop, _cheaper_way, _in_order, _wanted_ends
 from app.agent.state import BriefChanges, Rejected, Stop, TripBrief
 from app.agent.tools import describe_route
 from app.search.providers.base import PlaceError, ProviderError
@@ -260,6 +260,56 @@ def test_loop_by_car_ends_close_to_home():
     assert shorter_order(loop, gdansk) is None
     order, _ = shorter_order([rovinj, bratislava, brno, salzburg], gdansk)
     assert 0 in order[1:-1]
+
+
+def test_only_the_end_named_by_the_user_is_kept():
+    oslo, bergen, stockholm, copenhagen = WHERE[OSL], WHERE[BGO], (59.33, 18.07), WHERE[CPH]
+    zigzag = [oslo, bergen, stockholm, copenhagen]
+    assert shorter_order(zigzag, last=3)[0] == [1, 0, 2, 3]
+    # A named town moves to its end, and the others find their place.
+    venice, barcelona, nice = (45.44, 12.33), (41.39, 2.17), (43.7, 7.27)
+    assert shorter_order([venice, barcelona, nice], first=0, last=1)[0] == [0, 2, 1]
+    assert shorter_order([barcelona, venice], last=0)[0] == [1, 0]
+    assert shorter_order([venice, barcelona], first=0, last=1) is None
+
+
+async def test_route_is_turned_round_only_when_nobody_said_the_order():
+    route = [stop.model_copy(update={"by": None}) for stop in ROUTE]
+    trip = BRIEF.model_copy(update={"route": route[::-1], "destination": BGO})
+    _, cheaper, turned = await _cheaper_way(RouteEngine(), trip)
+    assert turned and cheaper.route == route
+    _, same, turned = await _cheaper_way(RouteEngine(), trip, asked=True)
+    assert not turned and same.route == route[::-1]
+
+
+def test_ends_are_found_in_both_languages():
+    idea = RouteIdea.model_validate(IDEAS[0])
+    stops = [RouteStop(city=city, nights=2, see="x") for city in (CPH, OSL, BGO)]
+    assert _wanted_ends(idea, stops, ("Copenhagen", None)) == (0, None, [])
+    assert _wanted_ends(idea, stops, (None, CPH)) == (None, 0, [])
+    first, last, [note] = _wanted_ends(idea, stops, (None, "Madrid"))
+    assert (first, last) == (None, None) and "Madrid is no stop" in note
+    with pytest.raises(ValueError, match="both ends"):
+        _wanted_ends(idea, stops, ("Oslo", "Oslo"))
+
+
+async def test_the_end_named_by_the_user_reaches_the_card(talk):  # noqa: F811
+    first = {"origins": ["Warszawa"], "adults": 2}
+    dates = {"departure_date": str(START), "return_date": str(START + 7 * DAY)}
+    model = Script(
+        lines=[
+            call("update_trip_brief", changes=first | dates),
+            call("propose_routes", routes=IDEAS[:1], starts_in="Warsaw", ends_in="Copenhagen"),
+            AIMessage("Pasuje?"),
+        ]
+    )
+    chat = talk(model, monthly_limit_per_user_usd=100, monthly_limit_usd=100)
+    chat.service._engine = RouteEngine()
+    view = (await chat.say("objazdówka po Skandynawii, powrót z Kopenhagi"))[-1]["view"]
+    [shown] = [entry["routes"] for entry in view["entries"] if entry["role"] == "routes"]
+    assert [stop["city"] for stop in shown["cards"][0]["stops"]] == [BGO, OSL, CPH]
+    told = model.seen[2][-1].text
+    assert "One route is on the screen" in told and "Warsaw is no stop" in told
 
 
 async def test_stops_are_put_in_order_instead_of_refused():

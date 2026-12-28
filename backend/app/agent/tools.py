@@ -59,7 +59,7 @@ from app.agent.route_finder import find_route_offers
 from app.agent.route_tools import ROUTE_TOOLS
 from app.agent.savings_tools import SAVINGS_TOOLS, better_time
 from app.agent.school import lessons_lost, may_be_winter_break
-from app.agent.settled import choose_first, had_a_choice, sleep_on_the_way
+from app.agent.settled import choose_first, had_a_choice, nights_on_the_way, sleep_on_the_way
 from app.agent.state import (
     BriefChanges,
     TripBrief,
@@ -963,10 +963,16 @@ def _road_lines(road: RoadOffer | None, brief: TripBrief) -> list[str]:
     if road.fees_missing:
         where = f" in {', '.join(road.unchecked)}" if road.unchecked else ""
         lines.append(f"Some tolls or ferries{where} are NOT known, so not in the sum. Say so.")
-    if any(leg.minutes > LONG_DAY for leg in road.legs):
+    longest = max(leg.minutes for leg in road.legs)
+    if longest > LONG_DAY and (brief.route or nights_on_the_way(brief, longest)):
         lines.append(
             "A day with more than 9 hours of driving is too much. Offer a route with a night in a "
             "town on the way, there and back, and name it."
+        )
+    elif longest > LONG_DAY:
+        lines.append(
+            "A day with more than 9 hours of driving is too much, and the trip is too short for "
+            "nights on the way. Say so, and offer more days or a flight."
         )
     return lines
 
