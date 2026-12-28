@@ -138,14 +138,15 @@ function Destination(props: CardProps) {
             open ? "text-head @4xl:text-price" : "text-head @4xl:text-card"
           }`}
         >
-          {/* The whole closed card opens it, and the heading is the name of that button. */}
+          {/* The whole closed card opens it, and the heading is the name of that button. Its area
+              begins at the bottom of the card and is cut by the card at the top. */}
           {open || rejected ? (
             city
           ) : (
             <button
               type="button"
               onClick={onOpen}
-              className="text-left outline-white after:absolute after:inset-0"
+              className="text-left outline-white after:absolute after:inset-x-0 after:bottom-0 after:h-dvh"
             >
               {city}
             </button>

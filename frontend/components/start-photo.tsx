@@ -1,13 +1,13 @@
 import type { StartPhoto as StartPhotoData } from "@/lib/start-photos";
 
-/** In the corner of a photo that fills the screen. A phone has no room for it. */
+/** The place and the author, on the photo. */
 export function StartPhotoCredit({ photo, className = "" }: {
   photo: StartPhotoData;
   className?: string;
 }) {
   return (
     <p
-      className={`glass-dark absolute right-5 rounded-full px-3.5 py-1.5 text-note font-medium max-sm:hidden ${className}`}
+      className={`glass-dark w-fit rounded-full px-3.5 py-1.5 text-note font-medium ${className}`}
     >
       {photo.place}. Fot. {photo.author}
     </p>

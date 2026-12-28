@@ -151,7 +151,9 @@ const PILL = "glass rounded-full pr-3.5 pl-2 sm:pr-4.5 sm:pl-2.5";
 const ACTION =
   "glass press flex min-h-11 items-center gap-2 rounded-full px-4.5 text-small font-semibold hover:bg-white";
 const BOTTOM = "pb-[calc(1.625rem+var(--under,0rem))]";
-const LEFT_ONLY = "sm:[--fade:linear-gradient(to_right,black_34rem,rgb(0_0_0/0.3)_60rem)]";
+/** Measured from where WIDTH begins, which on a very wide screen is not the edge of the window. */
+const LEFT_ONLY =
+  "[--start:max(0px,(100vw-110rem)/2)] sm:[--fade:linear-gradient(to_right,black_calc(var(--start)+34rem),rgb(0_0_0/0.3)_calc(var(--start)+60rem))]";
 const TITLE = "text-[clamp(2.75rem,4.5vw,5rem)] leading-[1.02] font-semibold tracking-[-0.045em]";
 
 type NextProps = { trip: TripSummary; today: string; onOpen: () => void };
@@ -185,6 +187,8 @@ function NextTrip({ trip, today, onOpen }: NextProps) {
             </p>
           </div>
           <div className="flex flex-col gap-2.5 max-sm:w-full sm:items-end">
+            {/* Or a photo of another place would pass for this one. */}
+            {photo === null && <StartPhotoCredit photo={start} className="max-sm:order-last" />}
             <PhotoCredit
               photos={[photo]}
               className="max-sm:order-last sm:glass-dark sm:rounded-full sm:px-3.5 sm:py-1.5"
@@ -214,7 +218,7 @@ function Cover({ children }: { children: React.ReactNode }) {
         <div className={`relative max-sm:px-5 ${WIDTH}`}>
           <h1 className={TITLE}>Moje podróże</h1>
           {children}
-          <StartPhotoCredit photo={photo} className="bottom-1 sm:right-7" />
+          <StartPhotoCredit photo={photo} className="absolute right-7 bottom-1 max-sm:hidden" />
         </div>
       </div>
     </>

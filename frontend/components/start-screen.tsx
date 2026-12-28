@@ -94,7 +94,7 @@ export function StartScreen({ email, standIn, problem, onSend, onTrips }: Props)
           </ul>
         )}
       </main>
-      <StartPhotoCredit photo={photo} className="bottom-5" />
+      <StartPhotoCredit photo={photo} className="absolute right-5 bottom-5 max-sm:hidden" />
     </div>
   );
 }
