@@ -16,6 +16,9 @@ updates:
       # The version of Node.js in frontend/Dockerfile decides, not the newest one.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # typescript-eslint, which checks our code, does not support TypeScript 7 yet.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
