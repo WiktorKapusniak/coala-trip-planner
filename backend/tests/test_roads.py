@@ -1,5 +1,6 @@
 """A trip in their own car: the way from home and back, its cost, the cards and the plan."""
 
+import asyncio
 from datetime import datetime, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
@@ -120,7 +121,7 @@ async def test_way_there_and_back_with_fuel_and_vignettes():
     assert len(site.asked) == 2
 
 
-async def test_towns_to_sleep_in_with_the_checked_drives():
+async def test_towns_to_sleep_in_with_the_checked_drives(monkeypatch):
     asked = []
 
     class Drives:
@@ -137,9 +138,12 @@ async def test_towns_to_sleep_in_with_the_checked_drives():
     assert len(asked) <= 12 and len(rows) == 3
     assert all(len(row.minutes) == len(row.towns) + 1 for row in rows)
 
+    # One that hangs does not hold back the others, and is no reason to say that there are none.
+    monkeypatch.setattr("app.search.roads.HALTS_SECONDS", 0.05)
+
     class Silent:
         async def drive(self, *_):
-            raise ProviderError("OpenVan nie odpowiada")
+            await asyncio.sleep(60)
 
     with pytest.raises(ProviderError):
         await RoadSearch(Places(), Silent(), FakeRates()).halts(way, leg, 2, 4)
@@ -441,7 +445,7 @@ async def test_route_with_too_long_a_drive_goes_back_for_a_night(talk, monkeypat
     assert "NOT SHOWN Wenecja autem: Warszawa to Wiedeń" in told[1]
     assert "Add a night in a town on the way" in told[1]
     # Once, although the way back is too long as well.
-    checked = "Checked from Warszawa: Brno, Czechia (3h20), then 1h40 to Wiedeń"
+    checked = "Checked towns for the drive from Warszawa: Brno, Czechia (3h20), then 1h40 to Wiedeń"
     assert checked in told[1] and told[1].count("Checked") == 1
     assert "One route is on the screen" in told[2]
     assert len([e for e in view["entries"] if e["role"] == "routes"]) == 1

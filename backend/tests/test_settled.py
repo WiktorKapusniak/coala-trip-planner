@@ -6,8 +6,8 @@ import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from app.agent.settled import choose_first, nights_on_the_way, sleep_on_the_way
-from app.agent.state import Stop, TripBrief
-from app.search.providers.base import ProviderError
+from app.agent.state import Rejected, Stop, TripBrief
+from app.search.providers.base import PlaceError, ProviderError
 from app.search.schemas import RoadLeg, RoadOffer
 from app.search.towns import Halts
 from tests.test_chat import call
@@ -62,6 +62,11 @@ class Halting:
             raise ProviderError("OpenVan nie odpowiada")
         return list(self.rows)
 
+    async def polish_name(self, city, country):
+        if city == "Nowhere":
+            raise PlaceError("Nieznane miejsce")
+        return {"Hungary": "Budapeszt, Węgry"}.get(country, f"{city}, {country}")
+
 
 async def test_two_rows_of_checked_towns_come_with_the_refusal():
     leg = RoadLeg(start="Gdańsk", end="Split", day=date(2027, 7, 10), km=1600, minutes=1075)
@@ -81,6 +86,11 @@ async def test_two_rows_of_checked_towns_come_with_the_refusal():
     ]
     one = await sleep_on_the_way(Halting(far, good), said("Autem"), brief, road)
     assert "about 6 and 12 hours" in one and "has checked one: Kraków" in one
+    # The user does not want Hungary, and the note has it in Polish.
+    lost = Halts(["Nowhere, Poland", "Graz, Austria"], [300, 300, 300])
+    without = brief.model_copy(update={"rejected": [Rejected(place="Węgry")]})
+    told = await sleep_on_the_way(Halting(good, lost, other), said("Autem"), without, road)
+    assert "has checked one: Wrocław" in told and "Budapest" not in told
     # Without the source it says nothing about the towns, not that there are none.
     silent = await sleep_on_the_way(Halting(), said("Autem"), brief, road)
     assert "about 6 and 12 hours" in silent and "checked" not in silent

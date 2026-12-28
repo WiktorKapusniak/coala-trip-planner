@@ -20,6 +20,19 @@ TOWNS = Path(__file__).parent / "towns.csv"
 DETOUR = 1.2
 # Behind the Channel. On a map it lies on the way from Poland to Spain.
 OVERSEAS = {"United Kingdom", "Ireland"}
+# Behind the Adriatic. On a map they lie on the way from Poland to Naples.
+BALKANS = {
+    "Albania",
+    "Bosnia and Herzegovina",
+    "Croatia",
+    "Greece",
+    "Kosovo",
+    "Montenegro",
+    "North Macedonia",
+    "Serbia",
+}
+# Two routes through towns nearer than this would be nearly the same.
+APART_KM = 80
 # How many towns to think about for one night.
 CHOICES = 15
 
@@ -35,16 +48,19 @@ class Halts:
 
 def on_the_way(start: Place, end: Place, nights: int, count: int) -> list[tuple[Place, ...]]:
     """Up to `count` rows of towns, one for each night, that divide the way into even parts. The
-    best first. No town is in two rows. The distances are straight lines, so check the drives."""
+    best first, and each through other parts of the map. The distances are straight lines, so check
+    the drives."""
     here, there = _point(start), _point(end)
     if None in (here, there) or not (straight := distance_km(here, there)):
         return []
+    far_from_ends = straight / (nights + 1) / 2
+    away = _behind_a_sea({start.country, end.country})
     slots: list[list[tuple[float, Place, int]]] = [[] for _ in range(nights)]
     for town, people in _towns():
-        if town.country in OVERSEAS and OVERSEAS.isdisjoint((start.country, end.country)):
+        if town.country in away:
             continue
         before, after = distance_km(here, _point(town)), distance_km(_point(town), there)
-        if before + after > straight * DETOUR:
+        if before + after > straight * DETOUR or min(before, after) < far_from_ends:
             continue
         for number, slot in enumerate(slots, 1):
             # How far it is from an even part of the way. A bigger town has more for an evening.
@@ -60,12 +76,19 @@ def on_the_way(start: Place, end: Place, nights: int, count: int) -> list[tuple[
     found: list[tuple[Place, ...]] = []
     for row in sorted(product(*slots), key=cost):
         towns = tuple(town for _, town, _ in row)
-        used = {town for known in found for town in known}
-        if len(set(towns)) == nights and used.isdisjoint(towns):
+        used = [_point(town) for known in found for town in known]
+        near = any(distance_km(_point(town), other) < APART_KM for town in towns for other in used)
+        if len(set(towns)) == nights and not near:
             found.append(towns)
         if len(found) == count:
             break
     return found
+
+
+def _behind_a_sea(ends: set[str | None]) -> set[str]:
+    """Countries that are on the way only when it starts or ends there."""
+    away = OVERSEAS if OVERSEAS.isdisjoint(ends) else set()
+    return away | BALKANS if "Italy" in ends and BALKANS.isdisjoint(ends) else away
 
 
 def _point(place: Place) -> tuple[float, float] | None:

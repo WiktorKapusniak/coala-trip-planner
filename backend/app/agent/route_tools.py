@@ -16,7 +16,7 @@ from app.agent.hire import find_hires
 from app.agent.period import When
 from app.agent.route import TOO_LONG_DAY, nights_of, pick_rides, shorter_order, total_nights
 from app.agent.route_finder import dates_from, find_way, route_flights
-from app.agent.settled import full_days, towns_between
+from app.agent.settled import QUESTIONS, longest_drive, nights_on_the_way, towns_between
 from app.agent.state import BriefChanges, Stop, TripBrief, brief_of, savings_hint
 from app.search.engine import SearchEngine
 from app.search.places import plain
@@ -105,6 +105,24 @@ class RouteCard(BaseModel):
     checked_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
 
+class TooFar(ValueError):
+    """A drive of the route is too long for one day."""
+
+    def __init__(self, far: list[RoadLeg], road: RoadOffer, trip: TripBrief) -> None:
+        self.road, self.trip = road, trip
+        self.nights = nights_on_the_way(trip, longest_drive(road).minutes)
+        advice = (
+            "Add a night in a town on the way, there and back. When there are such towns already, "
+            "take others, nearer the middle of that drive, and do not take nights from the "
+            "destination"
+            if self.nights
+            else "The trip is too short for nights on the way, so say it and offer more days, a "
+            "nearer place or a flight"
+        )
+        drives = "; ".join(f"{d.start} to {d.end} is {_hours(d)} of driving" for d in far)
+        super().__init__(f"{drives}, too much for one day. {advice}")
+
+
 @tool
 async def propose_routes(
     routes: Annotated[list[RouteIdea], Field(min_length=1, max_length=3)],
@@ -176,6 +194,11 @@ or reverse the order of a route they have seen. Never for the order you chose yo
         known[card.number] = card.model_dump(mode="json")
         cards.append(known[card.number])
         lines += [_line(card, brief), *notes]
+    # Only for one of them, because OpenVan allows 30 questions in a minute.
+    if far := next((a for a in answers if isinstance(a, TooFar) and a.nights), None):
+        towns = await towns_between(engine, far.trip, far.road, far.nights, QUESTIONS // 2)
+        start = longest_drive(far.road).start
+        lines += [f"Checked towns for the drive from {start}: {line}" for line in towns]
     if not cards:
         advice = "Correct it."
         silent = [
@@ -258,7 +281,7 @@ async def _price(
         raise ValueError("no way to travel between two of the stops")
     # Before the prices of the stays, so that a route to correct does not take their time.
     if road and not long_drives and (far := [d for d in road.legs if d.minutes > TOO_LONG_DAY]):
-        raise ValueError(await _too_far(engine, road, far))
+        raise TooFar(far, road, trip)
     rides = pick_rides("sensible", legs, trip)
     flight = flights[0] if flights else None
     landing = flight.dates[0] if flight else trip.departure_date
@@ -308,20 +331,6 @@ async def _price(
         over_budget=budget is not None and total > budget,
     )
     return card, [f"{idea.name}: {note}" for note in (*notes, *silent, *no_car)]
-
-
-async def _too_far(engine: SearchEngine, road: RoadOffer, far: list[RoadLeg]) -> str:
-    """Why the route is not shown, with towns to sleep in on its longest drive."""
-    longest = max(far, key=lambda leg: leg.minutes)
-    # Three routes may come here at once, and OpenVan allows only 30 questions in a minute.
-    towns = await towns_between(engine, road, longest, full_days(longest.minutes), 2)
-    checked = f". Checked from {longest.start}: {'; or '.join(towns)}" if towns else ""
-    return (
-        f"{'; '.join(f'{leg.start} to {leg.end} is {_hours(leg)} of driving' for leg in far)}, too "
-        "much for one day. Add a night in a town on the way, there and back. When there are such "
-        "towns already, take others, nearer the middle of that drive, and do not take nights from "
-        f"the destination{checked}"
-    )
 
 
 def _town(city: str) -> str:

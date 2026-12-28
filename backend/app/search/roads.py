@@ -66,6 +66,8 @@ COUNTRIES = {
 GROSZ = Decimal("0.01")
 # Minutes of driving that are enough for one day.
 LONG_DAY = 9 * 60
+# The towns on the way are only a help, so nobody waits long for them.
+HALTS_SECONDS = 12
 
 
 class RoadSearch:
@@ -119,7 +121,8 @@ class RoadSearch:
 
     async def halts(self, road: RoadOffer, leg: RoadLeg, nights: int, count: int) -> list[Halts]:
         """Up to `count` rows of towns that divide a long drive, the best first. Each asks OpenVan
-        about every part of it. Raises ProviderError when nobody knows how long the parts are."""
+        about every part of it, and one that is not known in time is left out. Raises ProviderError
+        when none is known."""
         start, end = [await self._places.resolve(town) for town in (leg.start, leg.end)]
 
         async def drives(towns: tuple[Place, ...]) -> Halts:
@@ -131,13 +134,17 @@ class RoadSearch:
             return Halts(names, [drive.minutes for drive in found])
 
         rows = on_the_way(located(start), located(end), nights, count)
-        answers = await asyncio.gather(*map(drives, rows), return_exceptions=True)
+        answers = await asyncio.gather(
+            *(asyncio.wait_for(drives(row), HALTS_SECONDS) for row in rows), return_exceptions=True
+        )
         for answer in answers:
-            if isinstance(answer, BaseException) and not isinstance(answer, ProviderError):
+            if isinstance(answer, BaseException) and not isinstance(
+                answer, ProviderError | TimeoutError
+            ):
                 raise answer
         known = [answer for answer in answers if isinstance(answer, Halts)]
         if rows and not known:
-            raise answers[0]
+            raise ProviderError("OpenVan nie zna drogi przez żadne z miast") from answers[0]
         return known
 
     async def _tolls(self, start: Place, end: Place, vehicle: Vehicle) -> Tolls:

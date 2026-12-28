@@ -269,14 +269,16 @@ async def search_offers(runtime: Runtime) -> Command:
         return answer(runtime, f"Cannot search yet. Missing: {', '.join(missing)}.")
     if advice := choose_first(runtime.state, brief):
         return answer(runtime, f"Not searched. {advice}")
-    if brief.by_road and not brief.route:
-        engine = runtime.context.engine
-        road, _ = await find_road(engine, brief)
-        if advice := await sleep_on_the_way(engine, runtime.state, brief, road):
-            return answer(runtime, advice)
 
     def report(text: str) -> None:
         runtime.stream_writer({"status": text})
+
+    if brief.by_road and not brief.route:
+        engine = runtime.context.engine
+        report("Sprawdzam drogę autem i miasta po drodze")
+        road, _ = await find_road(engine, brief)
+        if advice := await sleep_on_the_way(engine, runtime.state, brief, road):
+            return answer(runtime, advice)
 
     try:
         if brief.route:

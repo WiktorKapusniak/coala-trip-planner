@@ -127,6 +127,8 @@ class OpenVan:
         if key not in self._running:
             task = self._running[key] = asyncio.create_task(answer())
             task.add_done_callback(lambda _: self._running.pop(key, None))
+            # Someone who stopped waiting will not read the error, and asyncio would log it whole.
+            task.add_done_callback(lambda done: done.cancelled() or done.exception())
         return await asyncio.shield(self._running[key])
 
     async def _get(self, method: str, path: str, **question: Any) -> dict[str, Any]:
