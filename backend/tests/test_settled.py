@@ -117,6 +117,9 @@ async def test_a_long_drive_needs_a_night_on_the_way(minutes, refused):
     assert [
         nights_on_the_way(camper.model_copy(update={"nights": n}), 950) for n in (10, 7, 2)
     ] == [2, 1, None]
+    # A loop has such a drive only once, so there is time for it.
+    loop = brief.model_copy(update={"nights": 4})
+    assert [nights_on_the_way(loop, 960, drives) for drives in (1, 2)] == [2, None]
     # Two nights on the way there and two back do not fit, so it is only a warning on the card.
     short = brief.model_copy(update={"nights": 4})
     assert await refusal("Autem do Splitu", short, road) is None

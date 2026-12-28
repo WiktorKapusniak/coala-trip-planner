@@ -110,7 +110,7 @@ class TooFar(ValueError):
 
     def __init__(self, far: list[RoadLeg], road: RoadOffer, trip: TripBrief) -> None:
         self.road, self.trip = road, trip
-        self.nights = nights_on_the_way(trip, longest_drive(road).minutes)
+        self.nights = nights_on_the_way(trip, longest_drive(road).minutes, len(far))
         advice = (
             "Add a night in a town on the way, there and back. When there are such towns already, "
             "take others, nearer the middle of that drive, and do not take nights from the "
@@ -200,7 +200,8 @@ or reverse the order of a route they have seen. Never for the order you chose yo
         start = longest_drive(far.road).start
         lines += [f"Checked towns for the drive from {start}: {line}" for line in towns]
     if not cards:
-        advice = "Correct it."
+        short = all(isinstance(found, TooFar) and not found.nights for found in answers)
+        advice = "" if short else "Correct it."
         silent = [
             isinstance(found, ProviderError | TimeoutError) and not isinstance(found, PlaceError)
             for found in answers
@@ -210,7 +211,7 @@ or reverse the order of a route they have seen. Never for the order you chose yo
                 "The sources of prices do not answer, so other routes will not help now. Say so "
                 "and offer to try again in a few minutes. Do NOT say that there are no flights."
             )
-        return answer(runtime, "\n".join(["Nothing on the screen.", *lines, advice]))
+        return answer(runtime, "\n".join(["Nothing on the screen.", *lines, advice]).strip())
     people = (brief.adults or 2) + len(brief.children_ages)
     if all(card["over_budget"] for card in cards):
         shown_places = [[stop["city"] for stop in card["stops"]] for card in cards]

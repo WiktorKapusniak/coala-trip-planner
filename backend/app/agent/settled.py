@@ -105,7 +105,10 @@ async def towns_between(
     leg = longest_drive(road)
     try:
         rows = await engine.halts(road, leg, nights, questions // (nights + 1))
-        rows = [row for row in rows if max(row.minutes) <= LONG_DAY]
+        near = [row for row in rows if max(row.minutes) <= LONG_DAY]
+        if rows and not near:
+            log.info("Every town from %s to %s is too far: %s", leg.start, leg.end, rows)
+        rows = near
         if brief.rejected:
             rows = [row for row in rows if not await _has_rejected(engine, brief, row)]
     except ProviderError as error:
@@ -133,8 +136,9 @@ async def _has_rejected(engine: SearchEngine, brief: TripBrief, row: Halts) -> b
         return True  # A route could not use such a town either.
 
 
-def nights_on_the_way(brief: TripBrief, minutes: int) -> int | None:
-    """How many such a drive needs in each direction, or None when the trip is too short."""
+def nights_on_the_way(brief: TripBrief, minutes: int, drives: int = 2) -> int | None:
+    """How many each of so long `drives` needs, or None when the trip is too short. Usually there
+    are two: there and back."""
     # The way through a town is longer than the straight one, so not every day can be full. A
     # route has up to eight stops, so three there, three back and the destination.
     nights = _full_days(minutes)
@@ -142,9 +146,9 @@ def nights_on_the_way(brief: TripBrief, minutes: int) -> int | None:
     if brief.transport == "camper" or min(brief.children_ages, default=18) < SMALL:
         # Only when at least half of the nights are left for the destination.
         easy = _full_days(minutes, EASY_DAY)
-        if away is None or away >= 4 * easy:
+        if away is None or away >= 2 * drives * easy:
             nights = easy
-    return nights if away is None or away > 2 * nights else None
+    return nights if away is None or away > drives * nights else None
 
 
 def _full_days(minutes: int, day: int = GOOD_DAY) -> int:

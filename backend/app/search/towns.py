@@ -24,11 +24,13 @@ OVERSEAS = {"United Kingdom", "Ireland"}
 BALKANS = {
     "Albania",
     "Bosnia and Herzegovina",
+    "Bulgaria",
     "Croatia",
     "Greece",
     "Kosovo",
     "Montenegro",
     "North Macedonia",
+    "Romania",
     "Serbia",
 }
 # Two routes through towns nearer than this would be nearly the same.

@@ -127,15 +127,16 @@ async def test_towns_to_sleep_in_with_the_checked_drives(monkeypatch):
     class Drives:
         async def drive(self, start, end, fuel, consumption):
             asked.append((start.name, end.name))
-            if "Wrocław" in (start.name, end.name):
+            if "Berlin" in (start.name, end.name):
                 raise ProviderError("OpenVan nie odpowiada")
-            return SimpleNamespace(minutes=len(asked))
+            east = "Linz" in (start.name, end.name)
+            return SimpleNamespace(minutes=len(asked), countries=["PL", "UA" if east else "CZ"])
 
     leg = RoadLeg(start="Gdańsk", end="Wenecja", day=START, km=1500, minutes=950)
     way = RoadOffer.model_construct(legs=[leg], fuel="petrol", consumption=7)
     rows = await RoadSearch(Places(), Drives(), FakeRates()).halts(way, leg, 2, 4)
-    # Four rows of two towns, and the silent one is left out.
-    assert len(asked) <= 12 and len(rows) == 3
+    # Four rows of two towns. The silent one is left out, and so is a way through Ukraine.
+    assert len(asked) <= 12 and len(rows) == 2
     assert all(len(row.minutes) == len(row.towns) + 1 for row in rows)
 
     # One that hangs does not hold back the others, and is no reason to say that there are none.

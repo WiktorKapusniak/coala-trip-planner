@@ -1,6 +1,7 @@
 """What a whole trip by car costs: the fuel, the motorways and the vignettes."""
 
 import asyncio
+import logging
 import re
 from collections import Counter
 from collections.abc import Iterable, Sequence
@@ -68,6 +69,10 @@ GROSZ = Decimal("0.01")
 LONG_DAY = 9 * 60
 # The towns on the way are only a help, so nobody waits long for them.
 HALTS_SECONDS = 12
+# Nobody should be sent through these on the way somewhere else.
+AVOIDED = {"BY": "Belarus", "RU": "Russia", "UA": "Ukraine"}
+
+log = logging.getLogger(__name__)
 
 
 class RoadSearch:
@@ -131,20 +136,23 @@ class RoadSearch:
                 *(self._source.drive(a, b, road.fuel, road.consumption) for a, b in ways)
             )
             names = [f"{town.name}, {town.country}" for town in towns]
+            crossed = {AVOIDED.get(code) for drive in found for code in drive.countries} - {None}
+            if crossed - {start.country, end.country}:
+                raise ProviderError(f"Droga prowadzi przez {crossed}")
             return Halts(names, [drive.minutes for drive in found])
 
         rows = on_the_way(located(start), located(end), nights, count)
         answers = await asyncio.gather(
             *(asyncio.wait_for(drives(row), HALTS_SECONDS) for row in rows), return_exceptions=True
         )
-        for answer in answers:
-            if isinstance(answer, BaseException) and not isinstance(
-                answer, ProviderError | TimeoutError
-            ):
+        for row, answer in zip(rows, answers, strict=True):
+            if isinstance(answer, ProviderError | TimeoutError):
+                log.warning("No way through %s: %r", [town.name for town in row], answer)
+            elif isinstance(answer, BaseException):
                 raise answer
         known = [answer for answer in answers if isinstance(answer, Halts)]
         if rows and not known:
-            raise ProviderError("OpenVan nie zna drogi przez żadne z miast") from answers[0]
+            raise ProviderError("Nie udało się sprawdzić drogi przez żadne z miast") from answers[0]
         return known
 
     async def _tolls(self, start: Place, end: Place, vehicle: Vehicle) -> Tolls:
