@@ -7,7 +7,7 @@ import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from app.agent.explorer import Area, explore
-from app.agent.spoken import was_named
+from app.agent.plan_tools import was_named
 from app.agent.state import BriefChanges, Rejected
 from app.search.places import PlaceResolver
 from app.search.providers.base import PlaceError, ProviderError

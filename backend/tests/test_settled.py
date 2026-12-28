@@ -57,3 +57,6 @@ def test_a_long_drive_needs_a_night_on_the_way(minutes, refused):
     assert bool(told) == refused
     assert not refused or ("17h55" in told and "at least 2 night" in told)
     assert sleep_on_the_way(said("Autem do Splitu"), brief, None) is None
+    # Two nights on the way there and two back do not fit, so it is only a warning on the card.
+    short = brief.model_copy(update={"nights": 4})
+    assert sleep_on_the_way(said("Autem do Splitu"), short, road) is None

@@ -12,7 +12,7 @@ from app.agent.plan_tools import PlanDay
 from app.agent.route import nights_of, pick_rides, shorter_order, usable_rides
 from app.agent.route_finder import find_route_offers, route_flights
 from app.agent.route_plan import with_towns
-from app.agent.route_tools import RouteStop, _cheaper_way, _in_order
+from app.agent.route_tools import RouteIdea, RouteStop, _cheaper_way, _in_order, _with_ends
 from app.agent.state import BriefChanges, Rejected, Stop, TripBrief
 from app.agent.tools import describe_route
 from app.search.providers.base import PlaceError, ProviderError
@@ -272,8 +272,40 @@ async def test_route_is_turned_round_only_when_nobody_said_the_order():
     trip = BRIEF.model_copy(update={"route": route[::-1], "destination": BGO})
     _, cheaper, turned = await _cheaper_way(RouteEngine(), trip)
     assert turned and cheaper.route == route
-    _, same, turned = await _cheaper_way(RouteEngine(), trip, ordered=True)
+    _, same, turned = await _cheaper_way(RouteEngine(), trip, asked=True)
     assert not turned and same.route == route[::-1]
+
+
+def test_route_goes_where_the_user_said():
+    idea = RouteIdea.model_validate(IDEAS[0])
+    assert _with_ends(idea, None, None) == _with_ends(idea, "Copenhagen", "Bergen") == idea
+    back = _with_ends(idea, None, "Copenhagen, Denmark")
+    # The train is still the one between Oslo and Bergen.
+    assert [(s.city, s.by) for s in back.stops] == [
+        ("Bergen", None),
+        ("Oslo", "train"),
+        ("Copenhagen", None),
+    ]
+    with pytest.raises(ValueError, match="start in Oslo and end in Bergen"):
+        _with_ends(idea, "Oslo", "Bergen")
+
+
+async def test_the_end_named_by_the_user_reaches_the_card(talk):  # noqa: F811
+    first = {"origins": ["Warszawa"], "adults": 2}
+    dates = {"departure_date": str(START), "return_date": str(START + 7 * DAY)}
+    model = Script(
+        lines=[
+            call("update_trip_brief", changes=first | dates),
+            call("propose_routes", routes=IDEAS[:1], starts_in="Warsaw", ends_in="Copenhagen"),
+            AIMessage("Pasuje?"),
+        ]
+    )
+    chat = talk(model, monthly_limit_per_user_usd=100, monthly_limit_usd=100)
+    chat.service._engine = RouteEngine()
+    view = (await chat.say("objazdówka po Skandynawii, powrót z Kopenhagi"))[-1]["view"]
+    [shown] = [entry["routes"] for entry in view["entries"] if entry["role"] == "routes"]
+    assert [stop["city"] for stop in shown["cards"][0]["stops"]] == [BGO, OSL, CPH]
+    assert "One route is on the screen" in model.seen[2][-1].text
 
 
 async def test_stops_are_put_in_order_instead_of_refused():

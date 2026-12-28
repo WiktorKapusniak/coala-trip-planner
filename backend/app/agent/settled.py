@@ -7,11 +7,11 @@ route, or a drive of 18 hours in one day, and searched at once.
 import re
 from typing import Any
 
-from langchain_core.messages import AIMessage, ToolMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from app.agent.route import TOO_LONG_DAY
-from app.agent.spoken import name_pattern, texts_of
 from app.agent.state import Stop, TripBrief
+from app.search.places import plain
 from app.search.schemas import RoadOffer
 
 # After so many tries without a card the sources are silent or the wish is unusual.
@@ -59,6 +59,12 @@ def sleep_on_the_way(state: dict[str, Any], brief: TripBrief, road: RoadOffer | 
         return None
     # The way through a town is longer than the straight one, so not every day can be full.
     nights = far.minutes // GOOD_DAY
+    away = brief.nights
+    if brief.departure_date and brief.return_date:
+        away = (brief.return_date - brief.departure_date).days
+    if away is not None and away <= 2 * nights:
+        # No such route fits in this trip. The card of the straight way warns about the drive.
+        return None
     return (
         f"Not searched: {far.start} to {far.end} is {far.minutes // 60}h{far.minutes % 60:02} of "
         f"driving, too much for one day. Call propose_routes with at least {nights} night(s) on "
@@ -77,13 +83,14 @@ def had_a_choice(state: dict[str, Any]) -> bool:
 
 
 def _said_nights(state: dict[str, Any], route: list[Stop]) -> bool:
-    said = texts_of(state["messages"])
+    said = [plain(m.content[-1]["text"]) for m in state["messages"] if isinstance(m, HumanMessage)]
     return all(any(_nights_near(stop, text) for text in said) for stop in route)
 
 
 def _nights_near(stop: Stop, text: str) -> bool:
-    """ "3 noce w Wenecji", "Wenecja trzy noce"."""
-    town = name_pattern(stop.city)
+    """ "3 noce w Wenecji", "Wenecja trzy noce". Polish changes the end of a name, not its start."""
+    name = plain(stop.city.partition(",")[0])
+    town = rf"\b{re.escape(name[: 3 if len(name) <= 5 else 4])}\w*"
     words = f"|(?:{NUMBERS[stop.nights]})\\w*\\b" if stop.nights in NUMBERS else ""
     number = rf"\b(?:{stop.nights}\b{words}){NOT_NIGHTS}"
     between = rf".{{0,{NEAR}}}?"
