@@ -239,6 +239,8 @@ docker run --rm -i -e CLOUD_DATABASE_URL postgres:18 sh -c 'pg_restore --clean -
 9. The model may end a question with two to four ready answers. Code cuts them out of the text, drops
    those with a price and sends them to the screen in a separate field, for buttons.
    `PATCH /api/conversations/{id}/note` changes the trip note from the screen without the model.
+   In the same place (`app/agent/answers.py`) "nie podałeś daty" becomes "nie podano daty", because
+   nobody has told Coala the user's gender and the model sometimes forgets that.
 10. A **route** in the note (`route`: towns with nights) changes the steps above. A variant is then
    one flight, a stay in each town and one ride for every move, `propose_trip` takes the numbers of
    other stays and rides, and the plan has every ride once and a town for each day. The dates in the

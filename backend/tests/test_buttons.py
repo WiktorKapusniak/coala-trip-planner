@@ -1,10 +1,11 @@
 """Ready answers under a question, and changes of the trip note made on the screen."""
 
+import pytest
 from langchain_core.exceptions import ModelAPIError
 from langchain_core.messages import AIMessage
 
 from app.agent import guard
-from app.agent.answers import Letters, split_answers
+from app.agent.answers import Letters, neutral, split_answers
 from tests.test_chat import CARDS, Script, talk  # noqa: F401
 
 LIMITS = {"monthly_limit_per_user_usd": 100, "monthly_limit_usd": 100}
@@ -30,8 +31,8 @@ def test_answers_are_cut_out_and_checked():
 def test_letters_never_show_a_part_of_the_tag():
     letters = Letters()
     pieces = ["Lepiej < 5 dni", " czy <ans", "wers>Tak | N", "ie</answers>"]
-    assert [letters.add("1", p) for p in pieces] == ["Lepiej < 5 dni", " czy ", "", ""]
-    assert letters.add("2", "Nowa") == "Nowa"
+    assert [letters.add("1", p) for p in pieces] == ["Lepiej < 5 dn", "i czy ", "", ""]
+    assert letters.add("2", "Nowa.") == "Nowa."
 
 
 async def test_answers_stand_only_under_the_last_question(talk):  # noqa: F811
@@ -100,3 +101,38 @@ async def test_broken_answer_comes_before_the_note(talk, monkeypatch):  # noqa: 
     await chat.say("hej")
     answer = await change(chat, adults=3)
     assert "przerwana" in answer.json()["detail"]
+
+
+def test_the_past_tense_does_not_guess_the_gender():
+    assert neutral("Spalanie jest oszacowane, bo nie podałeś go.").endswith("nie podano go.")
+    pairs = {
+        "Wybrałaś": "Wybrano",
+        "wspomniałeś": "wspomniano",
+        "powiedziałeś": "powiedziano",
+        "zmieniłaś": "zmieniono",
+        "ustaliłeś": "ustalono",
+        "odrzuciłeś": "odrzucono",
+        "potwierdziłaś": "potwierdzono",
+        "zaznaczyłeś": "zaznaczono",
+        "poprosiłeś": "poproszono",
+        "zrobiłaś": "zrobiono",
+    }
+    assert {word: neutral(word) for word in pairs} == pairs
+    # Better the wrong gender than a word that does not exist.
+    for word in ("byłeś", "chciałaś", "miałeś", "wziąłeś", "zostałeś", "jeździłeś"):
+        assert neutral(word) == word
+    # Coala speaks of itself in the masculine form.
+    assert neutral("Wybrałem trasę i wybrałbym ją znowu") == "Wybrałem trasę i wybrałbym ją znowu"
+    assert split_answers("Kiedy? Nie podałeś daty. <answers>W maju | W lipcu</answers>") == (
+        "Kiedy? Nie podano daty.",
+        ["W maju", "W lipcu"],
+    )
+
+
+@pytest.mark.parametrize("size", [1, 2, 3, 5, 100])
+def test_letters_never_show_a_word_that_changes_later(size):
+    said = "Zmieniłeś datę, a miasta nie podałeś. Kiedy? <answers>a | b</answers>"
+    letters = Letters()
+    pieces = [said[i : i + size] for i in range(0, len(said), size)]
+    shown = "".join(letters.add("1", piece) for piece in pieces)
+    assert shown.strip() == "Zmieniono datę, a miasta nie podano. Kiedy?"
