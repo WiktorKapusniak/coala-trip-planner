@@ -6,6 +6,7 @@ from decimal import Decimal
 import pytest
 from langchain_core.messages import AIMessage, ToolMessage
 
+from app.agent import route_tools
 from app.agent.finder import Pair
 from app.agent.period import Period
 from app.agent.plan_tools import PlanDay
@@ -283,6 +284,23 @@ async def test_cheaper_direction_is_offered_and_not_taken():
     # The way they wrote is the cheaper one already.
     _, same, hints = await _best_way(RouteEngine(), trip.model_copy(update={"route": route}))
     assert same.route == route and hints == []
+
+
+@pytest.mark.parametrize(("silent", "told"), [(True, "NOT be checked"), (False, "no flights")])
+async def test_silent_source_is_not_called_a_lack_of_flights(monkeypatch, silent, told):
+    route = [stop.model_copy(update={"by": None}) for stop in ROUTE]
+
+    async def flights(engine, way, **_):
+        if way.route[0].city != CPH:
+            return await route_flights(engine, way, compare=False)
+        if silent:
+            raise ProviderError("Kiwi chwilowo nie odpowiada")
+        return [], START, []
+
+    monkeypatch.setattr(route_tools, "route_flights", flights)
+    trip = BRIEF.model_copy(update={"route": route})
+    found, way, [note] = await route_tools._best_way(RouteEngine(), trip)
+    assert found and way.route == route[::-1] and told in note
 
 
 def test_ends_are_found_in_both_languages():

@@ -203,8 +203,8 @@ or reverse the order of a route they have seen. Never for the order you chose yo
         "choose."
         if len(cards) > 1
         else "One route is on the screen, with a rough price and its own button, so write no "
-        "amounts. Say in two sentences what is good in it and ask what to change if it does not suit them. The ready "
-        "answers are two or three real changes."
+        "amounts. Say in two sentences what is good in it and ask what to change if it does not "
+        "suit them. The ready answers are two or three real changes."
     )
     screen = {"routes": {"people": people, "cards": cards}}
     return answer(runtime, "\n".join(lines), artifact=screen, routes=known)
@@ -389,7 +389,7 @@ async def _best_way(
 
     The code used to turn such a route round. But the model does not always pass on that the user
     has said where to start or where to go home from, so now the choice is theirs. It is turned only
-    when there are no flights the way it was written.
+    when that way has no flights or could not be checked.
     """
     loop = trip.route[0].city == trip.route[-1].city
     fixed = asked or loop or any(stop.by for stop in trip.route)
@@ -416,7 +416,9 @@ async def _best_way(
     flights, way = next((option for option in options if option[0]), options[0])
     start, end = way.route[0].city, way.route[-1].city
     if start != trip.route[0].city:
-        return flights, way, ["turned round, there are flights only that way: tell the user"]
+        silent = isinstance(answers[0], ProviderError)
+        why = "the way it was written could NOT be checked" if silent else "no flights as written"
+        return flights, way, [f"turned round, {why}: tell the user"]
     if len(options) == 2 and (back := options[1][0]):
         if back[0].total_price < flights[0].total_price * WORTH_TURNING:
             hint = f"the flights are cheaper the other way round, from {end} to {start}"
