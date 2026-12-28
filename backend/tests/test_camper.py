@@ -7,9 +7,9 @@ import httpx
 import pytest
 from langchain_core.messages import AIMessage, ToolMessage
 
-from app.agent.compare import cautions
+from app.agent.compare import cautions, gains
 from app.agent.explorer import explore
-from app.agent.finder import find_offers
+from app.agent.finder import Pair, find_offers, suggest
 from app.agent.road import HIGH_SEASON, LOW_SEASON, road_query, usual_hire
 from app.agent.route_finder import find_route_offers
 from app.agent.route_plan import ride_item
@@ -20,7 +20,7 @@ from app.search.providers.base import ProviderError
 from app.search.providers.campsites import Campsites
 from app.search.providers.openvan import OpenVan
 from app.search.schemas import RideOffer, StayOffer, StayQuery, StayResults
-from tests.test_agent_parts import END, START, FakeEngine
+from tests.test_agent_parts import END, START, FakeEngine, stay
 from tests.test_chat import Script, call, talk  # noqa: F401
 from tests.test_ideas import areas
 from tests.test_pdf import links, read
@@ -38,6 +38,7 @@ VENICE = Place("Venice", "Italy", 45.44, 12.34)
 SPLIT = Place("Split", "Croatia", 43.51, 16.44)
 WEEK = StayQuery(destination="Wenecja", check_in=START, check_out=END, camping=True)
 HIRE = 8 * LOW_SEASON
+IN_SPLIT = round(7 * 73 * Decimal("0.47") * 4)
 
 
 def in_guide(name: str, km: float, season: str = "abierto", price: str = "") -> dict:
@@ -90,8 +91,8 @@ async def test_open_and_near_campsites_come_first_with_the_price_of_the_country(
     )
     found = await campsites(guide).search(WEEK, VENICE)
     assert [site.name for site in found] == ["Near", "Miramare", "Unknown"]
-    # 63 EUR for a night in Italy, and the lowest price of the year only as a note.
-    assert {site.total_price for site in found} == {7 * 63 * 4}
+    # 63 EUR for a night in Italy, 38% less in May.
+    assert {site.total_price for site in found} == {round(7 * 63 * Decimal("0.62") * 4)}
     assert all(site.price_estimated and site.stay_type == "campsite" for site in found)
     assert found[1].conditions == ["Otwarty w tym terminie", "Ceny od 29,50 € za noc"]
     assert "Można z psem" in found[1].amenities
@@ -113,7 +114,44 @@ async def test_map_knows_the_other_countries():
     assert (near.name, near.url, near.amenities) == ("Near", "https://near.example", ["Prąd"])
     # Anybody can write an address on the map.
     assert (far.url, far.stars) == ("https://www.openstreetmap.org/node/1", 4)
-    assert near.total_price == 7 * 73 * 4
+    # In Croatia 53% less in May, with four stars as well: nobody gives an average for them.
+    assert near.total_price == far.total_price == IN_SPLIT
+
+
+async def test_price_follows_the_season_the_stars_and_the_kind():
+    source = campsites(
+        None,
+        on_map(1, 43.52, name="Plain"),
+        on_map(2, 43.53, name="Best", stars="5"),
+        on_map(3, 43.54, name="Lot", tourism="caravan_site"),
+        on_map(4, 43.55, name="Stellplatz am Meer"),
+    )
+    june = WEEK.model_copy(update={"check_in": date(2027, 6, 29), "check_out": date(2027, 7, 2)})
+    plain, best, lot, named = await source.search(june, SPLIT)
+    # Two nights in June and one in July.
+    assert plain.total_price == round((73 + 2 * 73 * Decimal("0.47")) * 4)
+    assert best.total_price == round((95 + 2 * 95 * Decimal("0.47")) * 4)
+    assert abs(lot.total_price * 2 - plain.total_price) <= 1
+    assert [site.stopover for site in (plain, best, lot, named)] == [False, False, True, True]
+
+    # The lowest price of the year keeps the estimate from being lower still.
+    guide = Guide(in_guide("Dear", 1, price="Desde 50 €/noche"))
+    [dear] = await campsites(guide).search(WEEK, VENICE)
+    assert dear.total_price == 7 * 50 * 4
+
+
+def test_camper_gets_variants_by_the_kind_of_the_campsite():
+    def site(price, **more):
+        return stay(price, 0).model_copy(
+            update={"stay_type": "campsite", "rating": None, "stars": None} | more
+        )
+
+    lot, plain, starred = site(300, stopover=True), site(600), site(700, stars=4)
+    pairs = [Pair(None, s) for s in (lot, plain, starred)]
+    chosen = suggest(pairs, TRIP)
+    assert [pair.stay for pair in chosen.values()] == [lot, plain, starred]
+    assert gains(chosen["sensible"], chosen["cheapest"]) == ["kemping z zapleczem zamiast postoju"]
+    assert list(suggest([Pair(None, plain)], TRIP)) == ["cheapest"]
 
 
 async def test_silent_guide_leaves_the_map():
@@ -127,7 +165,7 @@ async def test_silent_guide_leaves_the_map():
 
 async def test_busy_map_does_not_stop_the_trip():
     [site] = await campsites(status=504).search(WEEK, SPLIT)
-    assert (site.name, site.total_price) == ("Kemping do wybrania", 7 * 73 * 4)
+    assert (site.name, site.total_price) == ("Kemping do wybrania", IN_SPLIT)
     assert site.url.endswith("query=camping+near+Split%2C+Croatia")
     assert site.conditions == ["Lista kempingów nie odpowiada, wybierz go na mapie"]
     with pytest.raises(ProviderError):

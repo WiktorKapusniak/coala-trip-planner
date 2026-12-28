@@ -7,6 +7,7 @@ from langchain_core.messages import AIMessage, ToolMessage
 
 from app.agent.period import Period
 from app.agent.savings import Saving, find_savings, with_saving
+from app.agent.savings_tools import _describe
 from app.agent.stand_in import StandInModel
 from app.agent.state import Stop, TripBrief
 from app.search.airports import airports_of, located
@@ -249,6 +250,35 @@ async def test_route_keeps_its_ends_when_the_model_names_nothing():
     found = await savings(CheaperRoutes(), TOUR)
     left_out = {card.left_out for card in found.cards} - {None}
     assert left_out == {OSL}
+
+
+async def test_family_sees_the_holidays_next_to_cheaper_school_days():
+    """11-25 June was offered to a family with children at school without a word about it."""
+    july = {"departure_date": JULY, "return_date": JULY + 7 * DAY}
+    family = CITY.model_copy(update=july | {"children_ages": [6, 9]})
+    august = date(2027, 8, 7)
+    engine = CityEngine()
+    engine.night[8] = 450
+
+    async def fares(query):
+        days = {JUNE: 1000, START: 900, august: 1100}
+        return [engine._fly(price, day, 7) for day, price in days.items()]
+
+    engine.fares, engine.price[august] = fares, 1100
+    found = await savings(engine, family)
+    times = {c.departure: c.lessons_lost for c in found.cards if c.kinds == ["when"]}
+    assert times == {START: 5, august: 0}
+    # The main button is on the first card, and the school days save more.
+    assert found.cards[0].lessons_lost == 0 and found.cards[-1].departure == START
+    assert found.cards[-1].saved > found.cards[0].saved
+    told = {
+        line.split(" | ")[1][:10]: line for line in _describe(found).splitlines() if " | " in line
+    }
+    assert "NO LESSONS LOST" in told[str(august)] and "SCHOOL TIME" in told[str(START)]
+    # Without children the cheapest time is enough.
+    found = await savings(engine, CITY.model_copy(update=july))
+    [card] = [c for c in found.cards if c.kinds == ["when"]]
+    assert (card.departure, card.lessons_lost) == (START, 0)
 
 
 async def test_loop_gets_shorter_where_they_stay_the_longest():

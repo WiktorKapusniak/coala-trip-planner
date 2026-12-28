@@ -116,7 +116,7 @@ def _describe(found: Savings) -> str:
     lines = [
         f"Now, {found.departure} to {found.back}: about {found.total_price:.0f} PLN, counted like "
         "the changes below: the cheapest good flight and stays rated 8.0 or more.",
-        *map(_line, found.cards),
+        *(_line(card, any(c.lessons_lost for c in found.cards)) for card in found.cards),
         *lines,
         "The changes are on the screen, each with a button that writes it in the note. Do not "
         "repeat the amounts. Say in two or three sentences which change you would take and what "
@@ -133,7 +133,7 @@ def _describe(found: Savings) -> str:
     return "\n".join(lines)
 
 
-def _line(card: Saving) -> str:
+def _line(card: Saving, school_matters: bool) -> str:
     parts = [f"{card.number} {' + '.join(NAMES[kind] for kind in card.kinds)}"]
     parts.append(f"{card.departure} to {card.back}")
     if card.city:
@@ -146,6 +146,17 @@ def _line(card: Saving) -> str:
     parts.append(f"SAVES about {card.saved:.0f} PLN, together {card.total_price:.0f} PLN")
     if card.guessed_ride:
         parts.append(f"nobody gives the price of {card.guessed_ride}, so the sum has an estimate")
+    if card.lessons_lost:
+        parts.append(
+            f"SCHOOL TIME, about {card.lessons_lost} days of lessons lost"
+            + (" unless it is the winter break of their region" if card.winter_break else "")
+            + ": say it"
+        )
+    elif school_matters and "when" in card.kinds:
+        parts.append(
+            "NO LESSONS LOST: for a family with schoolchildren recommend this one first, also "
+            "when it saves less"
+        )
     if card.over_budget:
         parts.append(f"still {card.over_budget:.0f} PLN over the budget")
     return " | ".join(parts)

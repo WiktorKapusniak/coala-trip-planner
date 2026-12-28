@@ -184,6 +184,14 @@ def was_said(words: str, messages: list[AnyMessage]) -> bool:
     return bool(quote) and quote in said
 
 
+def was_named(city: str, messages: list[AnyMessage]) -> bool:
+    """Whether the user wrote the name of a town, in any form: "do Katanii" is Katania."""
+    name = plain(city.split(",")[0])
+    start = name[: max(3, len(name) - 3)]
+    said = (plain(m.content[-1]["text"]) for m in messages if isinstance(m, HumanMessage))
+    return any(re.search(rf"\b{re.escape(start)}", text) for text in said)
+
+
 async def save_choice(context: AgentContext, brief: TripBrief, kind: Kind) -> tuple[str, TripBrief]:
     """Saves the choice. Returns what the model should know about it and the note with its dates.
 

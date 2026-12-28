@@ -21,7 +21,7 @@ export function whereabouts(stay: StayOffer): string {
 /** "Aparthotel, 3 gwiazdki, 874 opinie" */
 export function describeStay(stay: StayOffer): string {
   const parts = [
-    stay.stay_type && TYPES[stay.stay_type],
+    stay.stopover ? "postój dla kamperów" : stay.stay_type && TYPES[stay.stay_type],
     stay.stars && plural(stay.stars, "gwiazdka", "gwiazdki", "gwiazdek"),
     // Nobody rates campsites in our sources, so that says nothing about this one.
     stay.stay_type === "campsite" ? null : stay.rating ? stay.reviews && plural(stay.reviews, "opinia", "opinie", "opinii") : "bez ocen gości",

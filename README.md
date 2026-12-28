@@ -186,7 +186,8 @@ docker run --rm -i -e CLOUD_DATABASE_URL postgres:18 sh -c 'pg_restore --clean -
 2. `check_destinations` helps people who do not know where to go. The model names four to six places
    that suit them, such as Sicily or the whole of Europe. Code finds the cheapest easy flight to each
    city there and the cheapest stay rated 8.0 or more. That takes about 13 seconds and uses no SerpApi
-   requests. `show_destinations` shows three or four of them with rough prices. Rejected places are
+   requests. `show_destinations` shows three or four of them with rough prices and the same warnings
+   about the stay as on the later cards, such as a suspiciously low price. Rejected places are
    kept in the trip note with the reason, and code never offers them again. After a change of the
    airport, dates or people `recheck_destinations` prices the places from the cards again.
    For a trip through several places `propose_routes` prices two or three whole routes: the flight to
@@ -205,7 +206,10 @@ docker run --rm -i -e CLOUD_DATABASE_URL postgres:18 sh -c 'pg_restore --clean -
    When everything is over the budget, `find_savings` runs once for the trip without being asked. It
    prices another month, another airport and a shorter trip, and all of them together when none is
    enough alone. The cards show how much each change saves. Their button changes the trip note
-   without the model, and then the agent searches the changed trip.
+   without the model, and then the agent searches the changed trip. A family with children aged 6 to
+   18 gets the best time without lessons, and next to it the cheapest one in the school year with the
+   number of lessons lost (`app/agent/school.py`, the Polish school year). The winter break depends on
+   the region, so the card only says that it may be one.
 5. The "Wybieram" button saves the choice in the `trips` table without the model. `choose_variant`
    does it for a choice made in words, and the model has to quote them.
 6. `find_matches` reads the league schedule. There is no source for concerts and cups yet, so the
@@ -332,7 +336,8 @@ counts one road from home through all stops and back, and every variant holds it
   not known, the card names the countries to check. Parking is never in the sum.
 - The plan starts with leaving home at 7:00 and ends with being back by 22:00, with a break of 15
   minutes after every two hours. A drive of more than nine hours gets a warning. A proposed route
-  with one goes back to the agent, which adds a night on the way, unless the user wants long drives.
+  with one over ten hours goes back to the agent, which adds a night on the way, unless the user wants
+  long drives.
 
 The time by car between the stops of other trips comes from OpenVan too.
 
@@ -363,8 +368,11 @@ per 100 km and the tolls of a van, and the stays are campsites within 30 km:
   not answer, they come from OpenStreetMap, which seldom knows the season.
   Its servers are often busy. Then the card has a campsite to choose on Google Maps.
 - Neither gives a price for the dates, so a night costs the average of the country from an analysis
-  of PiNCAMP for the high season of 2026 (`A_NIGHT` in `app/search/providers/campsites.py`). All
-  campsites in a town cost the same then, so there is one variant with the nearest open one.
+  of PiNCAMP or ACSI for the high season of 2026 (`A_NIGHT` in `app/search/providers/campsites.py`),
+  less outside July and August, and more with five stars. A stopover, which is a place for the night
+  without showers, costs half of it: that half is a guess, because nobody publishes such averages.
+  The cheapest variant may have stopovers, the sensible one has full campsites, and the comfortable
+  one those with four or five stars.
 - Nobody publishes live prices of campers in Europe without a contract. A day of the hire is an
   estimate from a Polish price list: 940 zł in July and August and 585 zł in other months
   (`HIGH_SEASON` and `LOW_SEASON` in `app/agent/road.py`). A price from an offer, written in the
@@ -436,6 +444,10 @@ The start screen has its own twelve photos in `frontend/public/start`, another o
   a minute. A change has to save at least 100 PLN and 3%, and another airport more than the way there
   costs. Google is never asked, so this uses nothing from the SerpApi limit. A change that no source
   could price is named as unknown, not as one that saves nothing.
+- **Changes between flights**: when a low-cost airline is one of two on the way, the card warns that
+  these are separate tickets, so nobody answers for a missed flight (`own_changes` in
+  `app/agent/compare.py`). No source says it. Two different airlines sold by Kiwi get a softer
+  "check if it is one ticket".
 - **Tours**: [Viator](https://www.viator.com) has trips from an hour long, TourRadar only from two
   days. Neither needs a key, and only their reading tools are used. Prices are "from": Viator has no
   prices for single dates and TourRadar has. TourRadar does not know PLN, so its euros are changed

@@ -1,0 +1,156 @@
+{
+ "id": "7f0f5b1e-6f4b-4c57-9d0a-3c1f2a9b8e10",
+ "brief": {
+  "transport": "plane",
+  "car": null,
+  "camper": null,
+  "hired_car": "no",
+  "origins": [
+   "Gdańsk"
+  ],
+  "destination": "Split",
+  "route": [],
+  "ride_modes": [],
+  "departure_date": "2027-07-10",
+  "return_date": "2027-07-20",
+  "period": null,
+  "nights": null,
+  "flex_days": 0,
+  "adults": 2,
+  "children_ages": [
+   6,
+   9
+  ],
+  "rooms": 1,
+  "cabin_bags": 0,
+  "checked_bags": 0,
+  "max_stops": null,
+  "accept_tiring": false,
+  "min_rating": null,
+  "min_stars": null,
+  "near": [],
+  "budget": 5000,
+  "budget_per_person": false,
+  "style": null,
+  "rejected": [],
+  "tour": null
+ },
+ "missing": [],
+ "entries": [
+  {
+   "role": "user",
+   "text": "Z Gdańska do Splitu, 2 dorosłych i dzieci 6 i 9 lat, od 10 do 20 lipca, budżet 5000 zł",
+   "ideas": null,
+   "routes": null,
+   "proposal": null,
+   "savings": null,
+   "tours": null,
+   "plan": null
+  },
+  {
+   "role": "savings",
+   "text": "",
+   "ideas": null,
+   "routes": null,
+   "proposal": null,
+   "savings": {
+    "people": 4,
+    "budget": 5000,
+    "departure": "2027-07-10",
+    "back": "2027-07-20",
+    "total_price": "9000.00",
+    "cards": [
+     {
+      "number": "C1",
+      "kinds": [
+       "when"
+      ],
+      "saved": "2500.00",
+      "total_price": "6500.00",
+      "flight_price": "2500.00",
+      "stay_price": "4000.00",
+      "over_budget": "1500.00",
+      "departure": "2027-07-23",
+      "back": "2027-08-02",
+      "route": [],
+      "left_out": null,
+      "city": null,
+      "airport": null,
+      "km": null,
+      "guessed_ride": null,
+      "lessons_lost": 0,
+      "winter_break": false
+     },
+     {
+      "number": "C2",
+      "kinds": [
+       "airport"
+      ],
+      "saved": "1200.00",
+      "total_price": "7800.00",
+      "flight_price": "3300.00",
+      "stay_price": "4500.00",
+      "over_budget": "2800.00",
+      "departure": "2027-07-10",
+      "back": "2027-07-20",
+      "route": [],
+      "left_out": null,
+      "city": "Warszawa",
+      "airport": "WAW",
+      "km": 288,
+      "guessed_ride": null,
+      "lessons_lost": 0,
+      "winter_break": false
+     },
+     {
+      "number": "C3",
+      "kinds": [
+       "when"
+      ],
+      "saved": "4000.00",
+      "total_price": "5000.00",
+      "flight_price": "2000.00",
+      "stay_price": "3000.00",
+      "over_budget": null,
+      "departure": "2027-02-01",
+      "back": "2027-02-11",
+      "route": [],
+      "left_out": null,
+      "city": null,
+      "airport": null,
+      "km": null,
+      "guessed_ride": null,
+      "lessons_lost": 8,
+      "winter_break": true
+     }
+    ],
+    "useless": [],
+    "unknown": [],
+    "checked_at": "2026-12-28T08:00:00Z"
+   },
+   "tours": null,
+   "plan": null
+  },
+  {
+   "role": "assistant",
+   "text": "Najlepiej wypada termin od 23 lipca, bo dzieci nie tracą lekcji. Którą zmianę wybieracie?",
+   "ideas": null,
+   "routes": null,
+   "proposal": null,
+   "savings": null,
+   "tours": null,
+   "plan": null
+  }
+ ],
+ "chosen": null,
+ "outings": {
+  "cards": [],
+  "total_price": "0"
+ },
+ "can_retry": false,
+ "answers": [
+  "Od 23 lipca",
+  "Zwiększamy budżet"
+ ],
+ "search_needed": false
+}

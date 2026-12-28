@@ -3,7 +3,7 @@
 from typing import Annotated, Any
 
 from langchain.tools import tool
-from langchain_core.messages import AnyMessage, ToolMessage
+from langchain_core.messages import AnyMessage, HumanMessage, ToolMessage
 from langgraph.types import Command
 from pydantic import BaseModel, Field
 
@@ -11,6 +11,7 @@ from app.agent.context import Runtime, answer
 from app.agent.explorer import MAX_CITIES, Area, Idea, explore, recheck
 from app.agent.period import When
 from app.agent.profile import load_profile
+from app.agent.school import lessons_lost
 from app.agent.state import BriefChanges, TripBrief, brief_of, searched_part
 from app.search.places import plain
 from app.search.providers.base import ProviderError
@@ -221,6 +222,16 @@ def places_shown(state: dict[str, Any]) -> list[str]:
     return list(dict.fromkeys(card["name"] for ideas in shown for card in ideas["cards"]))
 
 
+def just_shown(state: dict[str, Any]) -> bool:
+    """Whether the cards came after the last words of the user, who has not answered them yet."""
+    for message in reversed(state["messages"]):
+        if isinstance(message, HumanMessage):
+            return False
+        if _has_cards(message):
+            return True
+    return False
+
+
 def _has_cards(message: AnyMessage) -> bool:
     return isinstance(message, ToolMessage) and "ideas" in (message.artifact or {})
 
@@ -272,4 +283,8 @@ def _line(idea: Idea, trip: TripBrief) -> str:
     parts += [f"stay {idea.stay_price:.0f} PLN", f"together {idea.total_price:.0f} PLN"]
     if (budget := trip.total_budget()) and idea.total_price > budget:
         parts.append("OVER budget")
+    if lost := lessons_lost(idea.departure, idea.back, trip.children_ages):
+        parts.append(f"SCHOOL TIME, about {lost} days of lessons lost")
+    if idea.cautions:
+        parts.append(f"the card warns: {'; '.join(idea.cautions)}")
     return " | ".join(parts)

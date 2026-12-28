@@ -1,6 +1,7 @@
 """Says what the extra money buys. Plain code, so a card never promises what is not there."""
 
 from datetime import time
+from itertools import chain, pairwise
 
 from app.agent.finder import (
     BEACH_WALK,
@@ -15,7 +16,7 @@ from app.agent.finder import (
     ride_gains,
 )
 from app.agent.route import EARLY, LATE, LONG_DAY
-from app.search.schemas import HireOffer, RideOffer, RoadLeg, StayOffer
+from app.search.schemas import FlightOffer, HireOffer, RideOffer, RoadLeg, StayOffer
 
 # A smaller difference between guest ratings means nothing.
 RATING_STEP = 0.3
@@ -23,6 +24,8 @@ CLOSER = 400  # metres
 LOW_RATING = 7
 # PLN for a person and a night. A bed for less is more often a mistake of the source.
 ONE_BED = 40
+# Airlines that sell no change between two flights, so each flight is a ticket of its own.
+ALONE = ("ryanair", "buzz", "wizz", "easyjet", "jet2", "volotea")
 # They have to be at the airport two hours earlier, and there is hardly any transport before six.
 EARLY_RETURN = time(8)
 SEATS = 5
@@ -55,6 +58,10 @@ def _route_gains(pair: Pair, cheapest: Pair) -> list[str]:
     shared, mine_shared = (sum(map(is_shared, p.stays)) for p in (cheapest, pair))
     if shared > mine_shared == 0:
         found.append("noclegi bez dzielenia ich z obcymi")
+    if any(s.stopover for s in cheapest.stays) and not any(s.stopover for s in pair.stays):
+        found.append("kempingi z zapleczem zamiast postojów")
+    if (mine := _starred(pair)) > _starred(cheapest):
+        found.append(f"kempingi z 4 lub 5 gwiazdkami: {mine}")
     mine, other = _average_rating(pair), _average_rating(cheapest)
     if mine and other and mine - other >= RATING_STEP:
         found.append(f"średnia ocena noclegów {_number(mine)} zamiast {_number(other)}")
@@ -67,6 +74,11 @@ def _route_gains(pair: Pair, cheapest: Pair) -> list[str]:
         if all(map(test, pair.stays)) and not all(map(test, cheapest.stays)):
             found.append(f"{text} we wszystkich noclegach")
     return found
+
+
+def _starred(pair: Pair) -> int:
+    """Only campsites: the stars of hotels say less than what guests think of them."""
+    return sum(s.stay_type == "campsite" and (s.stars or 0) >= 4 for s in pair.stays)
 
 
 def _average_rating(pair: Pair) -> float | None:
@@ -89,6 +101,7 @@ def cautions(pair: Pair, people: int = 1) -> list[str]:
                 found.append(f"powrót o {back:%H:%M}, na lotnisku trzeba być 2 h wcześniej")
             if not time(6) <= (home := flight.inbound[-1].arrival).time() <= LATEST:
                 found.append(f"lądowanie w domu o {home:%H:%M}")
+        found += dict.fromkeys(own_changes(flight))
     if pair.hire:
         found += _hire_cautions(pair.hire)
     if pair.road:
@@ -103,12 +116,29 @@ def cautions(pair: Pair, people: int = 1) -> list[str]:
     if pair.more:
         rides = [ride for ride in pair.rides if not ride.in_road]
         found += [text for ride in rides for text in _ride_cautions(ride)]
-        stays = ((_town(s.city or s.name), _stay_cautions(s, people)) for s in pair.stays)
+        stays = ((_town(s.city or s.name), stay_cautions(s, people)) for s in pair.stays)
         # A loop sleeps in the same town twice, often in the same hotel.
         told = (f"{town}: {', '.join(told)}" for town, told in stays if told)
         return found + list(dict.fromkeys(told))
-    told = (c for stay in pair.stays for c in _stay_cautions(stay, people))
+    told = (c for stay in pair.stays for c in stay_cautions(stay, people))
     return found + list(dict.fromkeys(told))
+
+
+def own_changes(flight: FlightOffer) -> list[str]:
+    """Changes that nobody answers for: after a late first flight the second one is lost, and the
+    bags have to be checked in again. No source says it, but the airlines do."""
+    found = []
+    for a, b in chain(pairwise(flight.outbound), pairwise(flight.inbound)):
+        alone = [any(name in s.carrier.lower() for name in ALONE) for s in (a, b)]
+        if a.carrier != b.carrier and any(alone):
+            found.append(
+                f"{a.to_airport}: przesiadka na własne ryzyko, {a.carrier} i {b.carrier} to osobne "
+                "bilety"
+            )
+        elif all(alone) or (a.carrier != b.carrier and "kiwi" in flight.provider):
+            both = a.carrier if a.carrier == b.carrier else f"{a.carrier} i {b.carrier}"
+            found.append(f"{a.to_airport}: przesiadka {both}, sprawdź, czy to jeden bilet")
+    return found
 
 
 def _hire_cautions(hire: HireOffer) -> list[str]:
@@ -148,16 +178,19 @@ def _town(city: str) -> str:
     return city.split(",")[0]
 
 
-def _stay_cautions(stay: StayOffer, people: int) -> list[str]:
+def stay_cautions(stay: StayOffer, people: int) -> list[str]:
     if stay.stay_type == "campsite":
         return []
     found = []
+    nights = (stay.check_out - stay.check_in).days or 1
+    cheap = people > 1 and stay.total_price / nights / people < ONE_BED
     if is_shared(stay):
         found.append("hostel albo wspólne mieszkanie")
         # A price for one bed looks the same for two people and for four.
-        nights = (stay.check_out - stay.check_in).days or 1
-        if people > 1 and stay.total_price / nights / people < ONE_BED:
+        if cheap:
             found.append("bardzo niska cena, sprawdź, czy nie jest za jedno łóżko")
+    elif cheap:
+        found.append("bardzo niska cena noclegu, sprawdź, czy jest za wszystkich i za cały pobyt")
     if stay.rating is None:
         found.append("nocleg bez ocen gości")
     elif stay.rating < LOW_RATING:
@@ -171,6 +204,8 @@ def _stay_gains(mine: StayOffer, other: StayOffer) -> list[str]:
     found = []
     if is_shared(other) and not is_shared(mine):
         found.append("nocleg bez dzielenia go z obcymi")
+    if other.stopover and not mine.stopover:
+        found.append("kemping z zapleczem zamiast postoju")
     if mine.rating and not other.rating:
         found.append(f"nocleg z oceną {_number(mine.rating)}, a nie bez ocen")
     elif mine.rating and mine.rating - other.rating >= RATING_STEP:

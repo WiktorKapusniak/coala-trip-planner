@@ -14,7 +14,7 @@ from app.agent.context import Runtime, answer
 from app.agent.explorer import RATING, typical
 from app.agent.hire import find_hires
 from app.agent.period import When
-from app.agent.route import LONG_DAY, nights_of, pick_rides, shorter_order, total_nights
+from app.agent.route import TOO_LONG_DAY, nights_of, pick_rides, shorter_order, total_nights
 from app.agent.route_finder import dates_from, find_way, route_flights
 from app.agent.state import BriefChanges, Stop, TripBrief, brief_of, savings_hint
 from app.search.engine import SearchEngine
@@ -115,14 +115,15 @@ async def propose_routes(
     The code finds the flight to the first stop and home from the last one, the rides between them
     and typical stays, and turns a route round when that is cheaper. With their own
     car or a camper it counts the whole way from home and back, so the stops should make a loop.
-    With a hired car it adds the hire, the fuel and the tolls between the stops.
+    With a hired car it adds the hire, the fuel and the tolls between the stops. Such a route has \
+to start and end in the same town, one with an airport.
 
     Args:
         routes: Two or three that really differ: other places, another pace or another way to \
 travel. One is enough only when the user named the places or changes a route they have seen. Their \
 nights have to fit the trip note.
         when: Only if the note has no time at all: a likely one.
-        long_drives: true when the user wants to drive more than 9 hours a day, or when a route \
+        long_drives: true when the user wants to drive more than 10 hours a day, or when a route \
 with nights on the way has come back once already. Its card then has a warning.
     """
     brief = brief_of(runtime.state)
@@ -227,7 +228,7 @@ async def _price(
     if not all(legs):
         raise ValueError("no way to travel between two of the stops")
     # Before the prices of the stays, so that a route to correct does not take their time.
-    if road and not long_drives and (far := [d for d in road.legs if d.minutes > LONG_DAY]):
+    if road and not long_drives and (far := [d for d in road.legs if d.minutes > TOO_LONG_DAY]):
         raise ValueError(
             f"{'; '.join(f'{d.start} to {d.end} is {_hours(d)} of driving' for d in far)}, too "
             "much for one day. Add a night in a town on the way, there and back"
