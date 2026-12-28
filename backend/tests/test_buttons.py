@@ -16,6 +16,14 @@ def test_answers_are_cut_out_and_checked():
     assert split_answers("Kiedy?") == ("Kiedy?", [])
     assert split_answers("Ile? <answers>Do 3000 zł | Bez limitu</answers>") == ("Ile?", [])
     assert split_answers("Ile? <answers>a | b") == ("Ile?", ["a", "b"])
+    # The model once forgot the tag.
+    said = "Są trzy. Co zmienić? Tańsze noclegi | Inne loty"
+    assert split_answers(said) == (
+        "Mam trzy warianty. Co zmienić?",
+        ["Tańsze noclegi", "Inne loty"],
+    )
+    assert split_answers("Kiedy?\nW maju | W czerwcu") == ("Kiedy?", ["W maju", "W czerwcu"])
+    assert split_answers(f"Co? {'c' * 41} | b")[1] == []
     assert split_answers(f"Co? <answers>a | b | {'c' * 41}</answers>") == ("Co?", ["a", "b"])
 
 

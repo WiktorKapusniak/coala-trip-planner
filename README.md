@@ -192,7 +192,9 @@ docker run --rm -i -e CLOUD_DATABASE_URL postgres:18 sh -c 'pg_restore --clean -
    For a trip through several places `propose_routes` prices two or three whole routes: the flight to
    the first town, the rides between the towns, a stay in each and the flight home from the last one.
    The model names the towns, the nights and what is worth seeing there. The code puts the
-   towns of a route that zigzags in a shorter order. This takes 20–40 seconds.
+   towns of a route that zigzags in a shorter order. This takes 20–40 seconds. Until routes were on
+   the screen, `search_offers` refuses a route whose nights the user has not said, and a drive of more
+   than nine hours without a night on the way (`settled.py`): the model used to decide it alone.
 3. `search_offers` runs the search engine once the note has a destination, and gives every offer a
    short number. Stays are searched on the three cheapest pairs of dates and on up to two more: the
    cheapest with at most one stop, from the city named first, or direct.
@@ -485,6 +487,7 @@ SerpApi is not asked, because its questions are counted.
 | `app/agent/tools.py` | Trip note, search and cards |
 | `app/agent/idea_tools.py`, `explorer.py` | Destinations with rough prices |
 | `app/agent/route_tools.py`, `route_finder.py` | Routes: ideas with rough prices, then exact offers |
+| `app/agent/settled.py` | What the user has to choose before exact offers are searched |
 | `app/agent/route.py`, `route_plan.py` | Which ride and stay to take, in what order, and the days |
 | `app/agent/savings.py`, `savings_tools.py` | What would make a trip over the budget cheaper |
 | `app/agent/tour_tools.py`, `tour_card.py` | Tours: search, cards, adding and removing |

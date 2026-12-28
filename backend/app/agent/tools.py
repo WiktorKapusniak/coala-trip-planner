@@ -6,7 +6,6 @@ from decimal import Decimal
 from typing import Any, Literal
 
 from langchain.tools import tool
-from langchain_core.messages import ToolMessage
 from langgraph.types import Command
 from pydantic import BaseModel, Field, ValidationError
 
@@ -52,10 +51,12 @@ from app.agent.idea_tools import (
 from app.agent.period import long_weekends
 from app.agent.plan_tools import PLAN_TOOLS, was_said
 from app.agent.profile import note_rejected, remember
+from app.agent.road import find_road
 from app.agent.route import LONG_DAY, nights_of, ride_days, route_pairs, usable_rides
 from app.agent.route_finder import find_route_offers
 from app.agent.route_tools import ROUTE_TOOLS
 from app.agent.savings_tools import SAVINGS_TOOLS
+from app.agent.settled import choose_first, sleep_on_the_way
 from app.agent.state import (
     BriefChanges,
     TripBrief,
@@ -179,23 +180,11 @@ async def update_trip_brief(changes: BriefChanges, runtime: Runtime) -> Command:
         status = f"Missing: {', '.join(missing)}."
     elif update.get("found", runtime.state.get("found")):
         status = "Nothing to search again: the current offers are still valid."
-    elif after.route and not _saw_routes(runtime.state):
-        # "Call search_offers" alone made the model skip the choice of a route and search the one
-        # whose nights it had made up itself.
-        status = (
-            "Complete. If the user named every stop and its nights, call search_offers. If any of "
-            "them comes from you, the route is not settled: call propose_routes with two or three "
-            "routes and let them choose."
-        )
+    elif advice := choose_first(runtime.state, after):
+        status = advice
     else:
         status = "Complete: call search_offers."
     return answer(runtime, "\n".join([f"Saved. Trip note: {note}", *places, status]), **update)
-
-
-def _saw_routes(state: dict[str, Any]) -> bool:
-    """Whether routes or offers were already on the screen, so a change of the route is theirs."""
-    shown = [m.artifact or {} for m in state["messages"] if isinstance(m, ToolMessage)]
-    return any("routes" in artifact or "proposal" in artifact for artifact in shown)
 
 
 def out_of_date(state: dict[str, Any], before: TripBrief, after: TripBrief) -> dict[str, Any]:
@@ -245,6 +234,12 @@ async def search_offers(runtime: Runtime) -> Command:
     brief = brief_of(runtime.state)
     if missing := brief.missing():
         return answer(runtime, f"Cannot search yet. Missing: {', '.join(missing)}.")
+    if advice := choose_first(runtime.state, brief):
+        return answer(runtime, f"Not searched. {advice}")
+    if brief.by_road and not brief.route:
+        road, _ = await find_road(runtime.context.engine, brief)
+        if advice := sleep_on_the_way(runtime.state, brief, road):
+            return answer(runtime, advice)
 
     def report(text: str) -> None:
         runtime.stream_writer({"status": text})

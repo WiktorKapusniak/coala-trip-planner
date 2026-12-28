@@ -8,6 +8,8 @@ import re
 
 OPEN = "<answers>"
 WRITTEN = re.compile(r"<answers>(.*?)(?:</answers>|$)", re.DOTALL)
+# The model sometimes forgets the tag: "Co zmienić? Tańsze noclegi | Inne loty".
+UNTAGGED = re.compile(r"(?:(?<=[?.!:]\s)|(?<=\n)|^)([^?!\n|]+(?:\|[^?!\n|]+){1,3})\s*$")
 MAX_ANSWERS = 4
 MAX_LENGTH = 40
 # Prices come only from the cards, also here. A budget is a number of the user, not a price, but
@@ -17,13 +19,19 @@ MONEY = re.compile(r"\d\s*(zł|pln|eur|usd|€|\$)", re.IGNORECASE)
 
 def split_answers(text: str) -> tuple[str, list[str]]:
     """The text for the user, and the answers worth a button: none, or two to four."""
-    found = WRITTEN.search(text)
-    if found is None:
-        return visible(text).strip(), []
-    options = dict.fromkeys(" ".join(o.split()) for o in re.split(r"[|\n]", found[1]))
+    if found := WRITTEN.search(text):
+        good = _worth_a_button(found[1])
+        return WRITTEN.sub("", text).strip(), good if len(good) > 1 else []
+    shown = visible(text).strip()
+    if (found := UNTAGGED.search(shown)) and len(good := _worth_a_button(found[1])) > 1:
+        return shown[: found.start()].strip(), good
+    return shown, []
+
+
+def _worth_a_button(written: str) -> list[str]:
+    options = dict.fromkeys(" ".join(o.split()) for o in re.split(r"[|\n]", written))
     good = [o for o in options if 0 < len(o) <= MAX_LENGTH and not MONEY.search(o)]
-    shown = WRITTEN.sub("", text).strip()
-    return shown, good[:MAX_ANSWERS] if len(good) > 1 else []
+    return good[:MAX_ANSWERS]
 
 
 def visible(text: str) -> str:

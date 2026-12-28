@@ -539,7 +539,7 @@ async def test_other_hotels_on_a_route_leave_the_shown_ones_out(talk):  # noqa: 
     )
     chat = talk(model, monthly_limit_per_user_usd=100, monthly_limit_usd=100)
     chat.service._engine = RouteEngine()
-    await chat.say("Kopenhaga, Oslo, Bergen od 8 maja")
+    await chat.say("Od 8 maja 2 noce w Kopenhadze, 2 w Oslo i trzy noce w Bergen")
     more = model.seen[-1][-1].text
     assert "New stays, none of them was on a card" in more
     assert "Oslo 8.2" in more and "Oslo 6.5" not in more
@@ -556,6 +556,7 @@ async def test_a_route_that_nobody_chose_is_not_searched_at_once(talk):  # noqa:
     model = Script(
         lines=[
             call("update_trip_brief", changes=changes),
+            call("search_offers"),
             call("propose_routes", routes=IDEAS),
             AIMessage("Którą trasę wybierasz?"),
             call("update_trip_brief", changes={"route": more}),
@@ -565,7 +566,8 @@ async def test_a_route_that_nobody_chose_is_not_searched_at_once(talk):  # noqa:
     chat = talk(model, monthly_limit_per_user_usd=100, monthly_limit_usd=100)
     chat.service._engine = RouteEngine()
     await chat.say("Do Kopenhagi, a powrót z Bergen")
-    assert "the route is not settled: call propose_routes" in model.seen[1][-1].text
+    assert "The route is not settled" in model.seen[1][-1].text
+    assert model.seen[2][-1].text.startswith("Not searched. The route is not settled")
     await chat.say("Noc dłużej w Bergen")
     assert model.seen[-1][-1].text.endswith("Complete: call search_offers.")
 
