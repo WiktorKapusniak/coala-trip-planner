@@ -669,12 +669,37 @@ def suggest(pairs: list[Pair], brief: TripBrief) -> dict[str, Pair]:
         return {}
     chosen = {"cheapest": min(pairs, key=lambda p: p.likely_total)}
     if brief.transport == "camper":
-        # All campsites have the same average price and no ratings: nothing makes one better.
-        return chosen
+        return chosen | _better_campsites(pairs, chosen["cheapest"])
     for kind in ("sensible", "comfortable"):
         if best := best_left(kind, pairs, chosen.values(), brief):
             chosen[kind] = best
     return chosen
+
+
+def best_for(kind: str, pairs: list[Pair], taken: list[Pair], brief: TripBrief) -> Pair | None:
+    """What a card of this kind is measured by. `taken` starts with the cheapest pair."""
+    if brief.transport == "camper" and (best := _better_campsites(pairs, taken[0]).get(kind)):
+        return best
+    return best_left(kind, pairs, taken, brief)
+
+
+def _better_campsites(pairs: list[Pair], cheapest: Pair) -> dict[str, Pair]:
+    """Nobody rates campsites here, so the kind of the place and its stars have to say enough."""
+    found = {}
+
+    def stops(pair: Pair) -> int:
+        return sum(s.stopover for s in pair.stays)
+
+    def starred(pair: Pair) -> int:
+        return sum((s.stars or 0) >= 4 for s in pair.stays)
+
+    full = min(pairs, key=lambda p: (stops(p), p.likely_total))
+    if stops(full) < stops(cheapest):
+        found["sensible"] = full
+    best = min(pairs, key=lambda p: (-starred(p), stops(p), p.likely_total))
+    if starred(best) > max(map(starred, (cheapest, *found.values()))):
+        found["comfortable"] = best
+    return found
 
 
 def best_left(

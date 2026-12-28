@@ -11,12 +11,13 @@ from pydantic import BaseModel, Field, ValidationError
 
 from app.agent.compare import cautions, gains
 from app.agent.context import Runtime, answer
+from app.agent.explorer import Idea
 from app.agent.finder import (
     LISTS,
     OFFER_KEYS,
     Found,
     Pair,
-    best_left,
+    best_for,
     cheapest_stays,
     find_more_stays,
     find_offers,
@@ -41,6 +42,7 @@ from app.agent.finder import (
 from app.agent.hire import find_hires, hire_for
 from app.agent.idea_tools import (
     IDEA_TOOLS,
+    just_shown,
     latest_idea,
     places_shown,
     priced_part,
@@ -49,14 +51,15 @@ from app.agent.idea_tools import (
     with_old_prices,
 )
 from app.agent.period import long_weekends
-from app.agent.plan_tools import PLAN_TOOLS, was_said
+from app.agent.plan_tools import PLAN_TOOLS, was_named, was_said
 from app.agent.profile import note_rejected, remember
 from app.agent.road import find_road
 from app.agent.route import LONG_DAY, nights_of, ride_days, route_pairs, usable_rides
 from app.agent.route_finder import find_route_offers
 from app.agent.route_tools import ROUTE_TOOLS
-from app.agent.savings_tools import SAVINGS_TOOLS
-from app.agent.settled import choose_first, sleep_on_the_way
+from app.agent.savings_tools import SAVINGS_TOOLS, better_time
+from app.agent.school import lessons_lost, may_be_winter_break
+from app.agent.settled import choose_first, had_a_choice, sleep_on_the_way
 from app.agent.state import (
     BriefChanges,
     TripBrief,
@@ -113,6 +116,9 @@ async def update_trip_brief(changes: BriefChanges, runtime: Runtime) -> Command:
     """Write what the user said in the trip note. Send only the fields that change."""
     before = brief_of(runtime.state)
     card = latest_idea(runtime.state, changes.destination) if changes.destination else None
+    too_early = changes.destination and not before.destination and just_shown(runtime.state)
+    if too_early:
+        changes, card = changes.model_copy(update={"destination": None}), None
     if changes.agreed and not was_said(changes.agreed, runtime.state["messages"]):
         changes.agreed = None
     try:
@@ -128,9 +134,11 @@ async def update_trip_brief(changes: BriefChanges, runtime: Runtime) -> Command:
         places = await _read_places(runtime.context.engine, before, after)
     except PlaceError as error:
         advice = (
-            "The note needs a town. For a region, an island group or a country choose the best "
-            "base there yourself, such as Svolvær for Lofoten, and say which one you took, or "
-            "offer a route. Ask only when you do not know what they mean."
+            "The note needs a town. For a region, an island group or a country call propose_routes "
+            "with two or three routes when they want small towns, to see the region or to have a "
+            "car there. For lying on a beach or a short stay choose the best base yourself, such "
+            "as Svolvær for Lofoten, and say which one you took. Ask only when you do not know "
+            "what they mean."
         )
         refused = f"Not saved: {error}. {advice}"
         if not changes.destination or changes.route or before.destination:
@@ -169,6 +177,14 @@ async def update_trip_brief(changes: BriefChanges, runtime: Runtime) -> Command:
             )
     if update.get("routes") == {} and runtime.state.get("routes"):
         places.append("The routes on the screen have old prices. Call propose_routes again.")
+    own_pick = _is_own_pick(runtime.state, changes, before, card)
+    if own_pick:
+        places.append(
+            f"The user has not named {after.destination}, you picked it. When they want small "
+            "towns, to see a region or to have a car there, let them choose: call propose_routes "
+            "now, with two or three routes, and stay in the small towns when they like those. For "
+            "one base say why this one."
+        )
     if after.route and after.route != before.route:
         if [s.nights for s in after.route] != [s.nights for s in changes.route or after.route]:
             places.append("The nights of the stops were fitted to the length of the trip.")
@@ -176,15 +192,32 @@ async def update_trip_brief(changes: BriefChanges, runtime: Runtime) -> Command:
             places.append("A tour with nights on the way does not fit a route, so it is gone.")
     note = after.model_dump_json(exclude_defaults=True)
     missing = after.missing()
-    if missing:
+    if too_early:
+        status = (
+            "The destination is NOT saved: the user has only now got the cards and has not chosen "
+            "a place. Write about them, ask which one appeals, and end your answer."
+        )
+    elif missing:
         status = f"Missing: {', '.join(missing)}."
     elif update.get("found", runtime.state.get("found")):
         status = "Nothing to search again: the current offers are still valid."
     elif advice := choose_first(runtime.state, after):
         status = advice
+    elif own_pick:
+        status = "Complete: call propose_routes for such a trip, search_offers for any other."
     else:
         status = "Complete: call search_offers."
     return answer(runtime, "\n".join([f"Saved. Trip note: {note}", *places, status]), **update)
+
+
+def _is_own_pick(
+    state: dict[str, Any], changes: BriefChanges, before: TripBrief, card: Idea | None
+) -> bool:
+    """Whether the model chose a town for a region by itself. A guess by the name, so it only
+    advises. A route that it made up is told about in the status."""
+    if changes.route or before.destination or card or had_a_choice(state):
+        return False
+    return bool(changes.destination) and not was_named(changes.destination, state["messages"])
 
 
 def out_of_date(state: dict[str, Any], before: TripBrief, after: TripBrief) -> dict[str, Any]:
@@ -503,7 +536,7 @@ Nothing about the price or budget.
             if choice is None:
                 continue
             try:
-                best = best_left(kind, pairs, taken, brief)
+                best = best_for(kind, pairs, taken, brief)
                 if brief.route:
                     pair = _route_pair(kind, choice, offers, brief, best)
                 else:
@@ -544,7 +577,13 @@ Nothing about the price or budget.
     people = (brief.adults or 1) + len(brief.children_ages)
     cards = zip(variants, taken, strict=True)
     text += "\n".join(_card_line(v["kind"], pair, people) for v, pair in cards)
-    if other_dates := found.get("other_dates"):
+    if other_time := better_time(runtime.state):
+        # Nearby days save less, and with both the model forgot the bigger change on the screen.
+        text += (
+            f"\nThe cheaper changes from find_savings are on the screen too. Of the dates speak "
+            f"first about {other_time}"
+        )
+    elif other_dates := found.get("other_dates"):
         text += "\nCheaper on other dates. Tell the user and ask if the trip can move:\n"
         text += "\n".join(other_dates)
     budget = brief.total_budget()
@@ -707,6 +746,8 @@ def _check_standard(
     has = strengths(kind, pair, brief)
     lacks = [s for s in strengths(kind, best, brief) if s not in has]
     weaker = standard(kind, pair, brief) < standard(kind, best, brief)
+    if sum(s.stopover for s in pair.stays) > sum(s.stopover for s in best.stays):
+        weaker, lacks = True, [*lacks, "full campsites with showers"]
     if weaker and not _is_too_dear(best, pair, brief):
         numbers = {offer.id: number for number, offer in offers.items()}
         ids = " + ".join(numbers[o.id] for o in (best.flight, *best.stays) if o)
@@ -757,9 +798,8 @@ def _card_line(kind: str, pair: Pair, people: int) -> str:
         line += f" + {what} {pair.road.total_price:.0f} PLN"
     if pair.hire:
         line += f" + {_hire_line(pair.hire)}"
-    if warned := cautions(pair, people):
-        line += f" | the card warns: {'; '.join(warned)}"
-    return line
+    warned = cautions(pair, people)
+    return f"{line} | the card warns: {'; '.join(warned) or 'about nothing'}"
 
 
 def _variant(kind: str, pair: Pair, why: str) -> dict[str, Any]:
@@ -847,6 +887,7 @@ def describe_route(found: Found, numbers: dict[str, str], brief: TripBrief) -> s
             "No ride found"
         ]
     lines += _suggested_lines(found, numbers, brief)
+    lines += _school_lines(found, brief)
     lines += [f"Warning: {w}" for w in found.warnings]
     return "\n".join(lines)
 
@@ -879,9 +920,22 @@ def describe(found: Found, numbers: dict[str, str], brief: TripBrief) -> str:
     lines += _notable_lines(found, numbers)
     lines += _dates_compared(found)
     lines += _suggested_lines(found, numbers, brief)
+    lines += _school_lines(found, brief)
     lines += [f"Warning: {w}" for w in found.warnings]
     lines += _nearby_lines(found)
     return "\n".join(lines)
+
+
+def _school_lines(found: Found, brief: TripBrief) -> list[str]:
+    """The code looks for the cheapest days, and those are often in school time."""
+    lines = []
+    for first, last in dict.fromkeys(pair.note_dates for pair in found.suggestions.values()):
+        if lost := lessons_lost(first, last, brief.children_ages):
+            line = f"{first} to {last} is SCHOOL TIME: about {lost} days of lessons lost"
+            if may_be_winter_break(first, last):
+                line += ", unless it is the winter break of their region"
+            lines.append(f"{line}. Say it once.")
+    return lines
 
 
 def _road_lines(road: RoadOffer | None, brief: TripBrief) -> list[str]:
@@ -934,9 +988,9 @@ def _camper_lines(road: RoadOffer, brief: TripBrief) -> list[str]:
     if brief.camper_or_usual.consumption is None:
         lines.append("Nobody said what it burns, so this is a usual one.")
     lines.append(
-        "The campsites have the average price of the country in the high season, so all of them "
-        "cost the same here. Choose by the distance and what they have. They have to book and "
-        "check the season themselves."
+        "The prices of the campsites are estimates from the average of the country, the season, "
+        "the stars and the kind of the place. A STOPOVER is a place for the night without "
+        "showers. They have to book and check the season themselves."
     )
     return lines
 
@@ -1116,7 +1170,11 @@ def _stay_line(offer: StayOffer) -> str:
         "price ESTIMATED" if offer.price_estimated else None,
         f"rating {offer.rating} ({offer.reviews or 0} reviews)" if offer.rating else "no rating",
         f"{offer.stars} stars" if offer.stars else None,
-        "SHARED FLAT OR HOSTEL" if is_shared(offer) else offer.stay_type,
+        "SHARED FLAT OR HOSTEL"
+        if is_shared(offer)
+        else "STOPOVER for campers"
+        if offer.stopover
+        else offer.stay_type,
         f"beach {offer.beach_m} m" if offer.beach_m is not None else None,
         f"centre {offer.centre_m} m" if offer.centre_m is not None else None,
         _plain(offer.location_hint) if offer.location_hint and offer.centre_m is None else None,

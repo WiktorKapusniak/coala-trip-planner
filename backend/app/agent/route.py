@@ -35,6 +35,8 @@ BAD_HOUR = 100
 NIGHT_IN_A_SEAT = 200
 # Too long for a day between two places, when anything else is there.
 LONG_DAY = 9 * 60
+# Such a route is not worth showing. Between the two the card has a warning.
+TOO_LONG_DAY = 10 * 60
 TOO_LONG = 150
 # A better order has to save at least this part of the way.
 DETOUR = 1.2
@@ -230,6 +232,16 @@ def _levels(brief: TripBrief) -> list[Callable[[list[StayOffer]], StayOffer]]:
     def close(stays: list[StayOffer]) -> list[StayOffer]:
         return [s for s in stays if is_close_to_wishes(s, brief.near)] or stays
 
+    if brief.transport == "camper":
+
+        def full(stays: list[StayOffer]) -> list[StayOffer]:
+            return [s for s in stays if not s.stopover] or stays
+
+        return [
+            cheapest,
+            lambda stays: cheapest(full(stays)),
+            lambda stays: cheapest([s for s in full(stays) if (s.stars or 0) >= 4] or full(stays)),
+        ]
     return [
         cheapest,
         lambda stays: cheapest(good_stays(stays) or stays),

@@ -76,7 +76,10 @@
       "checked_at": "2026-12-27T23:10:39.093782Z",
       "why": "Najniższa cena",
       "over_budget": false,
-      "total_price": "1693"
+      "total_price": "1693",
+      "cautions": [
+       "bardzo niska cena noclegu, sprawdź, czy jest za wszystkich i za cały pobyt"
+      ]
      }
     ]
    },

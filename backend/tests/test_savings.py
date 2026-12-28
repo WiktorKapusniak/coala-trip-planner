@@ -7,6 +7,7 @@ from langchain_core.messages import AIMessage, ToolMessage
 
 from app.agent.period import Period
 from app.agent.savings import Saving, find_savings, with_saving
+from app.agent.savings_tools import _describe
 from app.agent.stand_in import StandInModel
 from app.agent.state import Stop, TripBrief
 from app.search.airports import airports_of, located
@@ -251,6 +252,40 @@ async def test_route_keeps_its_ends_when_the_model_names_nothing():
     assert left_out == {OSL}
 
 
+async def test_family_sees_the_holidays_next_to_cheaper_school_days():
+    """11-25 June was offered to a family with children at school without a word about it."""
+    july = {"departure_date": JULY, "return_date": JULY + 7 * DAY}
+    family = CITY.model_copy(update=july | {"children_ages": [6, 9]})
+    august = date(2027, 8, 7)
+    engine = CityEngine()
+    engine.night[8] = 450
+
+    async def fares(query):
+        days = {JUNE: 1000, START: 900, august: 1100}
+        return [engine._fly(price, day, 7) for day, price in days.items()]
+
+    engine.fares, engine.price[august] = fares, 1100
+    found = await savings(engine, family)
+    times = {c.departure: c.lessons_lost for c in found.cards if c.kinds == ["when"]}
+    assert times == {START: 5, august: 0}
+    # The main button is on the first card, and the school days save more.
+    assert found.cards[0].lessons_lost == 0 and found.cards[-1].departure == START
+    assert found.cards[-1].saved > found.cards[0].saved
+    told = {
+        line.split(" | ")[1][:10]: line for line in _describe(found).splitlines() if " | " in line
+    }
+    assert "NO LESSONS LOST" in told[str(august)] and "SCHOOL TIME" in told[str(START)]
+    # School days within the budget do not hide what the other changes give together.
+    found = await savings(engine, family.model_copy(update={"budget": 3200}))
+    assert found.cards[-1].over_budget is None and found.cards[-1].lessons_lost == 5
+    [together] = [c for c in found.cards if len(c.kinds) > 1]
+    assert (together.departure, together.lessons_lost) == (august, 0)
+    # Without children the cheapest time is enough.
+    found = await savings(engine, CITY.model_copy(update=july))
+    [card] = [c for c in found.cards if c.kinds == ["when"]]
+    assert (card.departure, card.lessons_lost) == (START, 0)
+
+
 async def test_loop_gets_shorter_where_they_stay_the_longest():
     """Without the town in the middle the first and the last stop would be the same one."""
     stops = [Stop(city=CPH, nights=2), Stop(city=OSL, nights=3), Stop(city=CPH, nights=2)]
@@ -367,6 +402,8 @@ async def test_check_runs_by_itself_once_for_a_trip(talk):  # noqa: F811
     await chat.say("hej")
     answers = [m.text for m in model.seen[-1] if isinstance(m, ToolMessage)]
     assert ["Call find_savings" in text for text in answers] == [False, False, True, False, False]
+    # The cards after the savings used to bring up only the days nearby.
+    assert "Of the dates speak first about C1 another time" in answers[-1]
 
 
 async def test_silent_sources_do_not_end_the_talk(talk):  # noqa: F811

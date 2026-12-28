@@ -67,8 +67,10 @@ export type StayOffer = Offer & {
   beach_m?: number | null;
   image_url: string | null;
   conditions: string[];
-  /** The average price of the country, because nobody sells the campsite online. */
+  /** From the average price of the country, because nobody sells the campsite online. */
   price_estimated?: boolean;
+  /** A place for a night in a camper without the showers and the rest of a campsite. */
+  stopover?: boolean;
 };
 
 export type RideMode = "plane" | "train" | "bus" | "ferry" | "car";
@@ -275,6 +277,8 @@ export type Idea = {
   hire_missing?: boolean;
   stay_price: string;
   total_price: string;
+  /** What to check about the stay behind the price. Missing in older conversations. */
+  cautions?: string[];
   /** For the same place before the last change of the note. */
   old_price?: string | null;
   over_budget: boolean;
@@ -341,6 +345,9 @@ export type Saving = {
   km: number | null;
   /** A new ride without a price anywhere, so the total holds a guess of it. */
   guessed_ride: string | null;
+  /** Days of lessons that the children miss, unless it is their winter break. */
+  lessons_lost?: number;
+  winter_break?: boolean;
 };
 
 export type Savings = {

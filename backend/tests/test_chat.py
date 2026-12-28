@@ -689,7 +689,7 @@ async def test_change_of_people_asks_about_the_budget(talk):
     answers = [m.text for m in model.seen[-1] if isinstance(m, ToolMessage)]
     assert "was given for 2. Ask what it is for 4" in answers[1]
     assert "was given for" not in answers[0] + answers[2]
-    assert "choose the best base there yourself" in answers[3]
+    assert "choose the best base yourself" in answers[3]
 
 
 async def test_old_prices_are_told_with_the_choice(talk):

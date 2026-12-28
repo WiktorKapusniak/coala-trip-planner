@@ -39,7 +39,7 @@ NEAR = 25
 
 def choose_first(state: dict[str, Any], brief: TripBrief) -> str | None:
     """Why this route must not be searched yet, or None."""
-    if not brief.route or _had_a_choice(state) or _said_nights(state, brief.route):
+    if not brief.route or had_a_choice(state) or _said_nights(state, brief.route):
         return None
     return (
         "The route is not settled: the user has not said how many nights they want in each town, "
@@ -50,7 +50,7 @@ def choose_first(state: dict[str, Any], brief: TripBrief) -> str | None:
 
 def sleep_on_the_way(state: dict[str, Any], brief: TripBrief, road: RoadOffer | None) -> str | None:
     """Why this drive must not be offered without a night on the way, or None."""
-    if road is None or not brief.by_road or brief.route or _had_a_choice(state):
+    if road is None or not brief.by_road or brief.route or had_a_choice(state):
         return None
     far = max(road.legs, key=lambda leg: leg.minutes)
     if far.minutes <= LONG_DAY:
@@ -62,7 +62,7 @@ def sleep_on_the_way(state: dict[str, Any], brief: TripBrief, road: RoadOffer | 
     )
 
 
-def _had_a_choice(state: dict[str, Any]) -> bool:
+def had_a_choice(state: dict[str, Any]) -> bool:
     messages = state["messages"]
     shown = [m.artifact or {} for m in messages if isinstance(m, ToolMessage)]
     if any("routes" in artifact or "proposal" in artifact for artifact in shown):

@@ -602,3 +602,32 @@ def test_small_budget_does_not_push_a_dear_hotel():
     # A bad stay far over the budget is still refused.
     with pytest.raises(ValueError, match="is better"):
         check(Pair(day, stay(1500, 5)), Pair(day, hotel))
+
+
+def test_change_between_two_airlines_is_at_their_own_risk():
+    """Ryanair to Milan and Wizz Air home looked like one ticket."""
+
+    def warned(first: str, second: str, provider: str = "google_flights") -> list[str]:
+        way = flight(500, stops=1)
+        way.provider, way.inbound = provider, []
+        way.outbound[0].carrier, way.outbound[1].carrier = first, second
+        return cautions(Pair(way, stay(1000, 8.5)))
+
+    risky = "MUC: przesiadka na własne ryzyko, Ryanair i Wizz Air to osobne bilety"
+    assert warned("Ryanair", "Wizz Air") == [risky]
+    # Airlines that work together sell one ticket, and Kiwi also joins those that do not.
+    assert warned("LOT", "Lufthansa") == warned("LOT", "LOT", "kiwi") == []
+    unsure = "MUC: przesiadka {}, sprawdź, czy to jeden bilet"
+    assert warned("LOT", "Lufthansa", "kiwi") == [unsure.format("LOT i Lufthansa")]
+    assert warned("Ryanair", "Ryanair") == [unsure.format("Ryanair")]
+    # Two companies of one group are not two strangers.
+    assert warned("Wizz Air", "Wizz Air Malta") == [unsure.format("Wizz Air i Wizz Air Malta")]
+    assert warned("Ryanair", "Buzz") == [unsure.format("Ryanair i Buzz")]
+
+
+def test_very_cheap_stay_is_worth_a_look():
+    """A flat in Tirana for 195 PLN, four nights and two people, had no word about it."""
+    pair = Pair(None, stay(500, 8.6))
+    text = "bardzo niska cena noclegu, sprawdź, czy jest za wszystkich i za cały pobyt"
+    assert cautions(pair, people=2) == [text]
+    assert cautions(pair, people=1) == []

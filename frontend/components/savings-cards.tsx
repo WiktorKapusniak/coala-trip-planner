@@ -20,11 +20,17 @@ type Props = {
   onChoose?: (message: string, card: Saving) => void;
 };
 
-/** What would make a trip that is too dear cheaper, and by how much. The biggest saving is first. */
+/** What would make a trip that is too dear cheaper, and by how much. The biggest saving is first,
+ *  and time in the school year last. */
 export function SavingsCards({ savings, busy, pressed, onChoose }: Props) {
   const { cards, useless, unknown } = savings;
   // One yellow button on the screen: the smallest change that is enough, or the biggest saving.
-  const main = cards.findLast((card) => savings.budget && !card.over_budget) ?? cards[0];
+  // Not one that costs lessons when another does not.
+  const least = Math.min(...cards.map((card) => card.lessons_lost ?? 0));
+  const main =
+    cards.findLast(
+      (card) => savings.budget && !card.over_budget && (card.lessons_lost ?? 0) <= least,
+    ) ?? cards[0];
   return (
     <section aria-label="Sposoby na niższą cenę" className="flex flex-col gap-4 lg:gap-3">
       <ul
@@ -95,12 +101,20 @@ export function SavingsCards({ savings, busy, pressed, onChoose }: Props) {
 type Fact = { icon: IconName; text: string };
 
 function Facts({ card, savings }: { card: Saving; savings: Savings }) {
-  const { kinds, departure, back, route, left_out, city, airport, km, guessed_ride } = card;
+  const { kinds, departure, back, route, left_out, city, airport, km, guessed_ride, lessons_lost } =
+    card;
   const facts: Fact[] = [];
   if (kinds.includes("when") || kinds.includes("shorter"))
     facts.push({
       icon: "moon",
       text: `${days(departure, back)}, ${nights(departure, back)} zamiast: ${days(savings.departure, savings.back)}, ${nights(savings.departure, savings.back)}`,
+    });
+  if (lessons_lost)
+    facts.push({
+      icon: "warning",
+      text: `W roku szkolnym, ok. ${plural(lessons_lost, "dzień", "dni", "dni")} lekcji${
+        card.winter_break ? ", chyba że to ferie w Waszym województwie" : ""
+      }`,
     });
   if (left_out)
     facts.push({

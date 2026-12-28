@@ -212,6 +212,12 @@ function Details({ idea, chosen, busy, onChoose }: Pick<CardProps, "idea" | "cho
             {idea.camper ? "kemping" : "nocleg"} {roughMoney(idea.stay_price)}
             {idea.hire_missing && ", bez wynajmu auta"}
           </p>
+          {idea.cautions?.map((text) => (
+            <p key={text} className="flex items-start gap-1.5 text-small font-semibold text-pretty">
+              <Icon name="warning" size={16} className="mt-0.5 shrink-0" />
+              {text.charAt(0).toUpperCase() + text.slice(1)}
+            </p>
+          ))}
         </div>
         {chosen ? (
           <p className="flex min-h-12 items-center gap-2 font-semibold">
